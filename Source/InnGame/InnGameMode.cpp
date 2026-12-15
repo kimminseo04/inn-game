@@ -11,6 +11,7 @@
 #include "InnMotion.h"
 #include "InnCharacter.h"
 #include "InnHUD.h"
+#include "Engine/GameInstance.h"
 
 AInnGameMode::AInnGameMode()
 {

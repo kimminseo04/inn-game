@@ -17,6 +17,8 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "InnLedger.h"
 #include "InnTalkable.h"
+#include "Engine/GameInstance.h"
+#include "Engine/LocalPlayer.h"
 
 AInnCharacter::AInnCharacter()
 {
@@ -179,7 +181,7 @@ void AInnCharacter::Tick(float DeltaSeconds)
 	Focus = FindInteractable();
 	if (AInnHUD* HUD = GetInnHUD())
 	{
-		IInnInteractable* I = Cast<IInnInteractable>(Focus);
+		IInnInteractable* I = Cast<IInnInteractable>(Focus.Get());
 		HUD->SetPrompt(I ? I->GetPrompt() : FText::GetEmpty());
 	}
 }

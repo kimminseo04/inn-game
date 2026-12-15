@@ -3,6 +3,7 @@
 #include "Engine/Engine.h"
 #include "InnCase.h"
 #include "InnLedger.h"
+#include "Engine/GameInstance.h"
 
 void AInnHUD::Toast(const FText& Msg, float Seconds)
 {
@@ -138,10 +139,10 @@ void AInnHUD::DrawHUD()
 
 	if (!bNotebook && !Prompt.IsEmpty())
 	{
-		const FString S = FString::Printf(TEXT("[E] %s"), *Prompt.ToString());
-		float TW, TH;
-		GetTextSize(S, TW, TH, Font);
-		DrawText(S, FLinearColor(1.f, 0.95f, 0.85f), (W - TW) * 0.5f, H * 0.62f, Font);
+		const FString Hint = FString::Printf(TEXT("[E] %s"), *Prompt.ToString());
+		float TW = 0.f, TH = 0.f;
+		GetTextSize(Hint, TW, TH, Font);
+		DrawText(Hint, FLinearColor(1.f, 0.95f, 0.85f), (W - TW) * 0.5f, H * 0.62f, Font);
 	}
 
 	if (!SubLine.IsEmpty())

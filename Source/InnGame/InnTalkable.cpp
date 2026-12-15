@@ -4,6 +4,7 @@
 #include "Components/SphereComponent.h"
 #include "Kismet/KismetMathLibrary.h"
 #include "InnCase.h"
+#include "Engine/GameInstance.h"
 
 AInnTalkable::AInnTalkable()
 {
