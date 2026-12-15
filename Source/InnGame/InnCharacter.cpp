@@ -9,6 +9,8 @@
 #include "EnhancedInputSubsystems.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "Camera/PlayerCameraManager.h"
+#include "GameFramework/PlayerController.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
@@ -40,7 +42,8 @@ AInnCharacter::AInnCharacter()
 	Boom->SocketOffset = FVector(0.f, 0.f, 90.f);
 	Boom->bUsePawnControlRotation = true;
 	Boom->bDoCollisionTest = true;
-	Boom->ProbeSize = 16.f;
+	Boom->ProbeSize = 22.f;
+	Boom->ProbeChannel = ECC_Camera;
 
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(Boom);
@@ -58,6 +61,13 @@ void AInnCharacter::BeginPlay()
 	Super::BeginPlay();
 	if (!GetMesh()->GetSkeletalMeshAsset())
 		NewObject<UInnMotion>(this)->RegisterComponent();
+	// 카메라가 천장이나 바닥 쪽으로 넘어가지 않게 위아래 각도를 묶는다.
+	if (auto* PC = Cast<APlayerController>(GetController()))
+		if (PC->PlayerCameraManager)
+		{
+			PC->PlayerCameraManager->ViewPitchMin = -55.f;
+			PC->PlayerCameraManager->ViewPitchMax = 20.f;
+		}
 }
 
 // 빙의(Possess) 때 불린다. 이때는 Controller와 InputComponent가 준비돼 있다.
