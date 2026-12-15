@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><title>7호실 · 두 장의 배표</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}</style>
+<canvas id="c"></canvas>
+<script>
+const C=document.getElementById('c'),g=C.getContext('2d'),W=1600,H=900;C.width=W;C.height=H;
+function fit(){const s=Math.min(innerWidth/16,innerHeight/9);C.style.width=16*s+'px';C.style.height=9*s+'px'}
+addEventListener('resize',fit);fit();
+const img=s=>{const i=new Image();i.src=s;return i},room=img('room.png'),spr=img('sisters.png');
+const ok=i=>i.complete&&i.naturalWidth>0;
+// 오브젝트 위치(%)
+const P={young:[58,68],tea:[18,61],ledger:[75,60],spring:[93,60],lamp:[46,60]};
+let S,D=null,note=false,notes,au=null;
+function init(){S={x:30,y:82,fx:1,up:0,mv:0,st:0,tea:0,gone:0,led:0,spr:0,t:0,flash:0};D=null;note=false;notes=[]}
+init();
+const K={};
+const walk={KeyW:'u',ArrowUp:'u',KeyS:'d',ArrowDown:'d',KeyA:'l',ArrowLeft:'l',KeyD:'r',ArrowRight:'r'};
+// 소리
+function snd(f,d,t='sine',v=.08){if(!au)return;const o=au.createOscillator(),a=au.createGain();o.type=t;o.frequency.value=f;a.gain.value=v;a.gain.exponentialRampToValueAtTime(.001,au.currentTime+d);o.connect(a).connect(au.destination);o.start();o.stop(au.currentTime+d)}
+function startAudio(){if(au){au.resume();return}au=new(window.AudioContext||window.webkitAudioContext)();const o=au.createOscillator(),a=au.createGain();o.frequency.value=110;a.gain.value=.03;o.connect(a).connect(au.destination);o.start();
+ setInterval(()=>snd([523,659,784,587][Math.random()*4|0],1.5,'sine',.025),2600)}
+// 대화
+const Y='동생',A='언니';
+function say(l,fn){D={l,i:0,fn}}
+function ask(q,o,c,ex,fn){D={q,o,c,ex,fn,l:[[A,q]],i:0,ch:1}}
+function addNote(t){if(!notes.includes(t))notes.push(t)}
+function nearby(){for(const k in P){if(!vis(k))continue;if(Math.abs(S.x-P[k][0])<8&&Math.abs(S.y-P[k][1])<12)return k}}
+function vis(k){const s=S.st;return k=='young'?!S.gone:k=='tea'?s<=2:s>=3&&s<4?true:false}
+function act(k){
+ const s=S.st;
+ if(k=='young'){
+  if(s==0)say([[Y,'언니… 나 너무 추워. 강물에 빠졌었나 봐.'],[A,'(내 이름도 기억나지 않는데, 이 아이만은 소중하다.)'],[A,'기다려. 따뜻한 차를 가져올게.']],()=>S.st=1);
+  else if(s==1)say([[Y,'언니, 따뜻한 게 마시고 싶어.']]);
+  else if(s==2)say([[A,'자, 따뜻한 차야.'],[Y,'고마워. …그런데 언니 잔만 김이 안 나.'],[Y,'강에서 주운 표 두 장, 아무렇게나 나눠 가졌는데…'],[Y,'이 초승달 표는 내 거야.'],['','중앙 등불이 흔들리더니 동생을 저승 손님으로 데려갔다.']],()=>{S.gone=1;S.flash=1;S.st=3;snd(196,2,'triangle',.1);addNote('동생이 초승달 표를 들고 등불에 끌려갔다.')});
+  else if(s==4)say([[Y,'언니…! 나 돌아왔어. 그리고 기억났어.'],[Y,'언니가 강에서 나를 구하고 숨졌다는 걸.'],[A,'마지막으로 줄 수 있는 선물이 하나 있어.']],()=>ask('무엇을 줄까?',['노래를 불러 준다','손의 온기를 나눈다'],-1,'',n=>{
+   say(n==1?[[A,'(어릴 적 불러 주던 노래를 낮게 부른다.)'],[Y,'이 노래, 잠들 때마다 들었어. 이제 무섭지 않아.'],['','동생은 노래를 품고 웃으며 이승으로 걸어갔다. — 노래의 끝']:[[A,'(차가운 손으로 동생의 손을 감싼다. 동생의 온기가 전해진다.)'],[Y,'언니 손, 따뜻해졌어.'],['','언니는 마지막 온기를 느끼며 편안히 눈을 감았다. — 온기의 끝']],()=>{S.st=5;say([['','E 키로 다시 시작']],init)})}));
+ }else if(k=='tea'){if(s==1)say([['','찻상에서 따뜻한 차를 받았다.']],()=>{S.tea=1;S.st=2});else say([['','김이 오르는 찻상이다.']])}
+ else if(k=='ledger')say([['','장부: 햇살 = 산 사람, 달 = 망자.'],['','언니의 손에는 햇살 표가 들려 있다.']],()=>{S.led=1;addNote('장부: 햇살=산 사람, 달=망자. 언니는 햇살 표.')});
+ else if(k=='spring')say([['','온천 규칙: 산 사람의 잔에서만 김이 난다.']],()=>{S.spr=1;addNote('온천: 산 사람의 잔만 김이 난다.')});
+ else if(k=='lamp'){
+  if(!(S.led&&S.spr))say([['','증거가 부족하다. 장부(오른쪽)와 온천(맨 오른쪽)을 먼저 확인하자.']]);
+  else ask('동생의 잔에서는 김이 났고, 내 잔에서는 나지 않았어. 이건 무슨 뜻일까?',['나는 이미 망자다','차가 식었을 뿐이다','동생이 망자다'],1,'온천 규칙은 산 사람의 잔만 김이 난다는 것. 김이 나는 동생은 산 사람이다.',()=>
+   ask('표는 어떻게 바꿔야 할까? (햇살=산 사람, 달=망자)',['동생에게 햇살, 나에게 달','그대로 둔다','둘 다 햇살'],1,'산 사람인 동생이 햇살을, 망자인 나는 달을 가져야 한다.',()=>{S.st=4;S.gone=0;S.flash=1;snd(660,1.5);say([['','표가 맞바뀌자 등불이 환해졌다. 동생이 소리와 함께 돌아왔다.'],[A,'…기억났다. 나는 강에서 동생을 구하고 숨졌다.']])}))}
+}
+function next(){
+ if(!D)return;
+ if(D.ch&&D.q&&D.i==0&&!D.o2){D.i=1;return}
+ if(D.ch&&D.i==1)return;
+ if(++D.i>=D.l.length){const f=D.fn;D=null;f&&f()}
+}
+function pick(n){
+ if(!D||!D.ch||D.i!=1||n>D.o.length)return;
+ if(D.c<0){const f=D.fn;D=null;f(n);return}
+ if(n==D.c){const f=D.fn;snd(880,.4);D=null;f()}else{snd(120,.4,'square');D={...D,l:[[A,'아니야. '+D.ex],[A,D.q]],i:0,ch:1,wrong:1}; D.i=0;D.l=[[A,'(아닌 것 같다.) '+D.ex]];D.retry=1}
+}
+addEventListener('keydown',e=>{
+ startAudio();K[e.code]=1;
+ if(e.code=='KeyM')note=!note;
+ if(e.code=='KeyE'){
+  if(D){
+   if(D.retry){const d=D;D={...d,retry:0,l:[[A,d.q]],i:1,wrong:0}}
+   else if(D.ch&&D.i==0)D.i=1;
+   else if(!D.ch)next();
+  }else if(S.st==5)init();else{const k=nearby();k&&act(k)}
+ }
+ const m=/^(Digit|Numpad)(\d)$/.exec(e.code);if(m)pick(+m[2]);
+ if(walk[e.code]||e.code.startsWith('Arrow'))e.preventDefault();
+});
+addEventListener('keyup',e=>K[e.code]=0);
+function goal(){const s=S.st;return s==0?'동생에게 다가가 E로 말을 건다':s==1?'왼쪽 찻상(E)에서 따뜻한 차를 받는다':s==2?'동생에게 E로 차를 대접한다':s==3?(S.led&&S.spr?'중앙 등불(E)에서 동생을 구한다':'오른쪽 장부와 맨 오른쪽 온천을 살핀다 ('+(S.led+S.spr)+'/2)'):s==4?'동생에게 다가가 마지막 선물을 건넨다':'끝'}
+function update(dt){
+ if(D)return;
+ let dx=0,dy=0;for(const c in walk){if(K[c]){const d=walk[c];d=='u'?dy--:d=='d'?dy++:d=='l'?dx--:dx++}}
+ S.mv=dx||dy;
+ if(S.mv){const l=Math.hypot(dx,dy);S.x+=dx/l*28*dt;S.y+=dy/l*20*dt;if(dx)S.fx=dx<0?-1:1;if(dy)S.up=dy<0;else if(dx)S.up=0}
+ S.x=Math.max(4,Math.min(96,S.x));S.y=Math.max(58,Math.min(94,S.y));S.t+=dt;S.flash=Math.max(0,S.flash-dt)
+}
+function sprite(col,x,y,flip,bob){
+ const h=H*(.33+.15*(y-58)/36),w=h/2,px=x/100*W,py=y/100*H+(bob||0);
+ if(ok(spr)){g.save();g.translate(px,py);if(flip)g.scale(-1,1);g.drawImage(spr,col*512,0,512,1024,-w/2,-h,w,h);g.restore()}
+ else{g.fillStyle=['#c66','#e99','#69c'][col];g.fillRect(px-w/2,py-h,w,h)}
+}
+function wrap(t,x,y,mw,lh){let l='';for(const ch of t){if(g.measureText(l+ch).width>mw){g.fillText(l,x,y);y+=lh;l=ch}else l+=ch}g.fillText(l,x,y)}
+function draw(){
+ if(ok(room))g.drawImage(room,0,0,W,H);else{g.fillStyle='#2a1c18';g.fillRect(0,0,W,H)}
+ const list=[];
+ if(!S.gone)list.push([P.young[1],()=>sprite(2,P.young[0],P.young[1],0)]);
+ list.push([S.y,()=>sprite(S.up?0:1,S.x,S.y,S.fx<0,S.mv?Math.sin(S.t*14)*4:0)]);
+ list.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]());
+ const k=D?0:nearby();
+ if(k){g.fillStyle='rgba(20,14,10,.75)';const x=P[k][0]/100*W,y=P[k][1]/100*H-H*.28;g.beginPath();g.arc(x,y,22,0,7);g.fill();g.fillStyle='#f4e8c8';g.font='bold 24px sans-serif';g.textAlign='center';g.fillText('E',x,y+8)}
+ if(S.flash>0){g.fillStyle=`rgba(255,240,200,${S.flash*.6})`;g.fillRect(0,0,W,H)}
+ // 한지 목표
+ g.font='22px serif';g.textAlign='left';const gt='목표 · '+goal();const tw=g.measureText(gt).width+32;
+ g.fillStyle='rgba(240,230,205,.88)';g.fillRect(16,16,tw,44);g.fillStyle='#3a2a1c';g.fillText(gt,32,45);
+ if(note){g.fillStyle='rgba(240,230,205,.92)';g.fillRect(16,70,420,40+30*Math.max(1,notes.length));g.fillStyle='#3a2a1c';g.font='20px serif';g.fillText('수첩 (M)',30,98);notes.forEach((n,i)=>wrap(n,30,128+i*30,390,24))}
+ // 자막
+ if(D){g.fillStyle='rgba(0,0,0,.6)';g.fillRect(200,H-170,W-400,140);g.fillStyle='#fff';g.font='28px serif';
+  let t;if(D.ch&&D.i==1)t=D.o.map((o,i)=>(i+1)+'. '+o).join('    ');else{const l=D.l[D.i];t=(l[0]?l[0]+': ':'')+l[1]}
+  wrap(t,230,H-120,W-460,38);g.font='18px sans-serif';g.fillStyle='#bbb';g.fillText(D.ch&&D.i==1?'숫자로 선택':'E 계속',230,H-44)}
+}
+let lt=0;(function loop(t){const dt=Math.min(.05,(t-lt)/1000||0);lt=t;update(dt);draw();requestAnimationFrame(loop)})(0);
+</script>
+</html>
