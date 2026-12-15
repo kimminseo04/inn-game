@@ -295,13 +295,10 @@ void AInnCharacter::OnSubmit()
 	auto* S = GetGameInstance()->GetSubsystem<UInnCaseSubsystem>();
 	auto* T = Cast<AInnTalkable>(Talking.Get());
 	if (!H || !H->bAccusing || !T || !S || !S->Case() || S->Finished()) return;
-	const int32 Required = S->Case()->RequiredClues.Num();
-	const int32 Selected = H->Selected.Num();
-	if (Selected != Required)
+	// 필요한 증거 개수는 알려주지 않는다(힌트 금지). 개수가 틀려도 일반 오답으로 판정한다.
+	if (H->Selected.Num() == 0)
 	{
-		H->Toast(FText::Format(
-			NSLOCTEXT("Inn", "EvidenceCount", "증거 {0}개를 골라야 합니다. (현재 {1}개)"),
-			FText::AsNumber(Required), FText::AsNumber(Selected)));
+		H->Toast(FText::FromString(TEXT("내밀 증거를 고르세요.")));
 		return;
 	}
 	const auto Verdict = S->Accuse(T->TestimonyId, H->Selected);
