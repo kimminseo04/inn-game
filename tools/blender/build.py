@@ -4,6 +4,7 @@ from PIL import Image
 from scipy import ndimage as nd
 H={'player':1.6,'sori':1.4,'clerk':1.75,'boat':2.2,'keeper':1.6,'reed':2.0,'petal':1.75,'stone':1.5,'soot':1.35,'fold':1.85,
    'spring':4.5,'summer':4.5,'autumn':4.8,'winter':5.0}
+THICK=0.75   # 1이면 원형 단면
 src='/tmp/cut/fig'; dst=sys.argv[-1]; os.makedirs(dst,exist_ok=True)
 for name,height in H.items():
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -11,9 +12,20 @@ for name,height in H.items():
     a=np.asarray(im)[...,3]>127
     step=max(1,Hh//110)
     m=a[::step,::step]; h,w=m.shape
-    dist=nd.distance_transform_edt(np.pad(m,1))[1:-1,1:-1]
     scale=height/h
-    depth=np.sqrt(np.maximum(dist-1,0))*scale*np.clip(0.9*w/h,0.35,0.9)*1.6
+    # 줄마다 몸통 단면을 타원으로: 가로 폭에 비례한 두께 (옆에서 봐도 둥근 몸)
+    depth=np.zeros((h,w))
+    for y in range(h):
+        row=m[y]; x=0
+        while x<w:
+            if not row[x]: x+=1; continue
+            a0=x
+            while x<w and row[x]: x+=1
+            a1=x-1; half=(a1-a0)/2.0; cx=(a0+a1)/2.0
+            xs=np.arange(a0,a1+1)
+            depth[y,a0:a1+1]=2*THICK*np.sqrt(np.maximum(half**2-(xs-cx)**2,0))*scale
+    dist=nd.distance_transform_edt(np.pad(m,1))[1:-1,1:-1]
+    depth=np.minimum(depth,2*(dist-1)*scale)   # 위아래 가장자리도 얇게 닫는다
     idx=-np.ones((2,h,w),int); verts=[]; uvs={}
     for side,s in enumerate([1,-1]):
         for y in range(h):

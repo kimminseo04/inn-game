@@ -64,6 +64,8 @@ void AInnCharacter::BeginPlay()
 void AInnCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 {
 	Super::SetupPlayerInputComponent(Input);
+	// E는 키 이벤트로 직접 받는다(아주 짧게 눌러도 놓치지 않게).
+	Input->BindKey(EKeys::E, IE_Pressed, this, &AInnCharacter::OnInteract);
 	Input->BindKey(EKeys::P, IE_Pressed, this, &AInnCharacter::PinItem);
 	Input->BindKey(EKeys::F, IE_Pressed, this, &AInnCharacter::TurnItem);
 	Input->BindKey(EKeys::C, IE_Pressed, this, &AInnCharacter::CompareItems);
@@ -117,7 +119,6 @@ void AInnCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	{
 		EIC->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AInnCharacter::Move);
 		EIC->BindAction(LookAction, ETriggerEvent::Triggered, this, &AInnCharacter::Look);
-		EIC->BindAction(InteractAction, ETriggerEvent::Started, this, &AInnCharacter::OnInteract);
 		EIC->BindAction(NotebookAction, ETriggerEvent::Started, this, &AInnCharacter::OnNotebook);
 		for (int32 i = 0; i < SlotActions.Num(); ++i)
 		{
@@ -253,6 +254,7 @@ void AInnCharacter::OnPresent(int32 Slot)
 void AInnCharacter::OfferItem()
 {
 	auto* HUD = GetInnHUD();
+	if (Talking && HUD && !HUD->IsNotebookOpen()) { OnInteract(); return; }   // 대화 중 Space = 다음 대사
 	auto* CaseSys = GetGameInstance()->GetSubsystem<UInnCaseSubsystem>();
 	const auto* T = Cast<AInnTalkable>(Talking.Get());
 	if (!HUD || !HUD->IsNotebookOpen() || HUD->bAccusing || !CaseSys) return;
@@ -292,6 +294,7 @@ void AInnCharacter::OnAccuse()
 void AInnCharacter::OnSubmit()
 {
 	auto* H = GetInnHUD();
+	if (Talking && H && !H->IsNotebookOpen()) { OnInteract(); return; }   // 대화 중 Enter = 다음 대사
 	auto* S = GetGameInstance()->GetSubsystem<UInnCaseSubsystem>();
 	auto* T = Cast<AInnTalkable>(Talking.Get());
 	if (!H || !H->bAccusing || !T || !S || !S->Case() || S->Finished()) return;

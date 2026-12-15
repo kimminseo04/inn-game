@@ -48,6 +48,7 @@ def master():
     met = mel.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -500, 600)
     met.set_editor_property("parameter_name", "Metal")
     mel.connect_material_property(met, "", unreal.MaterialProperty.MP_METALLIC)
+    m.set_editor_property("used_with_instanced_static_meshes", True)
     mel.recompile_material(m); lib.save_asset(path)
     return m
 
