@@ -6,7 +6,7 @@
 const C=document.getElementById('c'),g=C.getContext('2d'),W=1600,H=900;C.width=W;C.height=H;
 function fit(){const s=Math.min(innerWidth/16,innerHeight/9);C.style.width=16*s+'px';C.style.height=9*s+'px'}
 addEventListener('resize',fit);fit();
-const img=s=>{const i=new Image();i.src=s;return i},room=img('room.png'),bird=img('bird.png'),spr=img('sisters.png');
+const img=s=>{const i=new Image();i.src=s;return i},room=img('room.png'),spr=img('sisters.png');
 const ok=i=>i.complete&&i.naturalWidth>0;
 // 오브젝트 위치(%)
 const P={young:[58,68],tea:[18,61],ledger:[75,60],spring:[92,55],lamp:[46,60]};
@@ -36,11 +36,7 @@ function act(k){
    say(n==1?[[A,'(어릴 적 불러 주던 노래를 낮게 부른다.)'],[Y,'이 노래, 잠들 때마다 들었어. 이제 무섭지 않아.'],['','동생은 노래를 품고 웃으며 이승으로 걸어갔다. — 노래의 끝']]:[[A,'(차가운 손으로 동생의 손을 감싼다. 동생의 온기가 전해진다.)'],[Y,'언니 손, 따뜻해졌어.'],['','언니는 마지막 온기를 느끼며 편안히 눈을 감았다. — 온기의 끝']],()=>{S.st=5;say([['','E 키로 다시 시작']],init)})}));
  }else if(k=='tea'){if(s==1)say([['','찻상에서 따뜻한 차를 받았다.']],()=>{S.tea=1;S.st=2});else say([['','김이 오르는 찻상이다.']])}
  else if(k=='ledger')say([['','장부: 햇살 = 산 사람, 달 = 망자.'],['','언니의 손에는 햇살 표가 들려 있다.']],()=>{S.led=1;addNote('햇살은 산 자, 달은 망자. 내 표는 햇살.')});
- else if(k=='spring'){
-  if(S.spr==2)say([['정령 김참새','짹. 산 사람의 잔에만 김이 나는 거 잊지 마.']]);
-  else say([['','온천에 정령 김참새가 앉아 있다. 뜨거운 김이 오르자 콜록거리고, 찬물이 튀자 부르르 떤다.']],()=>{S.spr=1;addNote('김참새는 뜨거우면 콜록, 차가우면 덜덜.');
-   ask('김참새가 편안히 몸을 담글 물 온도는?',['뜨겁게','미지근하게','차갑게'],2,n=>n==1?'김참새가 뜨거운 김에 콜록콜록 기침한다. 너무 뜨거운 모양이다.':'김참새가 찬물에 부르르 떨며 날아올랐다. 너무 차가운 모양이다.',()=>
-    say([['정령 김참새','짹~ 딱 좋아. 보답으로 알려줄게. 정령인 나는 알아. 산 사람의 찻잔에서만 김이 나.'],['정령 김참새','망자의 잔은 뜨거운 차를 따라도 김이 나지 않아. 내가 오래 지켜본 증언이야.']],()=>{S.spr=2;addNote('김참새의 증언 · 산 사람 잔에만 김이 난다.')}))})}
+ else if(k=='spring')say([['','탕 가장자리의 물때를 닦자 글자가 드러났다.'],['','이 샘의 차는 산 사람의 잔에서만 김이 오른다.']],()=>{S.spr=2;addNote('온천 비문 · 산 사람 잔에만 김이 난다.')});
  else if(k=='lamp'){
   if(!(S.led&&S.spr==2))say([['','증거가 부족하다. 장부(오른쪽)와 온천(맨 오른쪽)을 먼저 확인하자.']]);
   else ask('소리의 잔에서는 김이 났고, 내 잔에서는 나지 않았어. 이건 무슨 뜻일까?',['나는 이미 망자다','차가 식었을 뿐이다','동생이 망자다'],1,'온천 규칙은 산 사람의 잔만 김이 난다는 것. 김이 나는 소리는 산 사람이다.',()=>
@@ -73,7 +69,7 @@ addEventListener('keydown',e=>{
  const m=/^(Digit|Numpad)(\d)$/.exec(e.code);if(m)pick(+m[2]);
 });
 addEventListener('keyup',e=>K[e.code]=0);
-function goal(){const s=S.st;return s==0?'동생에게 다가가 E로 말을 건다':s==1?'왼쪽 찻상(E)에서 따뜻한 차를 받는다':s==2?'동생에게 E로 차를 대접한다':s==3?(S.led&&S.spr==2?'중앙 등불(E)에서 동생을 구한다':'오른쪽 장부와 맨 오른쪽 온천(김참새)을 살핀다 ('+(S.led+(S.spr==2?1:0))+'/2)'):s==4?'동생에게 다가가 마지막 선물을 건넨다':'끝'}
+function goal(){const s=S.st;return s==0?'동생에게 다가가 E로 말을 건다':s==1?'왼쪽 찻상(E)에서 따뜻한 차를 받는다':s==2?'동생에게 E로 차를 대접한다':s==3?(S.led&&S.spr==2?'중앙 등불(E)에서 동생을 구한다':'오른쪽 장부와 맨 오른쪽 온천을 살핀다 ('+(S.led+(S.spr==2?1:0))+'/2)'):s==4?'동생에게 다가가 마지막 선물을 건넨다':'끝'}
 function update(dt){
 if(D||note)return;
  let dx=0,dy=0;for(const c in walk){if(K[c]){const d=walk[c];d=='u'?dy--:d=='d'?dy++:d=='l'?dx--:dx++}}
@@ -93,7 +89,6 @@ function draw(){
  if(!S.gone)list.push([P.young[1],()=>sprite(2,P.young[0],P.young[1],0)]);
  list.push([S.y,()=>sprite(S.up?0:1,S.x,S.y,S.fx<0,S.mv?Math.sin(S.t*14)*4:0)]);
  list.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]());
- if(ok(bird)){const bw=W*.09,bh=bw*bird.naturalHeight/bird.naturalWidth;g.drawImage(bird,P.spring[0]/100*W-bw/2,P.spring[1]/100*H-bh,bw,bh)}
  const k=D||note?0:nearby();
  if(k){g.fillStyle='rgba(20,14,10,.75)';const x=P[k][0]/100*W,y=P[k][1]/100*H-H*.28;g.beginPath();g.arc(x,y,22,0,7);g.fill();g.fillStyle='#f4e8c8';g.font='bold 24px sans-serif';g.textAlign='center';g.fillText('E',x,y+8)}
  if(S.flash>0){g.fillStyle=`rgba(255,240,200,${S.flash*.6})`;g.fillRect(0,0,W,H)}
