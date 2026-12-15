@@ -252,7 +252,7 @@ func _room(r: Array) -> void:
 	_box(Vector3(c.x, y0 + WALL + 0.05, c.y), Vector3(w, 0.1, d), DARK, false)
 	var nl := 1 if maxf(w, d) < 7.0 else 2
 	for k in nl:
-		var lp := Vector3(c.x, y0 + 2.45, c.y)
+		var lp := Vector3(c.x, y0 + 2.62, c.y)
 		if nl == 2:
 			if w > d: lp.x += (k - 0.5) * w / 2.0
 			else: lp.z += (k - 0.5) * d / 2.0
@@ -268,9 +268,9 @@ func _lantern(p: Vector3, rng: float) -> void:
 	lamp.position = p + Vector3(0, -0.2, 0)
 	add_child(lamp)
 	_mesh(self, BoxMesh.new(), p + Vector3(0, 0.5, 0), Vector3(0.03, 0.6, 0.03), DARK)
-	_mesh(self, SphereMesh.new(), p, Vector3(0.5, 0.62, 0.5), Color("ffbc55"), 2.6)
+	_mesh(self, SphereMesh.new(), p, Vector3(0.42, 0.5, 0.42), Color("ffbc55"), 2.6)
 	for j in [-1, 1]:
-		_mesh(self, CylinderMesh.new(), p + Vector3(0, j * 0.3, 0), Vector3(0.36, 0.06, 0.36), WOOD)
+		_mesh(self, CylinderMesh.new(), p + Vector3(0, j * 0.24, 0), Vector3(0.3, 0.06, 0.36), WOOD)
 	_mesh(self, BoxMesh.new(), p + Vector3(0, -0.48, 0), Vector3(0.03, 0.3, 0.03), Color("b74228"))
 
 # 방마다 GPT 원화(docs/art)의 분위기를 도형으로 옮긴 소품
@@ -356,7 +356,9 @@ func _thing(th: Array) -> void:
 	var who: String = th[5]
 	if who != "":
 		_figure(root, who)
-		if who == "Keeper":
+		if MODEL.has(who) and FileAccess.file_exists(ProjectSettings.globalize_path("res://assets/models/%s.glb" % MODEL[who])):
+			pass
+		elif who == "Keeper":
 			var lw := Vector3(0.38, 0.95, 0.12)
 			_mesh(root, SphereMesh.new(), lw, Vector3(0.14, 0.14, 0.14), Color("ffd27a"), 3.0)
 			_mesh(root, BoxMesh.new(), Vector3(-0.42, 1.0, 0.15), Vector3(0.22, 0.3, 0.22), Color("ffbc55"), 2.0)
@@ -386,7 +388,38 @@ func _thing(th: Array) -> void:
 	root.add_child(label)
 	things.append({"node": root, "label": label, "pos": root.position, "floor": th[2], "name": th[3], "clue": th[4], "who": who, "lines": [th[6], th[7]]})
 
+const MODEL := {"Player": "player", "Clerk": "clerk", "Keeper": "keeper", "Boat": "boat", "Reed": "reed",
+	"Petal": "petal", "Stone": "stone", "Soot": "soot", "Fold": "fold"}
+
+# Blender로 만든 원화 기반 3D 모델(assets/models/*.glb)을 불러온다. 없으면 도형으로 대신한다.
+func _model(file: String) -> Node3D:
+	var path := ProjectSettings.globalize_path("res://assets/models/%s.glb" % file)
+	if not FileAccess.file_exists(path):
+		return null
+	var doc := GLTFDocument.new()
+	var st := GLTFState.new()
+	if doc.append_from_file(path, st) != OK:
+		return null
+	var scene := doc.generate_scene(st) as Node3D
+	for mi in scene.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.get_surface_override_material_count():
+			var m := mi.mesh.surface_get_material(i) as StandardMaterial3D
+			if m:
+				m = m.duplicate()
+				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+				m.alpha_scissor_threshold = 0.5
+				m.cull_mode = BaseMaterial3D.CULL_DISABLED
+				m.roughness = 1.0
+				mi.set_surface_override_material(i, m)
+	scene.rotation.y = PI
+	return scene
+
 func _figure(root: Node3D, who: String) -> void:
+	if MODEL.has(who):
+		var mdl := _model(MODEL[who])
+		if mdl:
+			root.add_child(mdl)
+			return
 	var L: Array = LOOK.get(who, LOOK["Player"])
 	var hgt: float = L[2]; var wid: float = L[3]
 	var robe := Color(L[0]); var acc := Color(L[1])
@@ -423,7 +456,7 @@ func _player() -> void:
 	cam_pivot = Node3D.new(); cam_pivot.position.y = 1.5
 	player.add_child(cam_pivot)
 	spring = SpringArm3D.new()
-	spring.spring_length = 4.0
+	spring.spring_length = 3.4
 	spring.margin = 0.2
 	spring.add_excluded_object(player.get_rid())
 	var probe := SphereShape3D.new(); probe.radius = 0.2
