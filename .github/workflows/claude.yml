@@ -1,7 +1,8 @@
 name: Claude
 
 # 이슈나 PR 댓글에 @claude 를 적으면 Claude가 저장소에서 작업한다.
-# 저장소 Secrets에 ANTHROPIC_API_KEY 가 있어야 실행된다. (docs/AUTOMATION.md 참고)
+# 별도 API 요금 없이 Claude 구독(Pro/Max)으로 실행한다.
+# 저장소 Secrets에 CLAUDE_CODE_OAUTH_TOKEN 이 있어야 실행된다. (docs/AUTOMATION.md 참고)
 
 on:
   issue_comment:
@@ -34,6 +35,6 @@ jobs:
 
       - uses: anthropics/claude-code-action@v1
         with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          # 한 번 실행의 길이를 제한해 비용이 커지지 않게 한다.
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # 한 번 실행의 길이를 제한해 구독 사용량을 아낀다.
           claude_args: --max-turns 10
