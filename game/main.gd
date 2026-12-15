@@ -276,6 +276,15 @@ func _lantern(p: Vector3, rng: float) -> void:
 # 방마다 GPT 원화(docs/art)의 분위기를 도형으로 옮긴 소품
 func _decor(name: String, c: Vector3, w: float, d: float) -> void:
 	var f := c + Vector3(0, 0, -d / 2.0 + 0.45)   # 북쪽 벽 앞
+	if name.ends_with("호실"):
+		var mdl := _model("room" + name.substr(0, 1), false)
+		if mdl:
+			mdl.position = c
+			add_child(mdl)
+			for mi in mdl.find_children("*", "MeshInstance3D", true, false):
+				if mi.get_aabb().size.y > 0.05 and mi.get_aabb().position.y < 1.5:
+					mi.create_convex_collision()
+			return
 	match name:
 		"현관":
 			_box(c + Vector3(0, 0.02, 1.5), Vector3(2.0, 0.04, 1.2), Color("c98a3a"), false)
@@ -392,7 +401,7 @@ const MODEL := {"Player": "player", "Clerk": "clerk", "Keeper": "keeper", "Boat"
 	"Petal": "petal", "Stone": "stone", "Soot": "soot", "Fold": "fold"}
 
 # Blender로 만든 원화 기반 3D 모델(assets/models/*.glb)을 불러온다. 없으면 도형으로 대신한다.
-func _model(file: String) -> Node3D:
+func _model(file: String, turn := true) -> Node3D:
 	var path := ProjectSettings.globalize_path("res://assets/models/%s.glb" % file)
 	if not FileAccess.file_exists(path):
 		return null
@@ -411,7 +420,8 @@ func _model(file: String) -> Node3D:
 				m.cull_mode = BaseMaterial3D.CULL_DISABLED
 				m.roughness = 1.0
 				mi.set_surface_override_material(i, m)
-	scene.rotation.y = PI
+	if turn:
+		scene.rotation.y = PI
 	return scene
 
 func _figure(root: Node3D, who: String) -> void:
