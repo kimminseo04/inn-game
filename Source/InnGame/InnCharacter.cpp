@@ -27,17 +27,21 @@ AInnCharacter::AInnCharacter()
 
 	bUseControllerRotationYaw = false;
 	GetCharacterMovement()->bOrientRotationToMovement = true;
-	GetCharacterMovement()->MaxWalkSpeed = 340.f;
-	GetCharacterMovement()->MaxAcceleration = 1250.f;
-	GetCharacterMovement()->BrakingDecelerationWalking = 1450.f;
-	GetCharacterMovement()->RotationRate = FRotator(0,540,0);
+	// 민서 피드백(너무 빠름): 걷기는 사람 걸음 속도, 천천히 붙는 가속, Shift로 달리기
+	GetCharacterMovement()->MaxWalkSpeed = WalkSpeed;
+	GetCharacterMovement()->MaxAcceleration = 600.f;
+	GetCharacterMovement()->BrakingDecelerationWalking = 900.f;
+	GetCharacterMovement()->GroundFriction = 6.f;
+	GetCharacterMovement()->RotationRate = FRotator(0,300,0);
 
 	// 좁은 방: 카메라가 벽에 닿으면 앞으로 당겨진다.
 	Boom = CreateDefaultSubobject<USpringArmComponent>(TEXT("Boom"));
 	Boom->SetupAttachment(RootComponent);
 	Boom->TargetArmLength = 370.f;
 	Boom->bEnableCameraLag = true;
-	Boom->CameraLagSpeed = 11.f;
+	Boom->CameraLagSpeed = 7.f;
+	Boom->bEnableCameraRotationLag = true;
+	Boom->CameraRotationLagSpeed = 12.f;
 	Boom->CameraLagMaxDistance = 32.f;
 	Boom->SocketOffset = FVector(0.f, 0.f, 90.f);
 	Boom->bUsePawnControlRotation = true;
@@ -76,6 +80,8 @@ void AInnCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Super::SetupPlayerInputComponent(Input);
 	// E는 키 이벤트로 직접 받는다(아주 짧게 눌러도 놓치지 않게).
 	Input->BindKey(EKeys::E, IE_Pressed, this, &AInnCharacter::OnInteract);
+	Input->BindKey(EKeys::LeftShift, IE_Pressed, this, &AInnCharacter::RunOn);
+	Input->BindKey(EKeys::LeftShift, IE_Released, this, &AInnCharacter::RunOff);
 	Input->BindKey(EKeys::P, IE_Pressed, this, &AInnCharacter::PinItem);
 	Input->BindKey(EKeys::F, IE_Pressed, this, &AInnCharacter::TurnItem);
 	Input->BindKey(EKeys::C, IE_Pressed, this, &AInnCharacter::CompareItems);
@@ -149,7 +155,7 @@ void AInnCharacter::Move(const FInputActionValue& Value)
 void AInnCharacter::Look(const FInputActionValue& Value)
 {
 	if (GetInnHUD() && GetInnHUD()->IsNotebookOpen()) return;
-	const FVector2D V = Value.Get<FVector2D>();
+	const FVector2D V = Value.Get<FVector2D>() * MouseSensitivity;
 	AddControllerYawInput(V.X);
 	AddControllerPitchInput(-V.Y);
 }
@@ -183,7 +189,7 @@ AActor* AInnCharacter::FindInteractable() const
 void AInnCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	const float Pace = FMath::Clamp(static_cast<float>(GetVelocity().Size2D()) / 340.f, 0.f, 1.f);
+	const float Pace = FMath::Clamp(static_cast<float>(GetVelocity().Size2D()) / RunSpeed, 0.f, 1.f);
 	Boom->TargetArmLength = FMath::FInterpTo(Boom->TargetArmLength, Talking ? 275.f : 370.f + 75.f*Pace, DeltaSeconds, 4.f);
 	if (Talking) return;
 
@@ -206,6 +212,9 @@ void AInnCharacter::OnInteract()
 	const bool bContinues = I->Interact(this);
 	Talking = bContinues ? Target : nullptr;
 }
+
+void AInnCharacter::RunOn() { GetCharacterMovement()->MaxWalkSpeed = RunSpeed; }
+void AInnCharacter::RunOff() { GetCharacterMovement()->MaxWalkSpeed = WalkSpeed; }
 
 void AInnCharacter::OnNotebook()
 {

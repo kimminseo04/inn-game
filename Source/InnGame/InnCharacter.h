@@ -25,6 +25,9 @@ public:
 	// 상호작용 대상을 찾는 거리(cm)
 	UPROPERTY(EditAnywhere, Category = "Inn")
 	float InteractRange = 180.f;
+	float WalkSpeed = 210.f;
+	float RunSpeed = 420.f;
+	float MouseSensitivity = 0.35f;
 
 protected:
 	virtual void BeginPlay() override;
@@ -36,6 +39,8 @@ private:
 	void Look(const FInputActionValue& Value);
 	void OnInteract();
 	void OnNotebook();
+	void RunOn();
+	void RunOff();
 	void OnAccuse();
 	void OnSubmit();
 	void OnRetry();

@@ -11,6 +11,7 @@
   3. 모델·재질 가져오기: `UnrealEditor-Cmd.exe InnGame.uproject -run=pythonscript -AllowCommandletRendering -script="Tools/ue/import_models.py"` 그리고 `.../make_materials.py`
   4. 실행: `UnrealEditor.exe InnGame.uproject -game -windowed -ResX=1600 -ResY=900`
 - 확인됨(2026-12-15): 실사 나무 재질 보임, 인물 옆 두께 OK, WASD OK. 스크린샷 docs/shots/ue5/.
+- 조작감(민서: 너무 빠름) 수정: 걷기 210, Shift 달리기 420, 느린 가속, 마우스 감도 0.35, 카메라 지연. 재확인 필요.
 - 미해결: 카메라 위아래 각도 제한 추가함(재확인 필요), 대사 넘기기 재확인, 욕탕·2층 미확인. 인물은 원화를 앞에서만 투영한 임시 모델이라 옆·뒤가 늘어짐 → MetaHuman/조각 모델로 교체 예정.
 - 역할: GPT·Gemini는 기획·디자인·이미지, Claude는 코딩. 유료 API 요금 금지. 토큰 절약. 민서에게는 검토·허락이 필요한 것만 가져간다.
 - 추리 규칙: 틀렸을 때 정답이나 힌트를 절대 알려 주지 않는다.
