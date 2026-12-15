@@ -224,7 +224,15 @@ void AInnCharacter::OnSubmit()
 	auto* S = GetGameInstance()->GetSubsystem<UInnCaseSubsystem>();
 	auto* T = Cast<AInnTalkable>(Talking.Get());
 	if (!H || !H->bAccusing || !T || !S || !S->Case() || S->Finished()) return;
-	if (H->Selected.Num() != S->Case()->RequiredClues.Num()) return;
+	const int32 Required = S->Case()->RequiredClues.Num();
+	const int32 Selected = H->Selected.Num();
+	if (Selected != Required)
+	{
+		H->Toast(FText::Format(
+			NSLOCTEXT("Inn", "EvidenceCount", "증거 {0}개를 골라야 합니다. (현재 {1}개)"),
+			FText::AsNumber(Required), FText::AsNumber(Selected)));
+		return;
+	}
 	const auto Verdict = S->Accuse(T->TestimonyId, H->Selected);
 	H->ToggleNotebook();
 	if (Verdict == EInnVerdict::Wrong)
