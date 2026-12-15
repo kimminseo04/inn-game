@@ -12,6 +12,7 @@
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 #include "InnCase.h"
+#include "InnLedger.h"
 #include "InnTalkable.h"
 
 AInnCharacter::AInnCharacter()
@@ -51,6 +52,10 @@ void AInnCharacter::BeginPlay()
 void AInnCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 {
 	Super::SetupPlayerInputComponent(Input);
+	Input->BindKey(EKeys::P, IE_Pressed, this, &AInnCharacter::PinItem);
+	Input->BindKey(EKeys::F, IE_Pressed, this, &AInnCharacter::TurnItem);
+	Input->BindKey(EKeys::C, IE_Pressed, this, &AInnCharacter::CompareItems);
+	Input->BindKey(EKeys::SpaceBar, IE_Pressed, this, &AInnCharacter::OfferItem);
 	Input->BindKey(EKeys::Q, IE_Pressed, this, &AInnCharacter::OnAccuse);
 	Input->BindKey(EKeys::Enter, IE_Pressed, this, &AInnCharacter::OnSubmit);
 	Input->BindKey(EKeys::R, IE_Pressed, this, &AInnCharacter::OnRetry);
@@ -120,6 +125,7 @@ void AInnCharacter::Move(const FInputActionValue& Value)
 
 void AInnCharacter::Look(const FInputActionValue& Value)
 {
+	if (GetInnHUD() && GetInnHUD()->IsNotebookOpen()) return;
 	const FVector2D V = Value.Get<FVector2D>();
 	AddControllerYawInput(V.X);
 	AddControllerPitchInput(-V.Y);
@@ -175,13 +181,41 @@ void AInnCharacter::OnNotebook()
 	if (AInnHUD* HUD = GetInnHUD()) HUD->ToggleNotebook();
 }
 
-// 증언 중 수첩에서 단서를 내민다. 틀리면 "반응 없음"만 보여주고 정답은 절대 알려주지 않는다.
+void AInnCharacter::PinItem()
+{
+	auto* H = GetInnHUD();
+	if (!H || !H->IsNotebookOpen() || H->bAccusing) return;
+	Swap(H->Current, H->Pinned);
+	Swap(H->bReverse, H->bPinnedReverse);
+}
+
+void AInnCharacter::TurnItem()
+{
+	auto* H = GetInnHUD();
+	if (!H || !H->IsNotebookOpen() || H->bAccusing) return;
+	if (H->Current == "Tickets") H->bReverse = !H->bReverse;
+	if (H->Current == "Seal") H->Row = (H->Row + 1) % InnLedger::Count;
+}
+
+void AInnCharacter::CompareItems()
+{
+	auto* H = GetInnHUD();
+	auto* S = GetGameInstance()->GetSubsystem<UInnCaseSubsystem>();
+	if (!H || !H->IsNotebookOpen() || H->bAccusing || !S || S->Finished()) return;
+	const bool bMatch = (H->Pinned == "Tickets" && H->bPinnedReverse && H->Current == "Seal")
+		|| (H->Current == "Tickets" && H->bReverse && H->Pinned == "Seal");
+	if (bMatch && InnLedger::Rows[H->Row].Number == InnLedger::Number && S->HasClue("Tickets") && S->HasClue("Seal") && S->FindClue("Counterfoil"))
+	{
+		H->Toast(FText::FromString(S->AddClue("Counterfoil") ? TEXT("먹지에 대조 기록을 남겼다.") : TEXT("이미 옮겨 적은 기록이다.")));
+		return;
+	}
+	H->Toast(FText::FromString(TEXT("새로 적을 내용이 없다.")));
+}
 void AInnCharacter::OnPresent(int32 Slot)
 {
 	AInnHUD* HUD = GetInnHUD();
-	const AInnTalkable* T = Cast<AInnTalkable>(Talking);
 	UInnCaseSubsystem* CaseSys = GetGameInstance()->GetSubsystem<UInnCaseSubsystem>();
-	if (!HUD || !HUD->IsNotebookOpen() || !T || T->GetTestimonyId().IsNone() || !CaseSys) return;
+	if (!HUD || !HUD->IsNotebookOpen() || !CaseSys) return;
 	if (!CaseSys->FoundOrder().IsValidIndex(Slot)) return;
 
 	if (HUD->bAccusing)
@@ -190,8 +224,25 @@ void AInnCharacter::OnPresent(int32 Slot)
 		if (!HUD->Selected.Remove(Id)) HUD->Selected.Add(Id);
 		return;
 	}
+	const FName Pick = CaseSys->FoundOrder()[Slot];
+	if (Pick == HUD->Pinned) { PinItem(); return; }
+	HUD->Current = Pick;
+	HUD->bReverse = false;
+}
+
+void AInnCharacter::OfferItem()
+{
+	auto* HUD = GetInnHUD();
+	auto* CaseSys = GetGameInstance()->GetSubsystem<UInnCaseSubsystem>();
+	const auto* T = Cast<AInnTalkable>(Talking.Get());
+	if (!HUD || !HUD->IsNotebookOpen() || HUD->bAccusing || !CaseSys) return;
+	if (!T || T->TestimonyId.IsNone() || HUD->Current.IsNone())
+	{
+		HUD->Toast(FText::FromString(TEXT("대화 중 오른쪽에 펼친 물건을 내밀 수 있다.")));
+		return;
+	}
 	FText Reaction;
-	if (CaseSys->Present(T->GetTestimonyId(), CaseSys->FoundOrder()[Slot], Reaction))
+	if (CaseSys->Present(T->GetTestimonyId(), HUD->Current, Reaction))
 	{
 		HUD->ToggleNotebook();
 		HUD->ShowSubtitle(T->SpeakerName, Reaction);

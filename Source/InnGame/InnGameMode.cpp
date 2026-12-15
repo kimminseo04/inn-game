@@ -35,7 +35,7 @@ void AInnGameMode::BeginPlay()
 		UInnCaseData* D = NewObject<UInnCaseData>(CaseSys);
 		D->Suspects = { "Clerk", "Boat", "Keeper" };
 		D->Culprit = "Keeper";
-		D->RequiredClues = { "Seal", "Witness", "Bracelet" };
+		D->RequiredClues = { "Counterfoil", "Witness", "Bracelet" };
 		auto Clue = [D](FName Id, const TCHAR* Title, const TCHAR* Note)
 		{
 			auto& C = D->Clues.AddDefaulted_GetRef();
@@ -48,8 +48,9 @@ void AInnGameMode::BeginPlay()
 		Clue("Glove", TEXT("젖은 장갑"), TEXT("욕탕 창턱에 걸린 장갑에 나루의 매듭이 있다."));
 		Clue("Bracelet", TEXT("등불 당번패"), TEXT("오늘의 등지기는 윤. 유리팔찌의 불씨는 당번의 손목에서만 타오른다."));
 		Clue("Tea", TEXT("두 찻잔"), TEXT("산 사람의 차만 김이 난다. 소리의 잔만 따뜻했다."));
-		Clue("Seal", TEXT("접수 원본"), TEXT("발급 당시 소리는 해표, 언니는 달표였다."));
-		Clue("Witness", TEXT("창 너머 목격담"), TEXT("자매의 표를 서로 바꾼 손목에 불씨가 갇힌 유리팔찌가 있었다."));
+		Clue("Seal", TEXT("접수 원본"), TEXT("나루 발권부 · 야간 운항"));
+		Clue("Counterfoil", TEXT("배표 대조 기록"), TEXT("내가 쥔 해표 042번은 소리에게 발급됐다."));
+		Clue("Witness", TEXT("창 너머 목격담"), TEXT("두 봉투의 내용물을 바꾼 손목에 불씨가 갇힌 유리팔찌가 있었다."));
 
 		auto Link = [D](FName Who, FName Proof, FName Reveal, const TCHAR* Line)
 		{
@@ -59,8 +60,8 @@ void AInnGameMode::BeginPlay()
 			C.RevealsClue = Reveal;
 			C.Reaction = FText::FromString(Line);
 		};
-		Link("Clerk", "Paper", "Seal", TEXT("…덧붙인 걸 봤어. 원본엔 소리가 해, 네가 달이야."));
-		Link("Boat", "Glove", "Witness", TEXT("창으로 봤어. 두 표를 맞바꾼 손목에서 유리 속 불씨가 일렁였지."));
+		Link("Clerk", "Paper", "Seal", TEXT("…봉인이 뜯긴 건 맞아. 이게 그날 발권부 원본이야."));
+		Link("Boat", "Glove", "Witness", TEXT("창으로 봤어. 두 봉투의 내용물을 바꾸던 손목에서 유리 속 불씨가 일렁였지."));
 
 		auto Place = [&](double X, double Y, const TCHAR* Name, FName Grant, FName Who,
 			const TCHAR* First, const TCHAR* Last)
