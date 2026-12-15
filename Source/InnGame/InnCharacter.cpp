@@ -1,0 +1,148 @@
+#include "InnCharacter.h"
+#include "InnHUD.h"
+#include "InnInteractable.h"
+#include "Camera/CameraComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "InputAction.h"
+#include "InputMappingContext.h"
+#include "InputModifiers.h"
+
+AInnCharacter::AInnCharacter()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	GetCapsuleComponent()->InitCapsuleSize(34.f, 88.f);
+
+	bUseControllerRotationYaw = false;
+	GetCharacterMovement()->bOrientRotationToMovement = true;
+	GetCharacterMovement()->MaxWalkSpeed = 250.f; // 실내라 천천히 걷는다
+
+	// 좁은 방: 카메라가 벽에 닿으면 앞으로 당겨진다.
+	Boom = CreateDefaultSubobject<USpringArmComponent>(TEXT("Boom"));
+	Boom->SetupAttachment(RootComponent);
+	Boom->TargetArmLength = 260.f;
+	Boom->SocketOffset = FVector(0.f, 40.f, 60.f);
+	Boom->bUsePawnControlRotation = true;
+	Boom->bDoCollisionTest = true;
+	Boom->ProbeSize = 16.f;
+
+	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
+	Camera->SetupAttachment(Boom);
+}
+
+AInnHUD* AInnCharacter::GetInnHUD() const
+{
+	const APlayerController* PC = Cast<APlayerController>(GetController());
+	return PC ? Cast<AInnHUD>(PC->GetHUD()) : nullptr;
+}
+
+void AInnCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+}
+
+// 빙의(Possess) 때 불린다. 이때는 Controller와 InputComponent가 준비돼 있다.
+void AInnCharacter::SetupPlayerInputComponent(UInputComponent* Input)
+{
+	Super::SetupPlayerInputComponent(Input);
+
+	// 입력 에셋 없이 코드로 키를 정한다. 나중에 게임패드·터치를 여기 추가한다.
+	Mapping = NewObject<UInputMappingContext>(this);
+	MoveAction = NewObject<UInputAction>(this);
+	MoveAction->ValueType = EInputActionValueType::Axis2D;
+	LookAction = NewObject<UInputAction>(this);
+	LookAction->ValueType = EInputActionValueType::Axis2D;
+	InteractAction = NewObject<UInputAction>(this);
+
+	auto MapMove = [this](FKey Key, bool bSwizzle, bool bNegate)
+	{
+		FEnhancedActionKeyMapping& M = Mapping->MapKey(MoveAction, Key);
+		if (bSwizzle) M.Modifiers.Add(NewObject<UInputModifierSwizzleAxis>(this));
+		if (bNegate) M.Modifiers.Add(NewObject<UInputModifierNegate>(this));
+	};
+	MapMove(EKeys::W, true, false);
+	MapMove(EKeys::S, true, true);
+	MapMove(EKeys::D, false, false);
+	MapMove(EKeys::A, false, true);
+
+	Mapping->MapKey(LookAction, EKeys::Mouse2D);
+	Mapping->MapKey(InteractAction, EKeys::E);
+
+	if (const APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		if (auto* Sub = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
+		{
+			Sub->AddMappingContext(Mapping, 0);
+		}
+	}
+
+	if (auto* EIC = Cast<UEnhancedInputComponent>(Input))
+	{
+		EIC->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AInnCharacter::Move);
+		EIC->BindAction(LookAction, ETriggerEvent::Triggered, this, &AInnCharacter::Look);
+		EIC->BindAction(InteractAction, ETriggerEvent::Started, this, &AInnCharacter::OnInteract);
+	}
+}
+
+void AInnCharacter::Move(const FInputActionValue& Value)
+{
+	if (Talking) return; // 대화 중에는 멈춘다
+	const FVector2D V = Value.Get<FVector2D>();
+	const FRotator Yaw(0.f, GetControlRotation().Yaw, 0.f);
+	AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::X), V.Y);
+	AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::Y), V.X);
+}
+
+void AInnCharacter::Look(const FInputActionValue& Value)
+{
+	const FVector2D V = Value.Get<FVector2D>();
+	AddControllerYawInput(V.X);
+	AddControllerPitchInput(-V.Y);
+}
+
+AActor* AInnCharacter::FindInteractable() const
+{
+	TArray<AActor*> Near;
+	GetOverlappingActors(Near);
+	AActor* Best = nullptr;
+	float BestScore = -1.f;
+	const FVector Fwd = GetActorForwardVector();
+	for (AActor* A : Near)
+	{
+		if (!A || !A->Implements<UInnInteractable>()) continue;
+		const FVector To = A->GetActorLocation() - GetActorLocation();
+		const float Dist = To.Size2D();
+		if (Dist > InteractRange) continue;
+		// 앞에 있고 가까운 대상을 고른다.
+		const float Score = FVector::DotProduct(Fwd, To.GetSafeNormal2D()) - Dist / InteractRange;
+		if (Score > BestScore) { BestScore = Score; Best = A; }
+	}
+	return Best;
+}
+
+void AInnCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (Talking) return;
+
+	Focus = FindInteractable();
+	if (AInnHUD* HUD = GetInnHUD())
+	{
+		IInnInteractable* I = Cast<IInnInteractable>(Focus);
+		HUD->SetPrompt(I ? I->GetPrompt() : FText::GetEmpty());
+	}
+}
+
+void AInnCharacter::OnInteract()
+{
+	AActor* Target = Talking ? Talking.Get() : Focus.Get();
+	IInnInteractable* I = Cast<IInnInteractable>(Target);
+	if (!I) return;
+
+	if (AInnHUD* HUD = GetInnHUD()) HUD->SetPrompt(FText::GetEmpty());
+	const bool bContinues = I->Interact(this);
+	Talking = bContinues ? Target : nullptr;
+}
