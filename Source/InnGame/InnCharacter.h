@@ -1,0 +1,50 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+#include "InputActionValue.h"
+#include "InnCharacter.generated.h"
+
+class USpringArmComponent;
+class UCameraComponent;
+class UInputAction;
+class UInputMappingContext;
+class AInnHUD;
+
+// 3인칭 주인공. WASD 이동, 마우스 시점, E 상호작용.
+UCLASS()
+class AInnCharacter : public ACharacter
+{
+	GENERATED_BODY()
+
+public:
+	AInnCharacter();
+
+	AInnHUD* GetInnHUD() const;
+
+	// 상호작용 대상을 찾는 거리(cm)
+	UPROPERTY(EditAnywhere, Category = "Inn")
+	float InteractRange = 180.f;
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
+
+private:
+	void Move(const FInputActionValue& Value);
+	void Look(const FInputActionValue& Value);
+	void OnInteract();
+	AActor* FindInteractable() const;
+
+	UPROPERTY(VisibleAnywhere) TObjectPtr<USpringArmComponent> Boom;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> Camera;
+
+	UPROPERTY() TObjectPtr<UInputMappingContext> Mapping;
+	UPROPERTY() TObjectPtr<UInputAction> MoveAction;
+	UPROPERTY() TObjectPtr<UInputAction> LookAction;
+	UPROPERTY() TObjectPtr<UInputAction> InteractAction;
+
+	UPROPERTY() TObjectPtr<AActor> Focus;
+	UPROPERTY() TObjectPtr<AActor> Talking;
+};
