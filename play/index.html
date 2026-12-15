@@ -21,7 +21,7 @@ const clues=[
 [0,58,78,'내 손목','초승달 흉터','오른쪽 손목에 초승달 모양 화상 자국이 있다. 한쪽 끝이 별처럼 갈라졌다. 소매에는 붉은 실 한 올이 붙어 있다.'],
 [0,79,47,'선착장 등','뱃사공의 당부','“칠기함을 열려거든 기억을 맡긴 순서로 세 소리를 돌려다오.” 아래에는 물결, 방울, 나무가 새겨져 있다. 그림의 순서는 닳아서 알 수 없다.'],
 [1,30,48,'행상의 영혼','장사꾼의 초상','“일곱 밤 내내 그 손님을 봤지. 마지막 밤엔 병을 쥐고 있었소. 그다음은 문이 닫혀 못 봤고.”\n초상 뒷면에는 ‘7호 손님’. 그림 속 오른 손목에 끝이 별처럼 갈라진 달이 있다.'],
-[1,83,63,'숙박 장부','같은 방, 일곱 밤','7호실 · 윤슬. 지난 엿새는 ‘대리 보관’, 오늘만 ‘직접 봉인’. 오늘 칸에는 은빛 지문이 찍혀 있다. 아래에 작은 글씨가 보인다. “먹이 마른 뒤에야 종을 친다.”'],
+[1,83,63,'숙박 장부','같은 방, 일곱 밤','7호실 · 윤슬. 지난 엿새는 ‘대리 보관’, 오늘만 ‘직접 봉인’. 오늘 칸에는 은빛 지문이 찍혀 있다. 아래에 작은 글씨가 보인다. “종을 치기 전에는 봉인수를 뜰 수 없다.”'],
 [1,54,63,'청동 종','빈 복도의 종소리','종을 건드리자 프런트 아래에서 나무패 하나가 떨어진다. 「七」. 패에는 줄이 세 개 달려 있다. 온천에 사는 수달이 매일 이 줄을 엮는다고 한다.'],
 [2,18,64,'수달 요괴','젖은 이불','“7호 손님은 제 친구예요. 오늘은 제가 이불을 걷기 전에 벌써 병을 안고 있었어요. 물을 길은 건 제가 아니라 저쪽 언니예요.”\n수달이 내 젖은 소매에 코를 대더니 고개를 갸웃한다.'],
 [2,84,46,'물의 정령','미지근한 봉인수','“내가 물을 길었지. 종이 울린 뒤에야 바가지로 첫 물을 떴어. 마개를 덮은 손이 따뜻했어. 하지만 누구 손인지는 몰라.”'],
@@ -44,7 +44,7 @@ panel.className='panel';panel.innerHTML='<small>조사 '+s.found.length+'/12　 
 
 const follow={3:[8,'승선표를 보여준다','“윤슬이 맞구먼. 여섯 번은 내가 대신 맡겼소. 오늘은 내게 그리지 말아 달라 했지. 그래서 마지막 그림은 어젯밤 거요.”'],6:[9,'붉은 실을 보여준다','“제가 묶어 드렸어요. 혹시 이름을 잊어도 돌아올 길은 찾으시라고요. 그 실을 쥔 채로 병을 열면… 저도 같이 건너갈 수 있을까요?”'],7:[10,'등불의 계약을 묻는다','“이름을 돌려받은 산 사람은 여관으로 돌아올 수 없어. 그러나 누군가 네 이름을 불러 준다면 물결을 따라 목소리는 닿겠지.”']}
 function see(i){
-if(i===8&&(!has(0)||!has(1)||!has(3)))return popup('일렁이는 수면','손에 쥔 표와 손목을 그림에 대조할 수 있다. 선착장의 소지품과 접객실의 행상을 먼저 살펴보자.')
+if(i===8&&(!has(0)||!has(1)||!has(3)||!has(4)))return popup('일렁이는 수면','손에 쥔 표와 손목을 그림에 대조할 수 있다. 선착장의 소지품과 접객실의 행상과 장부를 먼저 살펴보자.')
 if(!has(i)){s.found.push(i);chime(i%5)}last=i;render();let c=clues[i],f=follow[i]
 el('panel').innerHTML='<small>'+rooms[c[0]]+'　/　'+c[4]+'</small><p class="story">'+c[5]+'</p><div class="row">'+(f&&has(f[0])?B(f[1],'talk('+i+')','gold'):'')+(i===11?B('자물쇠 조사','advance()'):'')+B('수첩','book()')+B('조사 계속','render()')+'</div>'}
 function talk(i){if(!s.extra.includes(i))s.extra.push(i);save();popup(clues[i][3],'<p class="story">'+follow[i][2]+'</p>'+B('기록하기','box.close();render()'))}
@@ -66,6 +66,6 @@ function lock(msg=''){popup('칠기함의 세 소리','<p>종을 치고, 물을 
 function strike(i){chime([2,-4,8][i]);seq.push(i);if(seq.length<3)return lock();if(seq.join('')!=='201'){seq=[];return lock('잠금쇠가 다시 걸렸다. 첫 물을 뜨기 전 무슨 일이 있었지?')}s.phase=2;render();popup('병에 담긴 목소리','<p class="story">'+voice+'</p>'+B('봉인 추리','advance()','gold'))}
 function choice(){popup('첫 배가 떠나기 전','<p>병을 열면 기억을 돌려받고 이곳으로 돌아오지 못한다. 남겨 두면 오늘 밤도 내 이름을 잊는다.</p><p>추가로 들은 증언 '+s.extra.length+'/3</p><div class="opts">'+B('병을 열고 배에 오른다','endGame(1)')+B('병을 맡기고 종을 울린다','endGame(2)')+B('조금 더 둘러본다','box.close()')+'</div>')}
 function endGame(i){box.close();s.ending=i;save();chime(5);finish(i)}
-function finish(i){if(sound){sound=false;gain.gain.setTargetAtTime(0,ctx.currentTime,.25)}view.style.backgroundPosition=i===1?'0 0':'100% 100%';view.innerHTML='<div id="welcome"><small>제 一 장　 /　 결말 '+i+' · 2</small><h1>'+(i===1?'첫 배':'여덟째 밤')+'</h1></div>';panel.className='panel';panel.innerHTML='<p class="story">'+(i===1?'내 이름을 소리 내어 말하자 해가 뜬다. 물 위에서 여관이 지워진다. '+(s.extra.includes(6)?'붉은 실을 당기자 물 건너에서 작은 발이 두 번, 줄을 당겨 온다.':'주머니에 남은 건 풀어진 실 한 올뿐이다.'):'저녁 종을 울려 주자 수달이 안심하고 눈을 감는다. 다시 눈을 뜬 곳은 선착장이다. 손목에는 어제 없던 매듭이 하나 더 있다.\n“여기 처음 오신 거죠?”')+'</p><p class="muted">단서 '+s.found.length+'/12 · 추가 증언 '+s.extra.length+'/3</p>'+B('결정 직전으로','s.ending=0;render()','gold')+' '+B('다시 플레이','resetAsk()');nav.innerHTML='';foot.textContent='천등여관　 /　 첫 사건 끝'}
+function finish(i){if(sound){sound=false;gain.gain.setTargetAtTime(0,ctx.currentTime,.25)}view.style.backgroundPosition=i===1?'0 0':'100% 100%';view.innerHTML='<div id="welcome"><small>제 一 장　 /　 결말 '+i+' · 2</small><h1>'+(i===1?'첫 배':'여덟째 밤')+'</h1></div>';panel.className='panel';panel.innerHTML='<p class="story">'+(i===1?'내 이름을 소리 내어 말하자 해가 뜬다. 물 위에서 여관이 지워진다. '+(s.extra.includes(6)?'붉은 실을 당기자 물 건너에서 작은 발이 두 번, 줄을 당겨 온다.':'주머니에 남은 건 풀어진 실 한 올뿐이다.'):'저녁 종을 울려 주자 수달이 안심하고 눈을 감는다. 다시 눈을 뜬 곳은 선착장이다. 손목에는 어제 없던 매듭이 하나 더 있다.\n“여기 처음 오신 거죠?”')+(s.extra.includes(3)?(i===1?' 행상의 마지막 초상 한 장이 소매에서 펼쳐진다. 뒷면에는 ‘오늘 얼굴은 직접 그리시오.’':' 행상이 빈 화첩을 내민다. “오늘은 당신이 직접 그려 보겠소?”'):'')+(s.extra.includes(7)?(i===1?' 물결이 한 박자 늦게 내 이름을 부른다. 그 아이의 목소리다.':' 물결이 내 이름을 불러 준다. 뜻은 몰라도 이상하게 마음이 놓인다.'):'')+'</p><p class="muted">단서 '+s.found.length+'/12 · 추가 증언 '+s.extra.length+'/3</p>'+B('결정 직전으로','s.ending=0;render()','gold')+' '+B('다시 플레이','resetAsk()');nav.innerHTML='';foot.textContent='천등여관　 /　 첫 사건 끝'}
 cover()
 </script></html>
