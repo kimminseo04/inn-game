@@ -27,6 +27,10 @@ const ROOMS := [
 	["8호실", 1, 500, -450, 600, 600, 0, 0, 1, 0, "mat"],
 	["9호실", 1, 1100, -450, 600, 600, 0, 0, 1, 0, "mat"],
 ]
+const WOOD := Color("71382b")
+const DARK := Color("39202a")
+const GOLD := Color("e1a752")
+const WALL_COL := Color("d9b98c")
 const FLOOR_COL := {"wood": Color("7a4a2c"), "stone": Color("5d5650"), "mat": Color("b59a62")}
 
 # 1장 사건 (GPT 기획)
@@ -50,6 +54,19 @@ const CONTRA := [
 ]
 const LEDGER := [[41, "은호", "해"], [42, "소리", "해"], [43, "언니", "달"]]
 const TICKET_NO := 42
+
+# GPT 캐릭터 원화(docs/art)에서 뽑은 색과 체형: [옷, 포인트, 키, 폭, 머리]
+const LOOK := {
+	"Player": ["d9a23a", "5a2742", 1.0, 1.0, "2a1d18"],
+	"Clerk": ["e6dcc6", "b74228", 1.05, 1.0, "e6dcc6"],
+	"Keeper": ["1f6a6a", "d9a23a", 0.92, 1.05, "c9c4c0"],
+	"Boat": ["3a4a78", "6a7a4a", 1.35, 1.5, "222020"],
+	"Reed": ["8a9a5b", "e8e2d0", 1.3, 0.7, "6a7a3a"],
+	"Petal": ["e08a9a", "f2c0c8", 1.0, 0.9, "d04a62"],
+	"Stone": ["6d6660", "7a9a4a", 0.8, 2.0, "5a5550"],
+	"Soot": ["4a3b35", "c8682e", 0.85, 1.25, "3a2a22"],
+	"Fold": ["f0e6d0", "e9c46a", 1.1, 1.0, "f0e6d0"],
+}
 
 # [X, Y, 층, 이름, 단서, 증언ID, 첫 대사, 끝 대사, 옷색]
 const THINGS := [
@@ -194,7 +211,16 @@ func _wall(a: Vector2, b: Vector2, y0: float, door: bool) -> void:
 		var m := (s + e) / 2.0
 		var c := Vector2(lo.x + m, a.y) if along_x else Vector2(a.x, lo.y + m)
 		var sz := Vector3(e - s, yb - ya, T) if along_x else Vector3(T, yb - ya, e - s)
-		_box(Vector3(c.x, y0 + (ya + yb) / 2.0, c.y), sz, Color("e9d9b8"))
+		_box(Vector3(c.x, y0 + (ya + yb) / 2.0, c.y), sz, WALL_COL)
+		var ra := Vector3(e - s, 0.1, T + 0.06) if along_x else Vector3(T + 0.06, 0.1, e - s)
+		for ry in [1.0, 2.15, 3.1]:
+			if ry > ya and ry < yb:
+				_box(Vector3(c.x, y0 + ry, c.y), ra, WOOD, false)
+		var n := int((e - s) / 1.2)
+		for j in range(1, n + 1):
+			var off := s + (e - s) * j / (n + 1.0)
+			var pc := Vector2(lo.x + off, a.y) if along_x else Vector2(a.x, lo.y + off)
+			_box(Vector3(pc.x, y0 + (ya + yb) / 2.0, pc.y), Vector3(0.08, yb - ya, T + 0.05), WOOD, false)
 		if ya == 0.0:
 			var bs := Vector3(e - s, 0.16, T + 0.04) if along_x else Vector3(T + 0.04, 0.16, e - s)
 			_box(Vector3(c.x, y0 + 0.08, c.y), bs, Color("4b2a1a"), false)
@@ -223,13 +249,80 @@ func _room(r: Array) -> void:
 	_wall(Vector2(c.x - w / 2.0, zs), Vector2(c.x + w / 2.0, zs), y0, r[7] == 1)
 	_wall(Vector2(xe, c.y - d / 2.0), Vector2(xe, c.y + d / 2.0), y0, r[8] == 1)
 	_wall(Vector2(xw, c.y - d / 2.0), Vector2(xw, c.y + d / 2.0), y0, r[9] == 1)
+	_box(Vector3(c.x, y0 + WALL + 0.05, c.y), Vector3(w, 0.1, d), DARK, false)
+	var nl := 1 if maxf(w, d) < 7.0 else 2
+	for k in nl:
+		var lp := Vector3(c.x, y0 + 2.45, c.y)
+		if nl == 2:
+			if w > d: lp.x += (k - 0.5) * w / 2.0
+			else: lp.z += (k - 0.5) * d / 2.0
+		_lantern(lp, maxf(w, d) * (0.9 if nl == 1 else 0.6))
+	_decor(r[0], Vector3(c.x, y0, c.y), w, d)
+
+func _lantern(p: Vector3, rng: float) -> void:
 	var lamp := OmniLight3D.new()
-	lamp.light_color = Color(1, 0.72, 0.42)
-	lamp.omni_range = maxf(w, d) * 0.9
-	lamp.light_energy = 1.6
-	lamp.position = Vector3(c.x, y0 + 2.5, c.y)
+	lamp.light_color = Color(1, 0.66, 0.33)
+	lamp.omni_range = rng
+	lamp.light_energy = 1.1
+	lamp.shadow_enabled = true
+	lamp.position = p + Vector3(0, -0.2, 0)
 	add_child(lamp)
-	_mesh(self, CylinderMesh.new(), Vector3(c.x, y0 + 2.6, c.y), Vector3(0.32, 0.5, 0.32), Color("f0b060"), 2.2)
+	_mesh(self, BoxMesh.new(), p + Vector3(0, 0.5, 0), Vector3(0.03, 0.6, 0.03), DARK)
+	_mesh(self, SphereMesh.new(), p, Vector3(0.5, 0.62, 0.5), Color("ffbc55"), 2.6)
+	for j in [-1, 1]:
+		_mesh(self, CylinderMesh.new(), p + Vector3(0, j * 0.3, 0), Vector3(0.36, 0.06, 0.36), WOOD)
+	_mesh(self, BoxMesh.new(), p + Vector3(0, -0.48, 0), Vector3(0.03, 0.3, 0.03), Color("b74228"))
+
+# 방마다 GPT 원화(docs/art)의 분위기를 도형으로 옮긴 소품
+func _decor(name: String, c: Vector3, w: float, d: float) -> void:
+	var f := c + Vector3(0, 0, -d / 2.0 + 0.45)   # 북쪽 벽 앞
+	match name:
+		"현관":
+			_box(c + Vector3(0, 0.02, 1.5), Vector3(2.0, 0.04, 1.2), Color("c98a3a"), false)
+			for s in [-1, 1]:
+				_mesh(self, CylinderMesh.new(), c + Vector3(s * 2.4, 0.4, -3.2), Vector3(0.5, 0.8, 0.5), Color("3f4a5a"))
+				_mesh(self, SphereMesh.new(), c + Vector3(s * 2.4, 1.05, -3.2), Vector3(0.9, 0.7, 0.9), Color("e07a8f"))
+		"접객 홀":
+			_box(f + Vector3(0, 0.55, 0.2), Vector3(4.0, 1.1, 0.8), WOOD)
+			_box(f + Vector3(0, 1.12, 0.2), Vector3(4.2, 0.06, 0.9), Color("8a4a30"), false)
+			for s in [-1, 1]:
+				_box(Vector3(c.x + s * (w / 2.0 - 0.45), c.y + 1.0, c.z), Vector3(0.6, 2.0, 2.4), Color("5a2e22"))
+		"큰 욕탕":
+			for s in [-1, 1]:
+				_box(Vector3(c.x + s * (w / 2.0 - 0.3), c.y + 0.6, c.z), Vector3(0.4, 1.2, d - 1.0), Color("6d6660"))
+		"부엌":
+			_box(f + Vector3(0, 0.5, 0), Vector3(3.0, 1.0, 0.8), Color("6d6660"))
+			for s in [-1, 1]:
+				_mesh(self, CylinderMesh.new(), f + Vector3(s * 0.8, 1.15, 0), Vector3(0.7, 0.35, 0.7), Color("2a2523"))
+			var fire := OmniLight3D.new(); fire.light_color = Color(1, 0.45, 0.15); fire.light_energy = 1.2
+			fire.omni_range = 3.0; fire.position = f + Vector3(0, 0.8, 0.6); add_child(fire)
+		"5호실":   # 갈대 찻상 · 둥근 바구니 탁자와 방석
+			_mesh(self, CylinderMesh.new(), c + Vector3(-1.2, 0.2, -0.6), Vector3(1.0, 0.4, 1.0), Color("a8783a"), 0.0, true)
+			for q in [[-2.2, -0.6], [-0.2, -0.6], [-1.2, 0.4]]:
+				_box(c + Vector3(q[0], 0.06, q[1]), Vector3(0.7, 0.12, 0.7), Color("e8dcc4"), false)
+			_mesh(self, CylinderMesh.new(), f + Vector3(1.8, 0.35, 0.1), Vector3(0.45, 0.7, 0.45), Color("8a6a4a"))
+			_mesh(self, SphereMesh.new(), f + Vector3(1.8, 1.0, 0.1), Vector3(0.8, 0.8, 0.8), Color("d8c08a"))
+		"6호실":   # 꽃잎 건조대 · 매단 바구니
+			for q in [[-1.5, -1.0], [0.0, -1.4], [1.5, -0.8], [-0.8, 0.6], [1.0, 0.8]]:
+				var hp := c + Vector3(q[0], 2.2, q[1])
+				_mesh(self, BoxMesh.new(), hp + Vector3(0, 0.5, 0), Vector3(0.02, 1.0, 0.02), DARK)
+				_mesh(self, CylinderMesh.new(), hp, Vector3(1.1, 0.12, 1.1), Color("a8783a"))
+				_mesh(self, SphereMesh.new(), hp + Vector3(0, 0.08, 0), Vector3(1.0, 0.18, 1.0), Color("d04a62"), 0.15)
+		"7호실":   # 두 벌의 잠옷 · 침상과 둥근 창
+			_box(f + Vector3(0, 0.25, 1.2), Vector3(3.0, 0.5, 2.2), Color("4a2530"))
+			_box(f + Vector3(-0.7, 0.53, 1.3), Vector3(1.1, 0.06, 1.0), Color("5a2e4a"), false)
+			_box(f + Vector3(0.7, 0.53, 1.3), Vector3(1.1, 0.06, 1.0), Color("c8682e"), false)
+			_mesh(self, CylinderMesh.new(), f + Vector3(0, 1.9, -0.32), Vector3(1.6, 0.04, 1.6), Color("6a8fb0"), 0.6).rotation.x = PI / 2
+		"8호실":   # 돌베개 · 돌벽과 나무 침대
+			_box(f + Vector3(0, 1.6, -0.2), Vector3(w - 0.4, 3.2, 0.2), Color("7a6e62"), false)
+			_box(f + Vector3(0, 0.3, 1.2), Vector3(2.6, 0.6, 2.0), Color("6b3f25"))
+			_box(f + Vector3(0, 1.0, 0.25), Vector3(2.6, 0.9, 0.12), Color("6b3f25"), false)
+			_box(f + Vector3(0, 0.66, 1.4), Vector3(2.3, 0.12, 1.6), Color("2f6a6a"), false)
+		"9호실":   # 창호지 수선함 · 조각보 벽
+			var cols := ["c8682e", "e9c46a", "b74228", "efd8b0", "8a9a5b", "d77a9a"]
+			for i in 12:
+				_box(f + Vector3(-2.2 + (i % 6) * 0.88, 1.2 + int(i / 6) * 0.9, -0.3), Vector3(0.8, 0.8, 0.04), Color(cols[(i * 5) % 6]), false)
+			_box(c + Vector3(0, 0.3, 0.6), Vector3(2.4, 0.6, 1.0), WOOD)
 
 func _stairs() -> void:
 	# 계단 아래 북쪽 문(X=1050) → 계단 위 남쪽 문(X=1550)
@@ -262,11 +355,15 @@ func _thing(th: Array) -> void:
 	add_child(root)
 	var who: String = th[5]
 	if who != "":
-		_mesh(root, CylinderMesh.new(), Vector3(0, 0.6, 0), Vector3(0.62, 1.2, 0.62), Color(th[8]), 0.0, false)
-		_mesh(root, SphereMesh.new(), Vector3(0, 1.38, 0), Vector3(0.38, 0.4, 0.38), Color("f1d9bd"))
-		_mesh(root, SphereMesh.new(), Vector3(0, 1.5, 0.04), Vector3(0.42, 0.26, 0.42), Color("2a1d18"))
+		_figure(root, who)
 		if who == "Keeper":
-			_mesh(root, SphereMesh.new(), Vector3(0.32, 0.9, 0.05), Vector3(0.12, 0.12, 0.12), Color("ffd27a"), 3.0)
+			var lw := Vector3(0.38, 0.95, 0.12)
+			_mesh(root, SphereMesh.new(), lw, Vector3(0.14, 0.14, 0.14), Color("ffd27a"), 3.0)
+			_mesh(root, BoxMesh.new(), Vector3(-0.42, 1.0, 0.15), Vector3(0.22, 0.3, 0.22), Color("ffbc55"), 2.0)
+		elif who == "Boat":
+			_mesh(root, BoxMesh.new(), Vector3(0.5, 1.0, 0.1), Vector3(0.08, 2.0, 0.08), Color("6b4a2a")).rotation.z = 0.15
+		elif who == "Clerk":
+			_mesh(root, BoxMesh.new(), Vector3(0.36, 1.05, 0.2), Vector3(0.14, 0.1, 0.1), Color("b74228"))
 		var body := StaticBody3D.new()
 		var cs := CollisionShape3D.new()
 		var cap := CapsuleShape3D.new(); cap.radius = 0.3; cap.height = 1.6
@@ -284,9 +381,29 @@ func _thing(th: Array) -> void:
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.position = Vector3(0, 2.0 if who != "" else 0.8, 0)
 	label.modulate = Color(1, 0.93, 0.8, 0.0)
+	label.outline_modulate = Color(0, 0, 0, 0)
 	label.font = _font()
 	root.add_child(label)
 	things.append({"node": root, "label": label, "pos": root.position, "floor": th[2], "name": th[3], "clue": th[4], "who": who, "lines": [th[6], th[7]]})
+
+func _figure(root: Node3D, who: String) -> void:
+	var L: Array = LOOK.get(who, LOOK["Player"])
+	var hgt: float = L[2]; var wid: float = L[3]
+	var robe := Color(L[0]); var acc := Color(L[1])
+	# 아래로 퍼지는 옷자락, 허리띠, 상체, 소매, 머리
+	var skirt := CylinderMesh.new()
+	_mesh(root, skirt, Vector3(0, 0.42 * hgt, 0), Vector3(0.7 * wid, 0.84 * hgt, 0.62 * wid), robe)
+	skirt.top_radius = 0.35; skirt.bottom_radius = 0.5
+	_mesh(root, CylinderMesh.new(), Vector3(0, 0.88 * hgt, 0), Vector3(0.5 * wid, 0.1, 0.46 * wid), acc)
+	_mesh(root, CylinderMesh.new(), Vector3(0, 1.08 * hgt, 0), Vector3(0.46 * wid, 0.36 * hgt, 0.4 * wid), robe.lightened(0.08))
+	for s in [-1, 1]:
+		var arm := _mesh(root, CapsuleMesh.new(), Vector3(s * 0.27 * wid, 0.95 * hgt, 0.02), Vector3(0.15, 0.42 * hgt, 0.15), robe.darkened(0.1))
+		arm.rotation.z = s * 0.12
+	var skin := Color("f2c49a") if who in ["Player", "Petal", "Keeper"] else Color(L[1]).lerp(Color("f2c49a"), 0.4)
+	if who == "Stone": skin = Color("7d766e")
+	if who == "Boat": skin = Color("5f7a5a")
+	_mesh(root, SphereMesh.new(), Vector3(0, 1.42 * hgt, 0), Vector3(0.36, 0.4, 0.36), skin)
+	_mesh(root, SphereMesh.new(), Vector3(0, 1.52 * hgt, -0.04), Vector3(0.4, 0.3, 0.4), Color(L[4]))
 
 func _player() -> void:
 	player = CharacterBody3D.new()
@@ -298,9 +415,7 @@ func _player() -> void:
 	player.floor_snap_length = 0.5
 	add_child(player)
 	var body := Node3D.new(); body.name = "Body"; player.add_child(body)
-	_mesh(body, CylinderMesh.new(), Vector3(0, 0.6, 0), Vector3(0.6, 1.2, 0.6), Color("e8e2d6"))
-	_mesh(body, SphereMesh.new(), Vector3(0, 1.38, 0), Vector3(0.38, 0.4, 0.38), Color("f1d9bd"))
-	_mesh(body, SphereMesh.new(), Vector3(0, 1.45, 0.06), Vector3(0.44, 0.34, 0.44), Color("1e1512"))
+	_figure(body, "Player")
 	var glow := OmniLight3D.new()
 	glow.light_color = Color(1, 0.8, 0.55); glow.omni_range = 4.0; glow.light_energy = 0.8
 	glow.position.y = 1.6
@@ -308,7 +423,7 @@ func _player() -> void:
 	cam_pivot = Node3D.new(); cam_pivot.position.y = 1.5
 	player.add_child(cam_pivot)
 	spring = SpringArm3D.new()
-	spring.spring_length = 3.2
+	spring.spring_length = 4.0
 	spring.margin = 0.2
 	spring.add_excluded_object(player.get_rid())
 	var probe := SphereShape3D.new(); probe.radius = 0.2
@@ -374,7 +489,13 @@ func _ui() -> void:
 	ui.help = _label(bv, 16, Color(1, 1, 1, 0.6))
 	# 시작·결말
 	ui.start = _panel(root, Color(0.05, 0.04, 0.06, 0.94)); _at(ui.start, 0, 0, 1, 1, 0, 0, 0, 0)
-	var sv := VBoxContainer.new(); sv.alignment = BoxContainer.ALIGNMENT_CENTER; ui.start.add_child(sv)
+	var img := Image.load_from_file(ProjectSettings.globalize_path("res://assets/title.jpg"))
+	if img:
+		var bg := TextureRect.new(); bg.texture = ImageTexture.create_from_image(img)
+		bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		bg.modulate = Color(0.35, 0.3, 0.32); ui.start.add_child(bg)
+	var sv := VBoxContainer.new(); sv.alignment = BoxContainer.ALIGNMENT_CENTER
+	var holder := Control.new(); ui.start.add_child(holder); holder.add_child(sv); _at(sv, 0, 0, 1, 1, 0, 0, 0, 0)
 	var t1 := _label(sv, 56, Color("f0c27a")); t1.text = "천등여관"; t1.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var t2 := _label(sv, 24); t2.text = "1장 · 두 장의 배표"; t2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var t3 := _label(sv, 18, Color(1, 1, 1, 0.7)); t3.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -610,6 +731,7 @@ func _physics_process(dt: float) -> void:
 	focus = best
 	for th in things:
 		th.label.modulate.a = lerpf(th.label.modulate.a, 1.0 if th == focus else 0.0, 0.2)
+		th.label.outline_modulate.a = th.label.modulate.a * 0.8
 	ui.prompt.visible = best != null and not note
 	if best != null:
 		ui.prompt.text = "[E] %s · %s" % ["대화하기" if best.who != "" else "살피기", best.name]
