@@ -37,4 +37,4 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # 한 번 실행의 길이를 제한해 구독 사용량을 아낀다.
-          claude_args: --max-turns 10
+          claude_args: --max-turns 6
