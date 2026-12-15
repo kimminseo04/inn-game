@@ -30,3 +30,5 @@
 - 레벨에 `InnTalkable`을 놓고 `Prompt`, `SpeakerName`, `Lines`만 채우면 손님·단서가 된다. 모양과 그림은 GPT·Gemini 결과물을 붙인다.
 - 처음 열 때: `InnGame.uproject` 우클릭 → Generate Visual Studio project files → 열어서 빌드. 새 레벨을 만들고 바닥과 Player Start, `InnTalkable` 하나를 놓으면 시험할 수 있다.
 - 클라우드에서는 UE가 없어 컴파일을 확인하지 못했다. 민서 PC에서 첫 빌드가 필요하다.
+- `InnLayout`(PR 추가): 레벨에 하나 놓으면 여관 실내 전체(1층 현관·홀·욕탕·부엌·복도, 2층 복도·객실 5개)가 회색 상자로 세워진다. 방마다 챕터 번호가 있다(7호실=1장). 겹치는 벽·계단은 아직 없다. GPT 평면도가 나오면 `Rooms` 값만 바꾼다.
+- 캐릭터는 UE5 기본 마네킹(3D)을 임시로 쓰고, GPT·Gemini 디자인으로 바꾼다.
