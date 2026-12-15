@@ -12,6 +12,8 @@
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 #include "InnCase.h"
+#include "InnMotion.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "InnLedger.h"
 #include "InnTalkable.h"
 
@@ -22,13 +24,19 @@ AInnCharacter::AInnCharacter()
 
 	bUseControllerRotationYaw = false;
 	GetCharacterMovement()->bOrientRotationToMovement = true;
-	GetCharacterMovement()->MaxWalkSpeed = 250.f; // 실내라 천천히 걷는다
+	GetCharacterMovement()->MaxWalkSpeed = 340.f;
+	GetCharacterMovement()->MaxAcceleration = 1250.f;
+	GetCharacterMovement()->BrakingDecelerationWalking = 1450.f;
+	GetCharacterMovement()->RotationRate = FRotator(0,540,0);
 
 	// 좁은 방: 카메라가 벽에 닿으면 앞으로 당겨진다.
 	Boom = CreateDefaultSubobject<USpringArmComponent>(TEXT("Boom"));
 	Boom->SetupAttachment(RootComponent);
-	Boom->TargetArmLength = 260.f;
-	Boom->SocketOffset = FVector(0.f, 40.f, 60.f);
+	Boom->TargetArmLength = 370.f;
+	Boom->bEnableCameraLag = true;
+	Boom->CameraLagSpeed = 11.f;
+	Boom->CameraLagMaxDistance = 32.f;
+	Boom->SocketOffset = FVector(0.f, 24.f, 90.f);
 	Boom->bUsePawnControlRotation = true;
 	Boom->bDoCollisionTest = true;
 	Boom->ProbeSize = 16.f;
@@ -46,6 +54,8 @@ AInnHUD* AInnCharacter::GetInnHUD() const
 void AInnCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+	if (!GetMesh()->GetSkeletalMeshAsset())
+		NewObject<UInnMotion>(this)->RegisterComponent();
 }
 
 // 빙의(Possess) 때 불린다. 이때는 Controller와 InputComponent가 준비돼 있다.
@@ -154,6 +164,8 @@ AActor* AInnCharacter::FindInteractable() const
 void AInnCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	const float Pace = FMath::Clamp(static_cast<float>(GetVelocity().Size2D()) / 340.f, 0.f, 1.f);
+	Boom->TargetArmLength = FMath::FInterpTo(Boom->TargetArmLength, Talking ? 275.f : 370.f + 75.f*Pace, DeltaSeconds, 4.f);
 	if (Talking) return;
 
 	Focus = FindInteractable();

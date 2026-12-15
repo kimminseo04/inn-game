@@ -35,10 +35,13 @@ public:
 	AInnLayout();
 
 	UPROPERTY(EditAnywhere, Category = "Inn") TArray<FInnRoom> Rooms;
-	UPROPERTY(EditAnywhere, Category = "Inn") float WallHeight = 320.f;
+	UPROPERTY(EditAnywhere, Category = "Inn") float WallHeight = 440.f;
 	UPROPERTY(EditAnywhere, Category = "Inn") float WallThickness = 20.f;
-	UPROPERTY(EditAnywhere, Category = "Inn") float DoorWidth = 140.f;
-	UPROPERTY(EditAnywhere, Category = "Inn") float DoorHeight = 220.f;
+	UPROPERTY(EditAnywhere, Category = "Inn") float DoorWidth = 230.f;
+	UPROPERTY(EditAnywhere, Category = "Inn") float DoorHeight = 285.f;
+
+	UPROPERTY(EditAnywhere, Category = "Inn", meta=(ClampMin="1.0")) float PlanScale = 1.5f;
+	FVector PlanPoint(double X, double Y, double Z) const { return FVector(X*PlanScale,Y*PlanScale,Z); }
 
 	virtual void OnConstruction(const FTransform& Transform) override;
 

@@ -6,6 +6,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "InnCase.h"
+#include "InnMotion.h"
 #include "InnCharacter.h"
 #include "InnHUD.h"
 
@@ -64,10 +65,10 @@ void AInnGameMode::BeginPlay()
 		Link("Boat", "Glove", "Witness", TEXT("창으로 봤어. 두 봉투의 내용물을 바꾸던 손목에서 유리 속 불씨가 일렁였지."));
 
 		auto Place = [&](double X, double Y, const TCHAR* Name, FName Grant, FName Who,
-			const TCHAR* First, const TCHAR* Last)
+			const TCHAR* First, const TCHAR* Last, int32 Floor = 0)
 		{
 			const bool Person = !Who.IsNone();
-			const FVector P = Origin.TransformPosition(FVector(X, Y, 80));
+			const FVector P = Origin.TransformPosition(Layout->PlanPoint(X, Y, 80 + Floor*(Layout->WallHeight + Layout->WallThickness)));
 			auto* A = GetWorld()->SpawnActor<AInnTalkable>(P, Origin.Rotator());
 			if (!A) return;
 			A->Prompt = A->SpeakerName = FText::FromString(Name);
@@ -87,8 +88,9 @@ void AInnGameMode::BeginPlay()
 			};
 			if (Person)
 			{
-				Part(-17, FVector(.4,.46,1.02));
-				Part(54, FVector(.32,.32,.32));
+				auto* Motion = NewObject<UInnMotion>(A);
+				Motion->Role = Who;
+				Motion->RegisterComponent();
 			}
 			else
 			{
@@ -97,11 +99,11 @@ void AInnGameMode::BeginPlay()
 				Part(-3, FVector(.2,.26,.06));
 			}
 		};
-		Place(140, 90, TEXT("구겨진 배표"), "Tickets", NAME_None,
+		Place(80, 40, TEXT("구겨진 배표"), "Tickets", NAME_None,
 			TEXT("언니! 나 수영 못 하잖아… 그 목소리 다음은 기억이 없다."),
 			TEXT("내 손엔 해표. 동생 소리는 달표를 들고 망자의 배로 끌려갔다. 누가 표를 바꿨지?"));
 		Place(560, -270, TEXT("접수원 · 연"), NAME_None, "Clerk",
-			TEXT("내 손목의 붉은 건 인주야. 도장을 찍다가 묻었어."),
+			TEXT("젖은 손으론 장부 만지지 마. 내 손목에 묻은 인주도 사흘째 안 지워져."),
 			TEXT("내가 봉한 뒤엔 누구도 그 봉투를 뜯지 않았어."));
 		Place(1140, -270, TEXT("빈 봉투"), "Paper", NAME_None,
 			TEXT("봉인지 귀퉁이가 살짝 들려 있다."), TEXT("그 아래에 찢어진 첫 번째 도장이 보인다."));
@@ -111,14 +113,35 @@ void AInnGameMode::BeginPlay()
 		Place(900, 300, TEXT("등지기 · 윤"), NAME_None, "Keeper",
 			TEXT("이 팔찌 말이니? 당번이 끝나면 다음 사람에게 넘겨줘야 해."),
 			TEXT("배가 떠날 때까지는 이 등불을 지켜야 해. 무슨 일이니?"));
-		Place(1820, -390, TEXT("뱃사공 · 무"), NAME_None, "Boat",
-			TEXT("나루 매듭은 내 장갑에만 묶어. 물살이 세거든."),
+		Place(900, -650, TEXT("뱃사공 · 무"), NAME_None, "Boat",
+			TEXT("뜨거운 물은 질색이야. 내 장갑의 나루 매듭도 뜨거운 물에 풀리거든."),
 			TEXT("오늘은 욕탕 근처에도 안 갔어. 장갑도 줄곧 끼고 있었지."));
-		Place(2260, 330, TEXT("창턱"), "Glove", NAME_None,
+		Place(1560, -318, TEXT("창턱"), "Glove", NAME_None,
 			TEXT("이 창에서는 접수대가 훤히 보인다."), TEXT("물방울이 떨어지는 장갑. 손목에 나루 매듭이 묶여 있다."));
-		Place(1860, 420, TEXT("자매의 찻상"), "Tea", NAME_None,
+		Place(2170, 560, TEXT("자매의 찻상"), "Tea", NAME_None,
 			TEXT("찻상에 새겨진 글. 산 사람의 차에서만 김이 오릅니다."),
 			TEXT("소리의 잔 위로만 김이 피어오른다. 내 잔은 얼음처럼 차갑다."));
+		// Bathers are witnesses to daily routines, never accusation targets.
+		Place(1900,-181,TEXT("갈대숲 손님 · 서리"),NAME_None,"Reed",
+			TEXT("저쪽 꽃탕엔 향이 너무 짙어. 난 강바람 드는 이 자리가 좋아."),
+			TEXT("아까도 누가 저 창을 열더니 젖은 장갑을 짜더군. 물이 얼마나 차던지."));
+		Place(2450,257,TEXT("꽃비 손님 · 단"),NAME_None,"Petal",
+			TEXT("물이 식으면 내 꽃잎이 오므라들어. 그래서 늘 이 탕에만 들어와."),
+			TEXT("나는 여기서 나루 종소리를 세어. 두 번째 종이 울리면 다들 말이 없어져."));
+		Place(2450,-257,TEXT("돌샘 손님 · 묵"),NAME_None,"Stone",
+			TEXT("찬물은 천천히 들어와야지. 돌도 갑자기 식으면 금이 가."),
+			TEXT("늘 이 시간에 강 냄새 나는 양반이 창가에 앉는데, 오늘은 자리가 비었군."));
+		Place(1120,865,TEXT("부엌 손님 · 그을"),NAME_None,"Soot",
+			TEXT("누룽지는 끝에 눌어붙은 것만 주시오. 그래야 불맛이 나지."),
+			TEXT("윤은 오늘도 두 그릇을 싸 갔어. 한 그릇은 내일 아침에 먹을 거라더군."));
+		Place(1780,-470,TEXT("회랑 손님 · 결"),NAME_None,"Fold",
+			TEXT("저녁엔 이 난간에서 젖은 소매를 말려. 걸음을 조금 늦춰 주겠니?"),
+			TEXT("나룻배가 돌아오면 젖은 나무 냄새가 먼저 계단을 타고 올라와."),1);
+		Place(500,520,TEXT("오래된 찻상"),NAME_None,NAME_None,TEXT("다섯 번째 방. 찻주전자 곁에 마른 갈대가 꽂혀 있다."),TEXT("찻잔에는 아직 강바람 냄새가 남았다."),1);
+		Place(1100,520,TEXT("꽃잎 건조대"),NAME_None,NAME_None,TEXT("여섯 번째 방. 빛이 닿는 곳마다 꽃잎이 널렸다."),TEXT("습기를 머금은 꽃잎은 모두 오므라들었다."),1);
+		Place(1700,520,TEXT("두 벌의 잠옷"),NAME_None,NAME_None,TEXT("일곱 번째 방. 내 것과 소리 것."),TEXT("소매 안쪽에 내 서툰 바느질이 남아 있다."),1);
+		Place(500,-520,TEXT("돌베개"),NAME_None,NAME_None,TEXT("여덟 번째 방. 베개 밑에 접은 수건이 일곱 장이다."),TEXT("나무가 무게를 못 견디고 조금 휘었다."),1);
+		Place(1100,-520,TEXT("창호지 수선함"),NAME_None,NAME_None,TEXT("아홉 번째 방. 창호지와 반짇고리가 한 상자에 있다."),TEXT("종이 소매도 이 실로 꿰매는 모양이다."),1);
 		CaseSys->StartCase(D);
 	}
 }
