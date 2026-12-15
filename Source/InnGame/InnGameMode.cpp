@@ -3,8 +3,10 @@
 #include "InnLayout.h"
 #include "InnTalkable.h"
 #include "EngineUtils.h"
+#include "GameFramework/PlayerStart.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "InnCase.h"
 #include "InnMotion.h"
 #include "InnCharacter.h"
@@ -14,6 +16,19 @@ AInnGameMode::AInnGameMode()
 {
 	DefaultPawnClass = AInnCharacter::StaticClass();
 	HUDClass = AInnHUD::StaticClass();
+}
+
+void AInnGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
+{
+	Super::InitGame(MapName, Options, ErrorMessage);
+	UWorld* World = GetWorld();
+	if (!World || StartingCase || !MapName.EndsWith(TEXT("Entry"))) return;
+	TActorIterator<AInnLayout> Existing(World);
+	if (!Existing)
+		World->SpawnActor<AInnLayout>(FVector::ZeroVector, FRotator::ZeroRotator);
+	TActorIterator<APlayerStart> Starts(World);
+	if (!Starts)
+		World->SpawnActor<APlayerStart>(FVector(-12,0,100), FRotator(0,0,0));
 }
 
 void AInnGameMode::BeginPlay()
@@ -76,14 +91,16 @@ void AInnGameMode::BeginPlay()
 			A->GrantsClue = Grant;
 			A->TestimonyId = Who;
 			A->bFacePlayer = Person;
-			auto Part = [A](float Z, FVector Scale)
+			auto Part = [A](FVector Offset, FVector Size, FColor Dye, float Yaw = 0.f, bool Round = false)
 			{
 				auto* M = NewObject<UStaticMeshComponent>(A);
 				M->SetupAttachment(A->GetRootComponent());
-				M->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+				M->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, Round ? TEXT("/Engine/BasicShapes/Cylinder.Cylinder") : TEXT("/Engine/BasicShapes/Cube.Cube")));
 				M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-				M->SetRelativeLocation(FVector(0, 0, Z));
-				M->SetRelativeScale3D(Scale);
+				M->SetRelativeLocationAndRotation(Offset,FRotator(0,Yaw,0));
+				M->SetRelativeScale3D(Size / 100.);
+				if (auto* Mat = M->CreateDynamicMaterialInstance(0))
+					Mat->SetVectorParameterValue(TEXT("Color"), FLinearColor::FromSRGBColor(Dye));
 				M->RegisterComponent();
 			};
 			if (Person)
@@ -94,9 +111,53 @@ void AInnGameMode::BeginPlay()
 			}
 			else
 			{
-				Part(-45, FVector(.35,.35,.7));
-				Part(-8, FVector(.56,.65,.04));
-				Part(-3, FVector(.2,.26,.06));
+				const FColor Oak(102,55,34), Paper(239,209,153), Red(159,46,26), Ink(58,39,30);
+				for (int32 I : {-1,1})
+					for (int32 J : {-1,1})
+						Part(FVector(21*I,27*J,-45),FVector(5,5,70),Oak);
+				Part(FVector(0,0,-8),FVector(56,65,4),Oak);
+				if (Grant=="Tea" || (Floor==1 && X==500 && Y>0))
+				{
+					for (int32 I : {-1,1})
+					{
+						Part(FVector(0,14*I,-5),FVector(18,18,2),Ink,0,true);
+						Part(FVector(0,14*I,1),FVector(12,12,10),I<0 ? Paper : FColor(68,131,126),0,true);
+						Part(FVector(0,14*I,6),FVector(10,10,1),Oak,0,true);
+					}
+				}
+				else if (Grant=="Glove")
+				{
+					Part(FVector(0,0,-4),FVector(15,15,4),Oak);
+					for (int32 I=0; I<4; ++I)
+						Part(FVector(11,3.5*I-5,-4),FVector(10-FMath::Abs(2-I),3,3),Oak);
+					Part(FVector(5,-9,-4),FVector(10,4,4),Oak,-32);
+					for (int32 I : {-1,1})
+						Part(FVector(-6,0,-1),FVector(3,20,3),Paper,17*I);
+				}
+				else if (Grant=="Tickets" || Grant=="Paper" || Grant=="Bracelet")
+				{
+					const bool Tag = Grant=="Bracelet";
+					Part(FVector(0,0,-4),FVector(22,34,3),Tag ? FColor(193,130,57) : Paper);
+					if (Grant=="Paper")
+						Part(FVector(2,2,-2),FVector(9,9,1),Ink,0,true);
+					Part(FVector(0,0,-1),FVector(9,9,1),Tag ? Ink : Red,0,true);
+				}
+				else if (Y<0 && X==500)
+				{
+					for (int32 I=0; I<7; ++I)
+						Part(FVector(0,0,-5+3*I),FVector(31,42,2.7),Paper);
+					Part(FVector(0,0,20),FVector(23,32,11),FColor(87,78,64),0,true);
+				}
+				else if (X==1100)
+				{
+					for (int32 I=-2; I<=2; ++I)
+						Part(FVector(0,10*I,1),FVector(9,9,Y>0?3:14),I%2 ? Red : Paper,0,true);
+				}
+				else
+				{
+					Part(FVector(0,-12,-2),FVector(32,22,8),FColor(99,44,62));
+					Part(FVector(0,12,-2),FVector(32,22,8),FColor(202,88,40));
+				}
 			}
 		};
 		Place(80, 40, TEXT("구겨진 배표"), "Tickets", NAME_None,
@@ -125,10 +186,10 @@ void AInnGameMode::BeginPlay()
 		Place(1900,-181,TEXT("갈대숲 손님 · 서리"),NAME_None,"Reed",
 			TEXT("저쪽 꽃탕엔 향이 너무 짙어. 난 강바람 드는 이 자리가 좋아."),
 			TEXT("아까도 누가 저 창을 열더니 젖은 장갑을 짜더군. 물이 얼마나 차던지."));
-		Place(2450,257,TEXT("꽃비 손님 · 단"),NAME_None,"Petal",
+		Place(1900,223,TEXT("꽃비 손님 · 단"),NAME_None,"Petal",
 			TEXT("물이 식으면 내 꽃잎이 오므라들어. 그래서 늘 이 탕에만 들어와."),
 			TEXT("나는 여기서 나루 종소리를 세어. 두 번째 종이 울리면 다들 말이 없어져."));
-		Place(2450,-257,TEXT("돌샘 손님 · 묵"),NAME_None,"Stone",
+		Place(1770,-181,TEXT("돌샘 손님 · 묵"),NAME_None,"Stone",
 			TEXT("찬물은 천천히 들어와야지. 돌도 갑자기 식으면 금이 가."),
 			TEXT("늘 이 시간에 강 냄새 나는 양반이 창가에 앉는데, 오늘은 자리가 비었군."));
 		Place(1120,865,TEXT("부엌 손님 · 그을"),NAME_None,"Soot",

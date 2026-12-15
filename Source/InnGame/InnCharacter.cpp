@@ -1,4 +1,5 @@
 #include "InnCharacter.h"
+#include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "InnHUD.h"
 #include "InnInteractable.h"
@@ -36,13 +37,14 @@ AInnCharacter::AInnCharacter()
 	Boom->bEnableCameraLag = true;
 	Boom->CameraLagSpeed = 11.f;
 	Boom->CameraLagMaxDistance = 32.f;
-	Boom->SocketOffset = FVector(0.f, 24.f, 90.f);
+	Boom->SocketOffset = FVector(0.f, 0.f, 90.f);
 	Boom->bUsePawnControlRotation = true;
 	Boom->bDoCollisionTest = true;
 	Boom->ProbeSize = 16.f;
 
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(Boom);
+	Camera->SetFieldOfView(86.f);
 }
 
 AInnHUD* AInnCharacter::GetInnHUD() const
@@ -146,7 +148,7 @@ AActor* AInnCharacter::FindInteractable() const
 	TArray<AActor*> Near;
 	GetOverlappingActors(Near);
 	AActor* Best = nullptr;
-	float BestScore = -1.f;
+	float BestScore = -3.f;
 	const FVector Fwd = GetActorForwardVector();
 	for (AActor* A : Near)
 	{
@@ -154,6 +156,12 @@ AActor* AInnCharacter::FindInteractable() const
 		const FVector To = A->GetActorLocation() - GetActorLocation();
 		const float Dist = To.Size2D();
 		if (Dist > InteractRange) continue;
+		FHitResult Hit;
+		FCollisionQueryParams Query;
+		Query.AddIgnoredActor(this);
+		Query.AddIgnoredActor(A);
+		if (GetWorld()->LineTraceSingleByChannel(Hit, GetActorLocation()+FVector(0,0,42),
+			A->GetActorLocation()+FVector(0,0,35), ECC_Visibility, Query)) continue;
 		// 앞에 있고 가까운 대상을 고른다.
 		const float Score = FVector::DotProduct(Fwd, To.GetSafeNormal2D()) - Dist / InteractRange;
 		if (Score > BestScore) { BestScore = Score; Best = A; }

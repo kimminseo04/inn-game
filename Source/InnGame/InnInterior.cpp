@@ -116,9 +116,9 @@ void AInnLayout::BeginPlay()
 						Piece(Petal,P+PlanPoint(A*Grain.FRandRange(-.42f,.42f),B*Grain.FRandRange(-.42f,.42f),1.2),FVector(9,6,1.1),true);
 			};
 			Pool(-300,-360,380,430,Jade);
-			Pool(250,-365,270,280,Blue);
-			Pool(250,365,270,280,Rose);
-			Pool(-300,350,330,320,Milk);
+			Pool(250,-365,270,280,Milk);
+			Pool(250,365,270,280,Blue);
+			Pool(-300,350,330,320,Rose);
 		}
 		if (Room.Name=="Hall")
 		{
