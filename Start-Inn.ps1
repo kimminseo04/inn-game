@@ -2,7 +2,7 @@ param([string]$EngineRoot = $env:UE_ROOT, [switch]$Package, [switch]$Check)
 $ErrorActionPreference = 'Stop'
 $project = Join-Path $PSScriptRoot 'InnGame.uproject'
 if (!$EngineRoot) {
-    $EngineRoot = Get-ChildItem -Path "$env:ProgramFiles\Epic Games\UE_5.*" -Directory -ErrorAction SilentlyContinue |
+    $EngineRoot = Get-ChildItem -Path @("$env:ProgramFiles\Epic Games\UE_5.*", "$env:USERPROFILE\Epic Games\UE_5.*") -Directory -ErrorAction SilentlyContinue |
         Where-Object {Test-Path (Join-Path $_.FullName 'Engine\Binaries\Win64\UnrealEditor.exe')} |
         Sort-Object { [version]$_.Name.Substring(3) } -Descending |
         Select-Object -First 1 -ExpandProperty FullName
@@ -13,6 +13,7 @@ $build = Join-Path $EngineRoot 'Engine\Build\BatchFiles\Build.bat'
 $uat = Join-Path $EngineRoot 'Engine\Build\BatchFiles\RunUAT.bat'
 foreach ($file in @($editor,$build,$uat,$project)) { if (!(Test-Path -LiteralPath $file)) {throw "Missing $file"} }
 if ($Check) { Write-Output "UE5 tools found in $EngineRoot"; return }
+New-Item -ItemType Directory -Path (Join-Path $PSScriptRoot 'Content') -Force | Out-Null
 & $build InnGameEditor Win64 Development "-Project=$project" -WaitMutex
 if ($LASTEXITCODE -ne 0) {throw "Editor build failed ($LASTEXITCODE)"}
 if ($Package) {
