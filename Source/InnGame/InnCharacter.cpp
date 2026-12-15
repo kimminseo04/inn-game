@@ -1,4 +1,5 @@
 #include "InnCharacter.h"
+#include "Kismet/GameplayStatics.h"
 #include "InnHUD.h"
 #include "InnInteractable.h"
 #include "Camera/CameraComponent.h"
@@ -50,6 +51,9 @@ void AInnCharacter::BeginPlay()
 void AInnCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 {
 	Super::SetupPlayerInputComponent(Input);
+	Input->BindKey(EKeys::Q, IE_Pressed, this, &AInnCharacter::OnAccuse);
+	Input->BindKey(EKeys::Enter, IE_Pressed, this, &AInnCharacter::OnSubmit);
+	Input->BindKey(EKeys::R, IE_Pressed, this, &AInnCharacter::OnRetry);
 
 	// 입력 에셋 없이 코드로 키를 정한다. 나중에 게임패드·터치를 여기 추가한다.
 	Mapping = NewObject<UInputMappingContext>(this);
@@ -107,7 +111,7 @@ void AInnCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 
 void AInnCharacter::Move(const FInputActionValue& Value)
 {
-	if (Talking) return; // 대화 중에는 멈춘다
+	if (Talking || (GetInnHUD() && GetInnHUD()->IsNotebookOpen())) return; // 대화 중에는 멈춘다
 	const FVector2D V = Value.Get<FVector2D>();
 	const FRotator Yaw(0.f, GetControlRotation().Yaw, 0.f);
 	AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::X), V.Y);
@@ -156,6 +160,7 @@ void AInnCharacter::Tick(float DeltaSeconds)
 
 void AInnCharacter::OnInteract()
 {
+	if (GetInnHUD() && GetInnHUD()->IsNotebookOpen()) return;
 	AActor* Target = Talking ? Talking.Get() : Focus.Get();
 	IInnInteractable* I = Cast<IInnInteractable>(Target);
 	if (!I) return;
@@ -179,13 +184,56 @@ void AInnCharacter::OnPresent(int32 Slot)
 	if (!HUD || !HUD->IsNotebookOpen() || !T || T->GetTestimonyId().IsNone() || !CaseSys) return;
 	if (!CaseSys->FoundOrder().IsValidIndex(Slot)) return;
 
+	if (HUD->bAccusing)
+	{
+		const FName Id = CaseSys->FoundOrder()[Slot];
+		if (!HUD->Selected.Remove(Id)) HUD->Selected.Add(Id);
+		return;
+	}
 	FText Reaction;
 	if (CaseSys->Present(T->GetTestimonyId(), CaseSys->FoundOrder()[Slot], Reaction))
 	{
+		HUD->ToggleNotebook();
 		HUD->ShowSubtitle(T->SpeakerName, Reaction);
 	}
 	else
 	{
 		HUD->Toast(NSLOCTEXT("Inn", "NoReaction", "상대는 아무 반응이 없다."));
 	}
+}
+
+
+void AInnCharacter::OnAccuse()
+{
+	auto* H = GetInnHUD();
+	auto* S = GetGameInstance()->GetSubsystem<UInnCaseSubsystem>();
+	auto* T = Cast<AInnTalkable>(Talking.Get());
+	if (!H || !H->IsNotebookOpen() || !S || !S->Case() || S->Finished()) return;
+	if (!T || !S->Case()->Suspects.Contains(T->TestimonyId))
+	{
+		H->Toast(FText::FromString(TEXT("지목할 상대와 대화 중에 사용하세요.")));
+		return;
+	}
+	H->bAccusing = !H->bAccusing;
+	H->Selected.Reset();
+}
+
+void AInnCharacter::OnSubmit()
+{
+	auto* H = GetInnHUD();
+	auto* S = GetGameInstance()->GetSubsystem<UInnCaseSubsystem>();
+	auto* T = Cast<AInnTalkable>(Talking.Get());
+	if (!H || !H->bAccusing || !T || !S || !S->Case() || S->Finished()) return;
+	if (H->Selected.Num() != S->Case()->RequiredClues.Num()) return;
+	const auto Verdict = S->Accuse(T->TestimonyId, H->Selected);
+	H->ToggleNotebook();
+	if (Verdict == EInnVerdict::Wrong)
+		H->Toast(FText::FromString(TEXT("등불 하나가 꺼졌다.")));
+}
+
+void AInnCharacter::OnRetry()
+{
+	auto* S = GetGameInstance()->GetSubsystem<UInnCaseSubsystem>();
+	if (S && S->Finished())
+		UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this, true)));
 }

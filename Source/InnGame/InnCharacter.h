@@ -36,6 +36,9 @@ private:
 	void Look(const FInputActionValue& Value);
 	void OnInteract();
 	void OnNotebook();
+	void OnAccuse();
+	void OnSubmit();
+	void OnRetry();
 	void OnPresent(int32 Slot);
 	AActor* FindInteractable() const;
 
