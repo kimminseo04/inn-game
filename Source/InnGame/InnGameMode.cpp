@@ -35,7 +35,7 @@ void AInnGameMode::BeginPlay()
 		UInnCaseData* D = NewObject<UInnCaseData>(CaseSys);
 		D->Suspects = { "Clerk", "Boat", "Keeper" };
 		D->Culprit = "Keeper";
-		D->RequiredClues = { "Seal", "Witness", "Tea" };
+		D->RequiredClues = { "Seal", "Witness", "Bracelet" };
 		auto Clue = [D](FName Id, const TCHAR* Title, const TCHAR* Note)
 		{
 			auto& C = D->Clues.AddDefaulted_GetRef();
@@ -46,9 +46,10 @@ void AInnGameMode::BeginPlay()
 		Clue("Tickets", TEXT("내 손의 해표"), TEXT("해는 산 사람, 달은 망자. 소리는 달표를 들고 떠났다."));
 		Clue("Paper", TEXT("두 겹의 봉인지"), TEXT("접수 도장 위에 새 봉인이 겹쳐 있다."));
 		Clue("Glove", TEXT("젖은 장갑"), TEXT("욕탕 창턱에 걸린 장갑에 나루의 매듭이 있다."));
+		Clue("Bracelet", TEXT("등불 당번패"), TEXT("오늘의 등지기는 윤. 유리팔찌의 불씨는 당번의 손목에서만 타오른다."));
 		Clue("Tea", TEXT("두 찻잔"), TEXT("산 사람의 차만 김이 난다. 소리의 잔만 따뜻했다."));
 		Clue("Seal", TEXT("접수 원본"), TEXT("발급 당시 소리는 해표, 언니는 달표였다."));
-		Clue("Witness", TEXT("창 너머 목격담"), TEXT("봉투를 연 손목에 불씨가 갇힌 유리팔찌가 있었다."));
+		Clue("Witness", TEXT("창 너머 목격담"), TEXT("자매의 표를 서로 바꾼 손목에 불씨가 갇힌 유리팔찌가 있었다."));
 
 		auto Link = [D](FName Who, FName Proof, FName Reveal, const TCHAR* Line)
 		{
@@ -59,7 +60,7 @@ void AInnGameMode::BeginPlay()
 			C.Reaction = FText::FromString(Line);
 		};
 		Link("Clerk", "Paper", "Seal", TEXT("…덧붙인 걸 봤어. 원본엔 소리가 해, 네가 달이야."));
-		Link("Boat", "Glove", "Witness", TEXT("창으로 봤어. 봉투를 뜯던 손목에 유리 속 불씨가 일렁였지."));
+		Link("Boat", "Glove", "Witness", TEXT("창으로 봤어. 두 표를 맞바꾼 손목에서 유리 속 불씨가 일렁였지."));
 
 		auto Place = [&](double X, double Y, const TCHAR* Name, FName Grant, FName Who,
 			const TCHAR* First, const TCHAR* Last)
@@ -103,9 +104,12 @@ void AInnGameMode::BeginPlay()
 			TEXT("내가 봉한 뒤엔 누구도 그 봉투를 뜯지 않았어."));
 		Place(1140, -270, TEXT("빈 봉투"), "Paper", NAME_None,
 			TEXT("봉인지 귀퉁이가 살짝 들려 있다."), TEXT("그 아래에 찢어진 첫 번째 도장이 보인다."));
+		Place(510, 270, TEXT("등불 당번패"), "Bracelet", NAME_None,
+			TEXT("놋쇠 패에 오늘 날짜와 ‘등지기 윤’이라는 글씨가 새겨져 있다."),
+			TEXT("유리팔찌를 빌려줘도 소용없다. 당번의 손목을 떠나면 불씨가 꺼진다."));
 		Place(900, 300, TEXT("등지기 · 윤"), NAME_None, "Keeper",
-			TEXT("유리팔찌 속 불씨는 대대로 등지기 한 사람에게만 붙어 있지."),
-			TEXT("동생을 돌려보내면 네가 그 배에 올라야 해. 그래도 진실을 원하니?"));
+			TEXT("이 팔찌 말이니? 당번이 끝나면 다음 사람에게 넘겨줘야 해."),
+			TEXT("배가 떠날 때까지는 이 등불을 지켜야 해. 무슨 일이니?"));
 		Place(1820, -390, TEXT("뱃사공 · 무"), NAME_None, "Boat",
 			TEXT("나루 매듭은 내 장갑에만 묶어. 물살이 세거든."),
 			TEXT("오늘은 욕탕 근처에도 안 갔어. 장갑도 줄곧 끼고 있었지."));
