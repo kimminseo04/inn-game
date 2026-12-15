@@ -1,6 +1,6 @@
 # UE 에디터 파이썬: RawTextures/<이름>/ 의 실사 CC0 텍스처(Poly Haven)로 실사 재질을 만든다.
 # 폴더 안 파일: *diff*.jpg(색), *nor_dx*.jpg(노멀), *rough*.jpg(거칠기). 결과: /Game/Materials/MI_<이름>
-# 실행: UnrealEditor-Cmd.exe InnGame.uproject -run=pythonscript -script="Tools/ue/make_materials.py"
+# 실행: UnrealEditor-Cmd.exe InnGame.uproject -run=pythonscript -AllowCommandletRendering -script="Tools/ue/make_materials.py"
 import os, unreal
 root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 raw = os.path.join(root, "RawTextures")
@@ -20,8 +20,10 @@ def imp(path, dest):
 def master():
     path = "/Game/Materials/M_InnPBR"
     if lib.does_asset_exist(path):
-        return unreal.load_asset(path)
-    m = at.create_asset("M_InnPBR", "/Game/Materials", unreal.Material, unreal.MaterialFactoryNew())
+        m = unreal.load_asset(path)
+        mel.delete_all_material_expressions(m)   # 다시 만든다 (파일은 지우지 않음)
+    else:
+        m = at.create_asset("M_InnPBR", "/Game/Materials", unreal.Material, unreal.MaterialFactoryNew())
     wat = unreal.load_asset("/Engine/Functions/Engine_MaterialFunctions01/Texturing/WorldAlignedTexture")
     wan = unreal.load_asset("/Engine/Functions/Engine_MaterialFunctions01/Texturing/WorldAlignedNormal")
     size = mel.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -900, 0)
@@ -31,6 +33,9 @@ def master():
         o.set_editor_property("parameter_name", name)
         if normal:
             o.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+            o.set_editor_property("texture", unreal.load_asset("/Engine/EngineMaterials/DefaultNormal"))
+        else:
+            o.set_editor_property("texture", unreal.load_asset("/Engine/EngineResources/DefaultTexture"))
         f = mel.create_material_expression(m, unreal.MaterialExpressionMaterialFunctionCall, -500, y)
         f.set_editor_property("material_function", wan if normal else wat)
         mel.connect_material_expressions(o, "", f, "TextureObject")
@@ -58,14 +63,15 @@ if os.path.isdir(raw):
         if not col:
             continue
         dest = "/Game/Textures/" + name
-        mi = at.create_asset("MI_" + name, "/Game/Materials", unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+        mp = "/Game/Materials/MI_" + name
+        mi = unreal.load_asset(mp) if lib.does_asset_exist(mp) else at.create_asset("MI_" + name, "/Game/Materials", unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
         mel.set_material_instance_parent(mi, base)
         mel.set_material_instance_texture_parameter_value(mi, "Color", imp(col, dest))
         if nor:
             t = imp(nor, dest); t.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
             t.set_editor_property("srgb", False); mel.set_material_instance_texture_parameter_value(mi, "Normal", t)
         if rou:
-            t = imp(rou, dest); t.set_editor_property("srgb", False)
+            t = imp(rou, dest)   # 색 샘플러와 맞추려고 sRGB 유지
             mel.set_material_instance_texture_parameter_value(mi, "Rough", t)
         mel.set_material_instance_scalar_parameter_value(mi, "Tile", TILE.get(name, 120.0))
         mel.set_material_instance_scalar_parameter_value(mi, "Metal", 1.0 if name in METAL else 0.0)
