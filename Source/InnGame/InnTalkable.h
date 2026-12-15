@@ -25,6 +25,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Inn", meta = (MultiLine = true))
 	TArray<FText> Lines;
 
+	// 다 듣거나 살피면 수첩에 들어가는 단서
+	UPROPERTY(EditAnywhere, Category = "Inn|Case") FName GrantsClue;
+	// 이 대화가 증언이면 ID. 대화 중 수첩(M)에서 단서를 골라 내밀 수 있다.
+	UPROPERTY(EditAnywhere, Category = "Inn|Case") FName TestimonyId;
+
 	// 대화할 때 플레이어 쪽으로 몸을 돌린다.
 	UPROPERTY(EditAnywhere, Category = "Inn")
 	bool bFacePlayer = true;
@@ -35,6 +40,7 @@ public:
 	virtual FText GetPrompt() const override { return Prompt; }
 	virtual bool Interact(AInnCharacter* Player) override;
 	virtual void EndInteract() override { LineIndex = INDEX_NONE; }
+	FName GetTestimonyId() const { return TestimonyId; }
 
 private:
 	int32 LineIndex = INDEX_NONE;

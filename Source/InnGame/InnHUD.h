@@ -15,10 +15,17 @@ public:
 	void ShowSubtitle(const FText& Speaker, const FText& Line) { SubSpeaker = Speaker; SubLine = Line; }
 	void ClearSubtitle() { SubSpeaker = FText::GetEmpty(); SubLine = FText::GetEmpty(); }
 
+	void Toast(const FText& Msg, float Seconds = 2.f);
+	void ToggleNotebook() { bNotebook = !bNotebook; }
+	bool IsNotebookOpen() const { return bNotebook; }
+
 	virtual void DrawHUD() override;
 
 private:
 	FText Prompt;
 	FText SubSpeaker;
 	FText SubLine;
+	FText ToastText;
+	float ToastUntil = 0.f;
+	bool bNotebook = false;
 };

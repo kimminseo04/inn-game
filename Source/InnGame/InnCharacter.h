@@ -35,6 +35,8 @@ private:
 	void Move(const FInputActionValue& Value);
 	void Look(const FInputActionValue& Value);
 	void OnInteract();
+	void OnNotebook();
+	void OnPresent(int32 Slot);
 	AActor* FindInteractable() const;
 
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USpringArmComponent> Boom;
@@ -44,6 +46,8 @@ private:
 	UPROPERTY() TObjectPtr<UInputAction> MoveAction;
 	UPROPERTY() TObjectPtr<UInputAction> LookAction;
 	UPROPERTY() TObjectPtr<UInputAction> InteractAction;
+	UPROPERTY() TObjectPtr<UInputAction> NotebookAction;
+	UPROPERTY() TArray<TObjectPtr<UInputAction>> SlotActions;
 
 	UPROPERTY() TObjectPtr<AActor> Focus;
 	UPROPERTY() TObjectPtr<AActor> Talking;
