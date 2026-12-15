@@ -13,6 +13,8 @@ class UInnMotion : public UActorComponent
 public:
 	UInnMotion();
 	FName Role;
+	// Blender 모델 앞면 방향 보정(도)
+	float ModelYaw = -90.f;
 	virtual void BeginPlay() override;
 	virtual void TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Fn) override;
 private:

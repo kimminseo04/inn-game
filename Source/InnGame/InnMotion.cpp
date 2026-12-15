@@ -3,6 +3,8 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/Character.h"
+#include "Components/CapsuleComponent.h"
 
 UInnMotion::UInnMotion()
 {
@@ -14,6 +16,24 @@ void UInnMotion::BeginPlay()
 {
 	Super::BeginPlay();
 	bBath = Role=="Reed" || Role=="Stone" || Role=="Petal";
+	// 원화 기반 모델(/Game/Models, Blender로 만든 glb를 가져온 것)이 있으면 그것을 쓴다.
+	{
+		const FString File = Role.IsNone() ? TEXT("player") : Role.ToString().ToLower();
+		const FString Path = FString::Printf(TEXT("/Game/Models/%s.%s"), *File, *File);
+		if (auto* Art = LoadObject<UStaticMesh>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet))
+		{
+			auto* M = NewObject<UStaticMeshComponent>(GetOwner());
+			M->SetupAttachment(GetOwner()->GetRootComponent());
+			M->SetStaticMesh(Art);
+			M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			float Floor = 80.f;
+			if (auto* C = Cast<ACharacter>(GetOwner())) Floor = C->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+			M->SetRelativeLocationAndRotation(FVector(0, 0, -Floor), FRotator(0, ModelYaw, 0));
+			M->RegisterComponent();
+			SetComponentTickEnabled(false);
+			return;
+		}
+	}
 	auto* Shape = LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	if (!Shape) { SetComponentTickEnabled(false); return; }
 	const float Width = Role=="Boat" ? 1.5f : Role=="Stone" ? 1.75f :
