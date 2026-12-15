@@ -1,6 +1,12 @@
-# 새 채팅에 복사할 인계 프롬프트
+# 새 채팅에 복사할 인계 프롬프트 (2026-12-15 갱신)
 
-공주님과 천등여관 게임 개발을 이어가 줘. https://github.com/kimminseo04/inn-game 의 main에서 담당 AI 지침과 docs/PROJECT_STATUS.md, DECISIONS.md, TASKS.md, CHANGELOG.md, GAME_DESIGN.md, ART_DIRECTION.md를 읽고 최신 변경과 열린 PR을 확인해. 비공개 저장소와 초기 문서를 준비했고 실사 영상 같은 그래픽이 목표야. 한옥과 호수, 고래, UE5는 제안이고 시점과 장르도 미정이야. 게임 빌드는 아직 검증하지 않았어. Claude는 PR #1에서 저장소 접근과 PR·검토 흐름을 확인했고 @claude 자동 호출을 켰고 이슈 #2에서 실행 성공을 확인했어. 유료 API 키 없이 구독 토큰으로 돌아(docs/AUTOMATION.md). Gemini와 GPT의 접근과 자동 호출은 아직이야. Gemini 접근을 확인하고 운영과 탐험 중 핵심 플레이를 구체화해. 기존 저장소를 다시 만들지 마.
+천등여관 게임 개발을 이어가 줘. https://github.com/kimminseo04/inn-game 에서 담당 AI 지침(AGENTS.md / CLAUDE.md / GEMINI.md)과 docs/DECISIONS.md, docs/TASKS.md, 열린 PR을 먼저 확인해. 저장소를 다시 만들지 마.
+
+- 게임: 기억을 잃은 주인공이 정령 온천 여관에서 동생 소리의 배표가 바뀐 사건을 추리하는 3인칭 3D 게임. Steam 먼저.
+- 엔진: UE 5.9 (최종). 목표는 GTA6 같은 실사 그래픽. 인물 디자인과 색은 docs/art 원화 그대로, 절대 바꾸지 않음.
+- 진행: `claude/ue5-photoreal` 브랜치. 민서 PC에서 빌드 성공. 다음은 MetaHuman 인물, Fab 실사 배경, Lumen 조명 (docs/TASKS.md).
+- 역할: GPT·Gemini는 기획·디자인·이미지, Claude는 코딩. 유료 API 요금 금지. 토큰 절약. 민서에게는 검토·허락이 필요한 것만 가져간다.
+- 추리 규칙: 틀렸을 때 정답이나 힌트를 절대 알려 주지 않는다.
 
 먼저 docs/HANDOVER.md, docs/DECISIONS.md, docs/TASKS.md와 열린 PR을 확인한다. 한 작업에 담당자 한 명을 두고 각자 전용 브랜치에서 변경한 뒤 main으로 PR을 연다. 변경 범위와 검증 결과를 남기고 다른 담당자가 검토한다. 비밀키와 개인 대화는 커밋하지 않는다.
 
