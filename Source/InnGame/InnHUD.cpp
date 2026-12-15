@@ -138,10 +138,10 @@ void AInnHUD::DrawHUD()
 
 	if (!bNotebook && !Prompt.IsEmpty())
 	{
-		const FString S = FString::Printf(TEXT("[E] %s"), *Prompt.ToString());
+		const FString PromptText = FString::Printf(TEXT("[E] %s"), *Prompt.ToString());
 		float TW, TH;
-		GetTextSize(S, TW, TH, Font);
-		DrawText(S, FLinearColor(1.f, 0.95f, 0.85f), (W - TW) * 0.5f, H * 0.62f, Font);
+		GetTextSize(PromptText, TW, TH, Font);
+		DrawText(PromptText, FLinearColor(1.f, 0.95f, 0.85f), (W - TW) * 0.5f, H * 0.62f, Font);
 	}
 
 	if (!SubLine.IsEmpty())
