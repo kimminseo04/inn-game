@@ -10,6 +10,8 @@
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
+#include "InnCase.h"
+#include "InnTalkable.h"
 
 AInnCharacter::AInnCharacter()
 {
@@ -71,6 +73,17 @@ void AInnCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Mapping->MapKey(LookAction, EKeys::Mouse2D);
 	Mapping->MapKey(InteractAction, EKeys::E);
 
+	NotebookAction = NewObject<UInputAction>(this);
+	Mapping->MapKey(NotebookAction, EKeys::M);
+	const FKey Nums[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine };
+	SlotActions.Reset();
+	for (const FKey& K : Nums)
+	{
+		UInputAction* A = NewObject<UInputAction>(this);
+		Mapping->MapKey(A, K);
+		SlotActions.Add(A);
+	}
+
 	if (const APlayerController* PC = Cast<APlayerController>(GetController()))
 	{
 		if (auto* Sub = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
@@ -84,6 +97,11 @@ void AInnCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 		EIC->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AInnCharacter::Move);
 		EIC->BindAction(LookAction, ETriggerEvent::Triggered, this, &AInnCharacter::Look);
 		EIC->BindAction(InteractAction, ETriggerEvent::Started, this, &AInnCharacter::OnInteract);
+		EIC->BindAction(NotebookAction, ETriggerEvent::Started, this, &AInnCharacter::OnNotebook);
+		for (int32 i = 0; i < SlotActions.Num(); ++i)
+		{
+			EIC->BindAction(SlotActions[i], ETriggerEvent::Started, this, &AInnCharacter::OnPresent, i);
+		}
 	}
 }
 
@@ -145,4 +163,29 @@ void AInnCharacter::OnInteract()
 	if (AInnHUD* HUD = GetInnHUD()) HUD->SetPrompt(FText::GetEmpty());
 	const bool bContinues = I->Interact(this);
 	Talking = bContinues ? Target : nullptr;
+}
+
+void AInnCharacter::OnNotebook()
+{
+	if (AInnHUD* HUD = GetInnHUD()) HUD->ToggleNotebook();
+}
+
+// 증언 중 수첩에서 단서를 내민다. 틀리면 "반응 없음"만 보여주고 정답은 절대 알려주지 않는다.
+void AInnCharacter::OnPresent(int32 Slot)
+{
+	AInnHUD* HUD = GetInnHUD();
+	const AInnTalkable* T = Cast<AInnTalkable>(Talking);
+	UInnCaseSubsystem* CaseSys = GetGameInstance()->GetSubsystem<UInnCaseSubsystem>();
+	if (!HUD || !HUD->IsNotebookOpen() || !T || T->GetTestimonyId().IsNone() || !CaseSys) return;
+	if (!CaseSys->FoundOrder().IsValidIndex(Slot)) return;
+
+	FText Reaction;
+	if (CaseSys->Present(T->GetTestimonyId(), CaseSys->FoundOrder()[Slot], Reaction))
+	{
+		HUD->ShowSubtitle(T->SpeakerName, Reaction);
+	}
+	else
+	{
+		HUD->Toast(NSLOCTEXT("Inn", "NoReaction", "상대는 아무 반응이 없다."));
+	}
 }

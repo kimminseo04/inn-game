@@ -3,6 +3,7 @@
 #include "InnHUD.h"
 #include "Components/SphereComponent.h"
 #include "Kismet/KismetMathLibrary.h"
+#include "InnCase.h"
 
 AInnTalkable::AInnTalkable()
 {
@@ -31,6 +32,10 @@ bool AInnTalkable::Interact(AInnCharacter* Player)
 	{
 		LineIndex = INDEX_NONE;
 		if (HUD) HUD->ClearSubtitle();
+		if (auto* CaseSys = Player->GetGameInstance()->GetSubsystem<UInnCaseSubsystem>())
+		{
+			if (CaseSys->AddClue(GrantsClue) && HUD) HUD->Toast(NSLOCTEXT("Inn", "NewClue", "수첩에 적었다"));
+		}
 		return false;
 	}
 
