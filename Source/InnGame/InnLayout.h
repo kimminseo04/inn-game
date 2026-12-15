@@ -43,6 +43,8 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Inn", meta=(ClampMin="1.0")) float PlanScale = 1.5f;
 	FVector PlanPoint(double X, double Y, double Z) const { return FVector(X*PlanScale,Y*PlanScale,Z); }
 
+	UPROPERTY(EditAnywhere, Category = "Inn") bool bDressInterior = true;
+	virtual void BeginPlay() override;
 	virtual void OnConstruction(const FTransform& Transform) override;
 
 private:

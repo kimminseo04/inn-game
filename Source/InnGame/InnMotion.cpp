@@ -1,4 +1,5 @@
 #include "InnMotion.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/Actor.h"
@@ -17,11 +18,22 @@ void UInnMotion::BeginPlay()
 	if (!Shape) { SetComponentTickEnabled(false); return; }
 	const float Width = Role=="Boat" ? 1.5f : Role=="Stone" ? 1.75f :
 		Role=="Reed" ? .68f : Role=="Soot" ? 1.4f : Role=="Fold" ? .8f : 1.f;
+	const FColor Coat = Role.IsNone() ? FColor(225,151,42) :
+		Role=="Keeper" ? FColor(28,87,90) : Role=="Boat" ? FColor(48,61,82) :
+		Role=="Petal" ? FColor(219,112,96) : Role=="Stone" ? FColor(91,87,72) :
+		Role=="Reed" ? FColor(126,133,76) : Role=="Soot" ? FColor(81,55,40) : FColor(223,191,141);
+	const FColor Face = Role.IsNone() || Role=="Keeper" ? FColor(239,179,131) :
+		Role=="Boat" ? FColor(95,127,107) : Coat;
 	auto Part = [&](float X,float Y,float Z)
 	{
 		auto* M = NewObject<UStaticMeshComponent>(GetOwner());
 		M->SetupAttachment(GetOwner()->GetRootComponent());
 		M->SetStaticMesh(Shape);
+		const int32 Index = Parts.Num();
+		const bool Leg = Index==3 || Index==4 || Index==6 || Index==7;
+		const FColor Dye = Index==1 ? Face : (Leg && Role.IsNone() ? FColor(98,43,67) : Coat);
+		if (auto* Fabric = M->CreateDynamicMaterialInstance(0))
+			Fabric->SetVectorParameterValue(TEXT("Color"),FLinearColor::FromSRGBColor(Dye));
 		M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		M->SetRelativeScale3D(FVector(X,Y,Z)/100.);
 		M->RegisterComponent();
