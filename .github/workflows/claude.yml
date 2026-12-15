@@ -35,3 +35,5 @@ jobs:
       - uses: anthropics/claude-code-action@v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # 한 번 실행의 길이를 제한해 비용이 커지지 않게 한다.
+          claude_args: --max-turns 10
