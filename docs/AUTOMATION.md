@@ -7,7 +7,7 @@
 - Claude: `.github/workflows/claude.yml` 이 들어 있다. 이슈나 PR 댓글에 `@claude` 와 할 일을 적으면 GitHub Actions에서 Claude가 실행되어 답글을 달거나 claude/ 브랜치에 커밋하고 PR을 연다. 인증은 API 키가 아니라 Claude 구독(Pro/Max)의 토큰을 쓴다.
 - GPT, Gemini: 아직 자동 호출 설정이 없다. 지금은 사람이 채팅에서 직접 요청한다.
 
-## 켜려면 저장소 주인이 한 번 해야 하는 일
+## 켜는 방법 (2026-12-15 완료)
 
 1. Claude GitHub 앱을 이 저장소에 설치한다: https://github.com/apps/claude
 2. 컴퓨터 터미널에서 `claude setup-token` 을 실행해 구독 토큰을 만든다. (Claude Code 설치와 Pro/Max 구독 필요)
