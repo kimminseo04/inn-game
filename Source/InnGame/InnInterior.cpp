@@ -19,8 +19,15 @@ void AInnLayout::BeginPlay()
 		{51,155,130},{49,113,148},{200,116,106},{212,182,131},{95,85,77},{255,180,163},{103,42,61}
 	};
 	static_assert(UE_ARRAY_COUNT(Palette)==Count);
-	auto Tint = [&](EFinish K)
+	// 실사 재질(/Game/Materials/MI_이름, Tools/ue/make_materials.py가 만듦)이 있으면 그것을 쓴다.
+	static const TCHAR* FinishName[] = { TEXT("Frame"),TEXT("Cedar"),TEXT("Honey"),TEXT("Amber"),TEXT("Brass"),TEXT("Jade"),
+		TEXT("Blue"),TEXT("Rose"),TEXT("Milk"),TEXT("Rock"),TEXT("Petal"),TEXT("Plum") };
+	static_assert(UE_ARRAY_COUNT(FinishName)==Count);
+	auto Tint = [&](EFinish K) -> UMaterialInterface*
 	{
+		const FString Path = FString::Printf(TEXT("/Game/Materials/MI_%s.MI_%s"), FinishName[K], FinishName[K]);
+		if (auto* Real = LoadObject<UMaterialInterface>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet))
+			return Real;
 		auto* Mat = UMaterialInstanceDynamic::Create(Base,this);
 		Mat->SetVectorParameterValue(TEXT("Color"),FLinearColor::FromSRGBColor(Palette[K]));
 		return Mat;
