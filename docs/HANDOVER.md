@@ -5,6 +5,12 @@
 - 게임: 기억을 잃은 주인공이 정령 온천 여관에서 동생 소리의 배표가 바뀐 사건을 추리하는 3인칭 3D 게임. Steam 먼저.
 - 엔진: UE 5.9 (최종). 목표는 GTA6 같은 실사 그래픽. 인물 디자인과 색은 docs/art 원화 그대로, 절대 바꾸지 않음.
 - 진행: `claude/ue5-photoreal` 브랜치. 민서 PC에서 빌드 성공. 다음은 MetaHuman 인물, Fab 실사 배경, Lumen 조명 (docs/TASKS.md).
+- 민서 PC에서 빌드·실행 (Windows, 엔진 경로 C:\Users\sogum\Epic Games\UE_5.9, 게임 폴더 C:\Users\sogum\Games\inn-game):
+  1. `git pull` (브랜치 claude/ue5-photoreal)
+  2. 빌드: `& "C:\Users\sogum\Epic Games\UE_5.9\Engine\Build\BatchFiles\Build.bat" InnGameEditor Win64 Development -Project="C:\Users\sogum\Games\inn-game\InnGame.uproject" -WaitMutex -NoHotReload`
+  3. 모델·재질 가져오기: `UnrealEditor-Cmd.exe InnGame.uproject -run=pythonscript -AllowCommandletRendering -script="Tools/ue/import_models.py"` 그리고 `.../make_materials.py`
+  4. 실행: `UnrealEditor.exe InnGame.uproject -game -windowed -ResX=1600 -ResY=900`
+- 미해결: 실사 재질이 게임에 실제로 보이는지, 대사 넘기기(E/Space/Enter) 재확인 필요. 인물은 아직 원화를 부풀린 임시 모델.
 - 역할: GPT·Gemini는 기획·디자인·이미지, Claude는 코딩. 유료 API 요금 금지. 토큰 절약. 민서에게는 검토·허락이 필요한 것만 가져간다.
 - 추리 규칙: 틀렸을 때 정답이나 힌트를 절대 알려 주지 않는다.
 
