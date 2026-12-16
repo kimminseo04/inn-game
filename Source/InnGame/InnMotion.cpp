@@ -10,6 +10,8 @@
 #include "Animation/AnimSequence.h"
 #include "Kismet/GameplayStatics.h"
 
+TArray<TWeakObjectPtr<UInnMotion>> UInnMotion::All;
+
 UInnMotion::UInnMotion()
 {
 	PrimaryComponentTick.bCanEverTick = true;
@@ -28,6 +30,8 @@ void UInnMotion::BeginPlay()
 		bWanders = !Cast<ACharacter>(GetOwner()) && !bBath && Role != "Stone";
 		Home = Goal = GetOwner()->GetActorLocation();
 		Rest = FMath::FRandRange(1.f, 4.f);
+		All.RemoveAll([](const TWeakObjectPtr<UInnMotion>& W) { return !W.IsValid(); });
+		All.Add(this);
 		if (TryRig(File, Floor)) return;
 	}
 	// 원화 기반 모델(/Game/Models, Blender로 만든 glb를 가져온 것)이 있으면 그것을 쓴다.
@@ -177,6 +181,27 @@ void UInnMotion::Wander(float Dt)
 		Me->SetActorRotation(FMath::RInterpTo(Me->GetActorRotation(), Dir.Rotation(), Dt, Rate));
 	};
 	NpcSpeed = FMath::FInterpTo(NpcSpeed, 0.f, Dt, 6.f);
+	if (ChatLeft > 0)
+	{
+		ChatLeft -= Dt;
+		if (AActor* O = ChatWith.Get()) Face(O->GetActorLocation() - P, 4.f);
+		if (Current != "Talk" && Anims.Contains("Talk")) { Rig->PlayAnimation(Anims["Talk"], true); Current = "Talk"; }
+		if (ChatLeft <= 0) { ChatWith = nullptr; Rest = 1.f; Goal = P; }
+		return;
+	}
+	if ((ChatCheck -= Dt) <= 0)
+	{
+		ChatCheck = FMath::FRandRange(1.5f, 3.f);
+		for (const TWeakObjectPtr<UInnMotion>& W : All)
+		{
+			UInnMotion* O = W.Get();
+			if (!O || O == this || !O->IsFree() || !IsFree()) continue;
+			if (FVector::Dist2D(O->GetOwner()->GetActorLocation(), P) > 200.f || FMath::FRand() > 0.5f) continue;
+			const float T = FMath::FRandRange(4.f, 8.f);
+			ChatLeft = O->ChatLeft = T; ChatWith = O->GetOwner(); O->ChatWith = Me;
+			return;
+		}
+	}
 	if (Player && FVector::Dist2D(Player->GetActorLocation(), P) < 260.f)
 	{
 		Face(Player->GetActorLocation() - P, 4.f);   // 주인공이 다가오면 멈추고 바라본다
@@ -197,4 +222,20 @@ void UInnMotion::Wander(float Dt)
 	if (Hit.bBlockingHit) { Goal = P; Rest = 1.f; return; }   // 막히면 쉬었다 다른 곳으로
 	NpcSpeed = FMath::FInterpTo(NpcSpeed, V, Dt, 6.f);
 	Face(To, 3.f);
+}
+
+void UInnMotion::GreetAround(AActor* From, float Radius)
+{
+	if (!From) return;
+	if (UInnMotion* Mine = From->FindComponentByClass<UInnMotion>()) Mine->PlayOnce("Greet");
+	for (const TWeakObjectPtr<UInnMotion>& W : All)
+	{
+		UInnMotion* O = W.Get();
+		if (!O || O->GetOwner() == From) continue;
+		AActor* A = O->GetOwner();
+		const FVector D = From->GetActorLocation() - A->GetActorLocation();
+		if (D.Size2D() > Radius) continue;
+		A->SetActorRotation(FRotator(0, D.Rotation().Yaw, 0));
+		O->ChatLeft = 0; O->PlayOnce("Greet");
+	}
 }

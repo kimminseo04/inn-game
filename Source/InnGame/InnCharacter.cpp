@@ -89,6 +89,7 @@ void AInnCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Input->BindKey(EKeys::Q, IE_Pressed, this, &AInnCharacter::OnAccuse);
 	Input->BindKey(EKeys::Enter, IE_Pressed, this, &AInnCharacter::OnSubmit);
 	Input->BindKey(EKeys::R, IE_Pressed, this, &AInnCharacter::OnRetry);
+	Input->BindKey(EKeys::G, IE_Pressed, this, &AInnCharacter::OnGreet);
 
 	// 입력 에셋 없이 코드로 키를 정한다. 나중에 게임패드·터치를 여기 추가한다.
 	Mapping = NewObject<UInputMappingContext>(this);
@@ -215,6 +216,8 @@ void AInnCharacter::OnInteract()
 	if (UInnMotion* M = Target->FindComponentByClass<UInnMotion>()) M->PlayOnce(bFirst ? FName("Greet") : FName("Talk"));
 	Talking = bContinues ? Target : nullptr;
 }
+
+void AInnCharacter::OnGreet() { UInnMotion::GreetAround(this); }
 
 void AInnCharacter::RunOn() { GetCharacterMovement()->MaxWalkSpeed = RunSpeed; }
 void AInnCharacter::RunOff() { GetCharacterMovement()->MaxWalkSpeed = WalkSpeed; }

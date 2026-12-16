@@ -40,6 +40,7 @@ private:
 	void OnInteract();
 	void OnNotebook();
 	void RunOn();
+	void OnGreet();
 	void RunOff();
 	void OnAccuse();
 	void OnSubmit();

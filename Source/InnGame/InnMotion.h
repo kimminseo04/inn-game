@@ -21,6 +21,9 @@ public:
 	virtual void TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Fn) override;
 	// 뼈대 모델: Greet / Talk 를 한 번 재생 (대화 시작 때 부른다)
 	void PlayOnce(FName Act);
+	// 주인공이 G로 인사하면 가까운 NPC가 돌아보고 인사로 답한다
+	static void GreetAround(AActor* From, float Radius = 300.f);
+	bool IsFree() const { return bWanders && ChatLeft <= 0 && OnceLeft <= 0; }
 private:
 	bool TryRig(const FString& File, float Floor);
 	UPROPERTY() TObjectPtr<USkeletalMeshComponent> Rig;
@@ -31,6 +34,10 @@ private:
 	FVector Home = FVector::ZeroVector, Goal = FVector::ZeroVector;
 	float Rest = 2.f, NpcSpeed = 0.f;
 	bool bWanders = false;
+	// NPC끼리 대화: 가까이 마주치면 멈춰 서로 보고 말하기 동작
+	TWeakObjectPtr<AActor> ChatWith;
+	float ChatLeft = 0, ChatCheck = 0;
+	static TArray<TWeakObjectPtr<UInnMotion>> All;
 	float OnceLeft = 0;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Parts;
 	float Phase = 0;
