@@ -27,7 +27,7 @@ public:
 	float InteractRange = 260.f;
 	float WalkSpeed = 210.f;
 	float RunSpeed = 420.f;
-	float MouseSensitivity = 0.32f;   // 1인칭: 3인칭보다 낮게
+	float MouseSensitivity = 0.5f;   // 1인칭: 3인칭보다 낮게
 
 protected:
 	virtual void BeginPlay() override;

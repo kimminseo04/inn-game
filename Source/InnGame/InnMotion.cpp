@@ -264,7 +264,7 @@ bool UInnMotion::Hunt(float Dt)
 	if (Dist < Sight && (bFront || bLoud))
 	{
 		FHitResult Hit; FCollisionQueryParams Q2; Q2.AddIgnoredActor(Me); Q2.AddIgnoredActor(Player);
-		bSee = !GetWorld()->LineTraceSingleByChannel(Hit, P + FVector(0,0,60), Q + FVector(0,0,40), ECC_Visibility, Q2);
+		bSee = !GetWorld()->LineTraceSingleByChannel(Hit, P + FVector(0,0,130), Q + FVector(0,0,50), ECC_Visibility, Q2);
 	}
 	Alert = FMath::Clamp(Alert + (bSee ? Dt*1.5f : -Dt*0.25f), 0.f, 1.f);
 	if (bSee) { LastSeen = Q; Search = 6.f; }
