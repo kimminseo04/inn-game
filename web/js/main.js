@@ -25,7 +25,7 @@ const resize = () => { renderer.setSize(innerWidth, innerHeight, false); camera.
 addEventListener('resize', resize); resize();
 
 const game = { scene, npcs: [], talking: null, night: 0, exposed: false };
-const hemi = new THREE.HemisphereLight(0xffe2c0, 0x4a2e1e, 1.1); scene.add(hemi);
+const hemi = new THREE.HemisphereLight(0xffd9b0, 0x4a2e1e, .8); scene.add(hemi);
 const amb = new THREE.AmbientLight(0xffffff, .3); scene.add(amb);
 scene.fog = new THREE.FogExp2(0x2a2018, .02);
 scene.background = new THREE.Color(0x120c08);
@@ -263,8 +263,9 @@ function skipTime() { const cyc = DAY + NIGHT; dayClock = isNight() ? cyc - FADE
 const isNight = () => game.night > .5;
 const smooth = t => t * t * (3 - 2 * t);
 const lerp = (a, b, t) => a + (b - a) * t;
+let steam = 0; const steamFog = new THREE.Color(0xb8b0a4);
 const dayFog = new THREE.Color(0x2a2018), nightFog = new THREE.Color(0x0b1220);
-const warm = new THREE.Color(0xffc794), red = new THREE.Color(0xff5940);
+const warm = new THREE.Color(0xffa860), red = new THREE.Color(0xff5940);
 function dayNight(dt) {
   const cyc = DAY + NIGHT; dayClock = (dayClock + dt) % cyc;
   let n = 0;
@@ -277,9 +278,12 @@ function dayNight(dt) {
     wasNight = isNight();
   }
   renderer.toneMappingExposure = lerp(.85, .55, n);
-  hemi.intensity = lerp(1.1, .2, n); hemi.color.setRGB(lerp(1, .45, n), lerp(.89, .6, n), lerp(.75, 1, n)); hemi.groundColor.setRGB(lerp(.29, .05, n), lerp(.18, .07, n), lerp(.12, .14, n));
+  hemi.intensity = lerp(.8, .2, n); hemi.color.setRGB(lerp(1, .45, n), lerp(.89, .6, n), lerp(.75, 1, n)); hemi.groundColor.setRGB(lerp(.29, .05, n), lerp(.18, .07, n), lerp(.12, .14, n));
   amb.intensity = lerp(.3, .06, n);
-  scene.fog.density = lerp(.02, .06, n); scene.fog.color.copy(dayFog).lerp(nightFog, n);
+  // 대욕장 안은 김이 자욱하다 (Gemini 검토: 수증기)
+  const P = player.pos, inBath = P.y < 2 && P.x > -7 && P.x < 7 && P.z < -10 && P.z > -28;
+  steam += ((inBath ? 1 : 0) - steam) * Math.min(1, dt * 1.5);
+  scene.fog.density = lerp(.02, .06, n) + steam * .07; scene.fog.color.copy(dayFog).lerp(nightFog, n).lerp(steamFog, steam * .6);
   scene.background.copy(scene.fog.color);
   // 등불: 가까운 것부터 빛을 켠다. 밤엔 어둡고 붉게, 가끔 깜빡인다.
   const eye = camera.position;
@@ -288,7 +292,7 @@ function dayNight(dt) {
   for (let i = 0; i < LIGHTS; i++) {
     const L = pool[i], lp = lamps[i]; if (!lp) { L.intensity = 0; continue; }
     const wob = 1 - n * .5 * Math.max(0, Math.sin(t * 7 + lp.seed) * Math.sin(t * 2.3 + lp.seed * 3));
-    L.position.copy(lp.p); L.intensity = 30 * lp.b * lerp(1, .6, n) * wob;
+    L.position.copy(lp.p); L.intensity = 24 * lp.b * lerp(1, .6, n) * wob;
     L.color.copy(warm).lerp(red, n * .4);
   }
   for (const g of glow) { g.m.emissiveIntensity = g.base * lerp(1, .55, n); }

@@ -117,7 +117,7 @@ def make_materials():
     mat("paper", rgb=srgb(238, 214, 170), rough=.9)
     mat("lantern", rgb=srgb(240, 150, 80), rough=.8, emit=srgb(255, 140, 60), emit_s=2.5)
     mat("ember", rgb=srgb(255, 110, 40), rough=.8, emit=srgb(255, 90, 30), emit_s=6.)
-    mat("water", rgb=srgb(40, 92, 88), rough=.03, alpha=.55)
+    mat("water", rgb=srgb(40, 92, 88), rough=.03, alpha=.7)
     mat("milk", rgb=srgb(200, 196, 184), rough=.05, alpha=.8)
     mat("rose", rgb=srgb(130, 70, 72), rough=.05, alpha=.6)
     mat("blue", rgb=srgb(48, 72, 110), rough=.05, alpha=.6)
@@ -343,6 +343,11 @@ def build_props():
     # 홀 큰 등불 (2층 천장에서)
     for X, Y in ((-500, -400), (-500, 400), (300, -500), (300, 500)):
         x, y, _ = P(X, Y); lamp((x, y, 2 * UP - 4.4), 4.2, 3., True)
+    # Gemini 검토: 대들보 장식등 2개 (로비 남쪽), 2층 객실 문 앞 등불 (5~9호실)
+    for Y in (-300, 300):
+        x, y, _ = P(-750, Y); lamp((x, y, 2 * UP - 2.6), 2.4, 1.2)
+    for X in (800, 400, 0, -400, -800):
+        x, y, _ = P(X + 120, -770); lamp((x, y, UP + WALL_H - 1.6), 1.4, .8)
     # 대욕장: 탕 4개(UE와 같은 자리), 수건걸이, 분수대, 대나무 바구니, 창문 가림막(숨을 곳)
     for X, Y, A, B, m in ((-300, -360, 380, 430, "water"), (250, -365, 270, 280, "milk"),
                           (250, 365, 270, 280, "blue"), (-300, 350, 330, 320, "rose")):
