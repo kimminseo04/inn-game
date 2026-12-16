@@ -13,8 +13,8 @@ from skimage import measure
 H = {'player':1.6,'sori':1.4,'clerk':1.75,'boat':2.2,'keeper':1.6,'reed':2.0,'petal':1.75,'stone':1.5,'soot':1.35,'fold':1.85,
      'spring':4.5,'summer':4.5,'autumn':4.8,'winter':5.0}
 SIDE_FACES_RIGHT = set()   # 옆모습 얼굴이 그림 오른쪽을 보면 여기에 이름을 넣는다
-SIDE_BIAS = np.array([1, 1, 0.55, 0.55])   # 옆 그림은 거의 옆을 볼 때만(|nx|>0.88)
-RES = 192                  # 키 방향 복셀 수
+SIDE_BIAS = np.array([1, 1, 0.25, 0.25])   # 옆 그림은 정말 옆일 때만: 옆 그림 속 팔·옆얼굴이 몸통에 겹쳐 칠해지는 유령 방지
+RES = 288                  # 키 방향 복셀 수 (192에선 손목·손가락이 끊겨 사라졌다)
 TRIS = 40000
 
 def load(path):
@@ -34,6 +34,20 @@ def segs(row):
     d = np.diff(np.concatenate([[0], row.astype(np.int8), [0]]))
     return list(zip(np.nonzero(d == 1)[0], np.nonzero(d == -1)[0]))
 
+def align_back(fm, bi, bm):
+    """뒤 그림을 앞 그림 크기로 맞춘 뒤, 줄마다 실루엣 구간 끝점을 앞 그림 구간에 맞춰 가로로 늘이고 줄인다."""
+    H, W = fm.shape
+    b = np.asarray(bi.convert('RGB').resize((W, H), Image.BILINEAR))
+    m = np.asarray(Image.fromarray(bm.astype(np.uint8)*255).resize((W, H), Image.NEAREST)) > 127
+    out = b.copy(); om = m.copy(); cols = np.arange(W)
+    for r in range(H):
+        sf, sb = segs(fm[r]), segs(m[r])
+        if not sf or len(sf) != len(sb): continue
+        src = [0] + [v for t in sb for v in t] + [W]; dst = [0] + [v for t in sf for v in t] + [W]
+        x = np.interp(cols, dst, src).astype(int).clip(0, W-1)
+        out[r] = b[r, x]; om[r] = fm[r]
+    return Image.fromarray(out), om
+
 def rounded(F, S):
     """줄마다 앞 그림 구간(x)과 옆 그림 구간(y)으로 타원 단면을 만든다.
     몸통(가운데 구간)은 옆 그림 두께 그대로, 팔·다리처럼 가장자리 구간은 두께를 폭만큼으로 줄여 둥근 팔다리로."""
@@ -42,12 +56,17 @@ def rounded(F, S):
     for z in range(Z):
         sx, sy = segs(F[z]), segs(S[z])
         if not sx or not sy: continue
-        for y0, y1 in sy:
-            cy, ry = (y0+y1)/2, (y1-y0)/2
-            for x0, x1 in sx:
-                cx, rx = (x0+x1)/2, (x1-x0)/2
-                r2 = ry if x0 <= X/2 <= x1 else min(ry, max(rx, 1.5))
-                occ[z] |= ((xs-cx)/max(rx, .5))**2 + ((ys-cy)/max(r2, .5))**2 <= 1.0
+        wide = max(sy, key=lambda t: t[1]-t[0])
+        for x0, x1 in sx:
+            cx, rx = (x0+x1)/2, (x1-x0)/2
+            centre = x0 <= X/2 <= x1
+            for y0, y1 in sy:
+                if not centre and (y0, y1) != wide: continue   # 팔다리는 옆 그림의 가장 큰 덩어리 하나에만 (유령 팔 방지)
+                cy, ry = (y0+y1)/2, (y1-y0)/2
+                main = (y0, y1) == wide
+                r2 = ry if centre else min(ry, max(rx, 1.5))
+                rxe = rx if main else min(rx, max(ry, 1.5))   # 뒤로 늘어진 머리채 등은 가늘게 (두 번째 머리 방지)
+                occ[z] |= ((xs-cx)/max(rxe, .5))**2 + ((ys-cy)/max(r2, .5))**2 <= 1.0
     lab, n = nd.label(occ)              # 떠 있는 조각(땋은 머리 끝 등) 제거: 가장 큰 덩어리만
     if n > 1: occ = lab == (np.argmax(nd.sum(occ, lab, range(1, n+1))) + 1)
     return occ
@@ -56,18 +75,20 @@ def build(name, tdir, out):
     fi, fm = load(f'{tdir}/{name}_front.png'); si, smk = load(f'{tdir}/{name}_side.png'); bi, bm = load(f'{tdir}/{name}_back.png')
     if name in SIDE_FACES_RIGHT: si, smk = si.transpose(Image.FLIP_LEFT_RIGHT), smk[:, ::-1]
     bi, bm = bi.transpose(Image.FLIP_LEFT_RIGHT), bm[:, ::-1]   # 뒤 그림을 앞과 같은 좌우로
+    bi, bm = align_back(fm, bi, bm)   # 뒤 그림 팔·다리를 앞 그림 위치에 맞춤 (어긋나면 몸통에 유령 팔이 칠해짐)
     h = H.get(name, 1.7); vox = h / RES
     def grid(mask, cols):   # 그림을 복셀 해상도로: (z, cols)
         im = Image.fromarray(mask.astype(np.uint8)*255).resize((cols, RES), Image.BILINEAR)
-        return np.asarray(im)[::-1] > 127
+        return np.asarray(im)[::-1] > 60   # 낮은 문턱: 가는 팔다리가 축소하며 사라지지 않게
     fw = max(2, round(fm.shape[1] * RES / fm.shape[0])); sw = max(2, round(smk.shape[1] * RES / smk.shape[0]))
-    F = grid(fm, fw) & grid(bm, fw); S = grid(smk, sw)
+    # 앞 그림만 쓴다: 앞∩뒤로 하면 두 그림의 팔 위치가 조금만 달라도 팔뚝이 통째로 깎였다. 가는 부분이 끊기지 않게 한 칸 두껍게.
+    F = nd.binary_dilation(grid(fm, fw)); S = nd.binary_dilation(grid(smk, sw))
     occ = rounded(F, S)                          # (z, x, y): 단면을 타원으로(네모난 옆면 → 옆 그림 얼굴이 겹쳐 보이는 문제)
     occ = np.pad(occ, 3)
     d = nd.distance_transform_edt(occ) - nd.distance_transform_edt(~occ)
-    d = nd.gaussian_filter(d, 1.6)
+    d = nd.gaussian_filter(d, 1.1)
     # 상자 같은 모서리를 둥글게: 단면 모서리일수록 조금 깎는다
-    v, f, _, _ = measure.marching_cubes(d, 0.8)
+    v, f, _, _ = measure.marching_cubes(d, 0.3)
     z, x, y = (v[:, 0]-3)*vox, (v[:, 1]-3-fw/2)*vox, (v[:, 2]-3-sw/2)*vox
     verts = np.stack([x, y, z], 1)
     me = bpy.data.meshes.new(name); me.from_pydata(verts.tolist(), [], f[:, ::-1].tolist()); me.update()
@@ -78,8 +99,14 @@ def build(name, tdir, out):
     # 텍스처 아틀라스 2x2: 앞 | 뒤 / 왼옆 | 오른옆(왼옆 좌우반전)
     T = 1024; atlas = Image.new('RGBA', (2*T, 2*T), (0, 0, 0, 0))
     views = [fi, bi, si, si.transpose(Image.FLIP_LEFT_RIGHT)]
+    masks = [fm, bm, smk, smk[:, ::-1]]
     for k, im in enumerate(views):
-        r = im.resize((T, T)); atlas.paste(r, ((k % 2)*T, (k//2)*T))
+        # 실루엣 밖(흰 배경)은 가장 가까운 몸 색으로 채운다: 경계 면이 흰색을 집어 '구멍'처럼 보이던 문제
+        a = np.asarray(im.convert("RGB")).copy(); m = nd.binary_erosion(masks[k], iterations=3)   # 가장자리 흰 테두리(안티에일리어싱)도 버린다
+        _, (iy, ix) = nd.distance_transform_edt(~m, return_indices=True)
+        a = a[iy, ix]
+        r = Image.fromarray(a).resize((T, T)); atlas.paste(r, ((k % 2)*T, (k//2)*T))
+    inner = [nd.binary_erosion(m, iterations=1) for m in masks]
     os.makedirs(f'{out}/tex', exist_ok=True); tpath = f'{out}/tex/{name}_atlas.png'; atlas.save(tpath)
     hw, hs = fw*vox/2, sw*vox/2
     def uv(k, p):
@@ -91,8 +118,14 @@ def build(name, tdir, out):
         return ((k % 2) + np.clip(u, 0, 1))/2, (1 - (k//2) + np.clip(vv, 0, 1))/2
     me = ob.data; layer = me.uv_layers.new()
     dirs = np.array([[0, -1, 0], [0, 1, 0], [1, 0, 0], [-1, 0, 0]])
+    def inside(k, p):   # 이 면의 중심이 그 그림의 실루엣 안에 들어오나 (가려진 곳을 다른 그림으로 칠하지 않게)
+        (u, vv) = uv(k, p); u = u*2 - (k % 2); vv = vv*2 - (1 - k//2)
+        m = inner[k]; r = int((1-vv)*(m.shape[0]-1)); c = int(u*(m.shape[1]-1))
+        return 0 <= r < m.shape[0] and 0 <= c < m.shape[1] and m[r, c]
     for poly in me.polygons:
-        k = int(np.argmax((dirs @ np.array(poly.normal)) * SIDE_BIAS))   # 앞/뒤 그림을 우선: 45도에서 얼굴이 두 개로 보이지 않게
+        sc = (dirs @ np.array(poly.normal)) * SIDE_BIAS
+        cen = poly.center
+        k = next((int(j) for j in np.argsort(-sc) if sc[j] > -0.2 and inside(int(j), cen)), int(np.argmax(sc)))
         for li in poly.loop_indices:
             layer.data[li].uv = uv(k, me.vertices[me.loops[li].vertex_index].co)
     bpy.ops.object.shade_smooth()
