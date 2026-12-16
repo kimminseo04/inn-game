@@ -74,6 +74,27 @@ const gates = story.gates.map(gd => {
   return { ...gd, c, box, rope, tags, said: -10, open: false };
 });
 
+// 6단계 수몰 마을: 밤이면 저지대 물이 차올라(+40cm) 들어갈 수 없다. 물에 남아 있으면 물귀신에게 끌려간다 (Gemini PR #35)
+const flood = story.flood && (() => {
+  const [x0, z0, x1, z1] = story.flood.rect;
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshStandardMaterial({ color: 0x1e4a48, roughness: .05, transparent: true, opacity: .82 }));
+  water.rotation.x = -Math.PI / 2; water.position.set((x0 + x1) / 2, story.flood.floor + story.flood.day, (z0 + z1) / 2); scene.add(water);
+  const box = world.add([x0, story.flood.floor, z0, x1, story.flood.floor + 2, z1], 'flood'); box.on = false;
+  return { x0, z0, x1, z1, water, box, level: story.flood.day };
+})();
+function updateFlood(dt) {
+  if (!flood) return;
+  const f = story.flood, target = game.night > .5 ? f.night : f.day;
+  flood.level += Math.sign(target - flood.level) * Math.min(Math.abs(target - flood.level), dt * .05);
+  flood.water.position.y = f.floor + flood.level;
+  const inside = player.pos.x > flood.x0 && player.pos.x < flood.x1 && player.pos.z > flood.z0 && player.pos.z < flood.z1;
+  if (flood.level > .3 && inside) {                        // 차오른 물 속 = 물귀신. 마을 입구로 되돌린다
+    player.pos.set(34.6, 0, -11); player.vy = 0;
+    ui.toast('물귀신이 발목을 잡아끌었다… 겨우 마을 입구로 기어 나왔다.', 4);
+  }
+  flood.box.on = game.night > .5 && !inside;
+}
+
 // 대욕장 김: 탕 위로 천천히 피어오르는 흰 김
 const steamTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
   const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)');
@@ -355,7 +376,7 @@ function frame(now) {
   updateCamera(dt);
   dayNight(dt);
   for (const n of game.npcs) n.update(dt);
-  steamPuffs(dt);
+  steamPuffs(dt); updateFlood(dt);
   // 잠금
   const stage = game.case.stage();
   for (const gt of gates) {
@@ -374,4 +395,4 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__inn = { talkables, gates, keys, game, player, camera, renderer, ui, skipTime, interact, setClock: t => { dayClock = t; } };
+window.__inn = { flood, talkables, gates, keys, game, player, camera, renderer, ui, skipTime, interact, setClock: t => { dayClock = t; } };
