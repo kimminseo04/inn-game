@@ -8,7 +8,7 @@ export class Case {
   }
   clue(id) { return this.d.clues.find(c => c.id === id); }
   has(id) { return this.found.has(id); }
-  finished() { return this.solved || this.lanterns <= 0; }
+  finished() { return this.lanterns <= 0; }   // 윤 지목(1부 해결) 뒤에도 이야기는 이어진다 (Gemini PR #35)
   add(id) {
     if (this.finished() || !id || this.found.has(id) || !this.clue(id)) return false;
     this.found.add(id); this.order.push(id); return true;
@@ -27,7 +27,7 @@ export class Case {
     let ok = this.d.suspects.includes(who) && who === this.d.culprit && evidence.length === req.length;
     for (const e of evidence) ok = ok && this.found.has(e);
     for (const r of req) ok = ok && evidence.includes(r);
-    if (ok) { this.solved = true; return 'correct'; }
+    if (ok) { this.solved = true; this.add('Confession'); return 'correct'; }
     this.lanterns = Math.max(0, this.lanterns - 1);
     return this.lanterns === 0 ? 'lost' : 'wrong';
   }

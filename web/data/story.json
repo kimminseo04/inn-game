@@ -98,6 +98,12 @@
    "title": "목소리 수레 기록",
    "note": "소리의 목소리는 17번 거래로 수몰 마을 수레에 실려 갔다.",
    "_from": "5단계 대조 결과"
+  },
+  {
+   "id": "Confession",
+   "title": "윤의 고백",
+   "note": "윤이 해표를 바꿔 소리를 대신 배에 태웠다고 인정했다.",
+   "_from": "Gemini PR #35: 윤 지목 성공 = 1부 해결, 5단계 클라이맥스"
   }
  ],
  "contradictions": [
@@ -172,7 +178,8 @@
    "needs": [
     "VoiceFragment",
     "MarketLedger",
-    "VoiceCart"
+    "VoiceCart",
+    "Confession"
    ]
   },
   {
@@ -652,6 +659,6 @@
     "종루 창고"
    ]
   ],
-  "_from": "Gemini PR #35: VoiceFragment 번호와 MarketLedger 거래 번호 대조. 번호·줄 내용은 Claude 임시값, Gemini 확인 요청"
+  "_from": "Gemini PR #35: 번호 017, 줄 3개 확정"
  }
 }

@@ -65,12 +65,18 @@ export class UI {
   ending() {
     const e = $('end'); if (!e.hidden) return;
     const c = this.g.case;
-    let h = `<h2>${c.solved ? '사건 해결' : '마지막 등불이 꺼졌다'}</h2>`;
-    if (c.solved) h += '<p>윤  “네가 동생을 건져 올리고 가라앉던 날, 난 네게 하루만 더 주고 싶었어.”</p>'
-      + '<p>“그래서 소리를 대신 태웠어?”   윤은 대답 없이 배를 돌렸다.</p>'
-      + '<p style="color:#e8b85c">소리의 손에 해표를 쥐여 줬다. 그제야 강물 속에서 놓친 손의 온기가 돌아왔다.</p>';
-    else h += '<p>물안개가 걷혔을 때, 소리의 배는 이미 강을 건넌 뒤였다.</p>';
+    let h = '<h2>마지막 등불이 꺼졌다</h2><p>물안개가 걷혔을 때, 소리의 배는 이미 강을 건넌 뒤였다.</p>';
     h += '<p style="color:#e8b85c">R   처음부터 다시</p>';
     e.innerHTML = h; e.hidden = false; this.clearSub(); this.prompt(''); document.exitPointerLock?.();
   }
+  // 1부 사건 해결: 엔딩이 아니라 막간. 닫으면 계속 논다 (Gemini PR #35)
+  interlude() {
+    const e = $('end');
+    e.innerHTML = '<h2>1부  사건 해결</h2>'
+      + '<p>윤  “네가 동생을 건져 올리고 가라앉던 날, 난 네게 하루만 더 주고 싶었어.”</p>'
+      + '<p>“그래서 소리를 대신 태웠어?”   윤은 대답 없이 배를 돌렸다.</p>'
+      + '<p style="color:#e8b85c">Enter   계속</p>';
+    e.hidden = false; this.inInterlude = true; this.clearSub(); this.prompt(''); document.exitPointerLock?.();
+  }
+  closeInterlude() { $('end').hidden = true; this.inInterlude = false; }
 }

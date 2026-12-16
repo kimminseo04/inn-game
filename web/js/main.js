@@ -245,6 +245,7 @@ function offer() {
 function accuse() {
   const c = game.case, t = game.talking;
   if (!ui.book || c.finished()) return;
+  if (c.solved) return ui.toast('윤의 일은 이미 밝혀냈다.');
   if (!t || !c.d.suspects.includes(t.who)) return ui.toast('지목할 상대와 대화 중에 사용하세요.');
   ui.accusing = !ui.accusing; ui.selected = []; ui.draw();
 }
@@ -256,6 +257,7 @@ function submit() {
   const v = c.accuse(t.who, [...ui.selected]);
   ui.toggleBook();
   if (v === 'wrong') ui.toast('등불 하나가 꺼졌다.');
+  if (v === 'correct') ui.interlude();
 }
 function greet() {
   for (const n of game.npcs) if (n.root.position.distanceTo(player.pos) < 4) { n.chat = 0; n.face(player.pos.clone().sub(n.root.position), 100, 1); n.playOnce('Greet'); }
@@ -280,7 +282,7 @@ addEventListener('keydown', e => {
   if (k === 'KeyC' && ui.book) compare();
   if (k === 'Space') offer();
   if (k === 'KeyQ') accuse();
-  if (k === 'Enter') submit();
+  if (k === 'Enter') { if (ui.inInterlude) ui.closeInterlude(); else submit(); }
   if (k === 'KeyG') greet();
   if (k === 'KeyN') skipTime();
   if (k === 'KeyR' && game.case.finished()) location.reload();
@@ -349,7 +351,7 @@ let last = performance.now(), fpsT = 0, frames = 0;
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now; clock += dt;
   if (player.wantStand && !world.blocked(player.pos.x, player.pos.z, RADIUS, player.pos.y + STEP, player.pos.y + 1.75, 0)) { player.crouch = false; player.wantStand = false; }
-  if (!game.case.finished()) movePlayer(dt);
+  if (!game.case.finished() && !ui.inInterlude) movePlayer(dt);
   updateCamera(dt);
   dayNight(dt);
   for (const n of game.npcs) n.update(dt);
