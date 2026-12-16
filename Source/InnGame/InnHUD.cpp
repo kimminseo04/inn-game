@@ -17,6 +17,8 @@ void AInnHUD::DrawHUD()
 
 	UFont* Font = GEngine->GetMediumFont();
 	const float W = Canvas->ClipX, H = Canvas->ClipY;
+	// 1인칭 조준점: 작고 흐린 점 (무엇을 보고 있는지)
+	if (!bNotebook) DrawRect(FLinearColor(1,1,1,0.45f), W*0.5f-2.f, H*0.5f-2.f, 4.f, 4.f);
 
 	if (GetWorld()->GetTimeSeconds() < ToastUntil)
 	{

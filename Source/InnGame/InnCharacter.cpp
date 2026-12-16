@@ -25,33 +25,25 @@ AInnCharacter::AInnCharacter()
 	PrimaryActorTick.bCanEverTick = true;
 	GetCapsuleComponent()->InitCapsuleSize(34.f, 88.f);
 
-	bUseControllerRotationYaw = false;
-	GetCharacterMovement()->bOrientRotationToMovement = true;
-	// 민서 피드백(너무 빠름): 걷기는 사람 걸음 속도, 천천히 붙는 가속, Shift로 달리기
+	// 1인칭 (민서 2026-12-16): 몸은 마우스 방향을 따르고, 카메라는 눈높이에 붙는다.
+	bUseControllerRotationYaw = true;
+	GetCharacterMovement()->bOrientRotationToMovement = false;
 	GetCharacterMovement()->MaxWalkSpeed = WalkSpeed;
-	GetCharacterMovement()->MaxAcceleration = 600.f;
-	GetCharacterMovement()->BrakingDecelerationWalking = 900.f;
-	GetCharacterMovement()->GroundFriction = 6.f;
-	GetCharacterMovement()->RotationRate = FRotator(0,300,0);
+	GetCharacterMovement()->MaxAcceleration = 900.f;
+	GetCharacterMovement()->BrakingDecelerationWalking = 1400.f;
+	GetCharacterMovement()->GroundFriction = 8.f;
 
-	// 좁은 방: 카메라가 벽에 닿으면 앞으로 당겨진다.
+	// Boom은 눈 위치를 잡는 지지대로만 쓴다 (길이 0, 충돌 검사 없음).
 	Boom = CreateDefaultSubobject<USpringArmComponent>(TEXT("Boom"));
 	Boom->SetupAttachment(RootComponent);
-	Boom->TargetArmLength = 370.f;
-	Boom->bEnableCameraLag = true;
-	Boom->CameraLagSpeed = 7.f;
-	Boom->bEnableCameraRotationLag = true;
-	Boom->CameraRotationLagSpeed = 12.f;
-	Boom->CameraLagMaxDistance = 32.f;
-	Boom->SocketOffset = FVector(0.f, 0.f, 90.f);
+	Boom->TargetArmLength = 0.f;
+	Boom->SetRelativeLocation(FVector(0.f, 0.f, EyeHeight));
 	Boom->bUsePawnControlRotation = true;
-	Boom->bDoCollisionTest = true;
-	Boom->ProbeSize = 22.f;
-	Boom->ProbeChannel = ECC_Camera;
+	Boom->bDoCollisionTest = false;
 
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(Boom);
-	Camera->SetFieldOfView(86.f);
+	Camera->SetFieldOfView(88.f);
 }
 
 AInnHUD* AInnCharacter::GetInnHUD() const
@@ -65,14 +57,13 @@ void AInnCharacter::BeginPlay()
 	Super::BeginPlay();
 	GetCharacterMovement()->NavAgentProps.bCanCrouch = true;
 	GetCharacterMovement()->MaxWalkSpeedCrouched = 110.f;
-	if (!GetMesh()->GetSkeletalMeshAsset())
-		NewObject<UInnMotion>(this)->RegisterComponent();
+	// 1인칭: 주인공 몸은 그리지 않는다. 손·팔 모델은 GPT 손 시트가 오면 붙인다.
 	// 카메라가 천장이나 바닥 쪽으로 넘어가지 않게 위아래 각도를 묶는다.
 	if (auto* PC = Cast<APlayerController>(GetController()))
 		if (PC->PlayerCameraManager)
 		{
-			PC->PlayerCameraManager->ViewPitchMin = -55.f;
-			PC->PlayerCameraManager->ViewPitchMax = 20.f;
+			PC->PlayerCameraManager->ViewPitchMin = -80.f;
+			PC->PlayerCameraManager->ViewPitchMax = 80.f;
 		}
 }
 
@@ -171,7 +162,7 @@ AActor* AInnCharacter::FindInteractable() const
 	GetOverlappingActors(Near);
 	AActor* Best = nullptr;
 	float BestScore = -3.f;
-	const FVector Fwd = GetActorForwardVector();
+	const FVector Fwd = Camera->GetForwardVector();
 	for (AActor* A : Near)
 	{
 		if (!A || !A->Implements<UInnInteractable>()) continue;
@@ -185,7 +176,10 @@ AActor* AInnCharacter::FindInteractable() const
 		if (GetWorld()->LineTraceSingleByChannel(Hit, GetActorLocation()+FVector(0,0,42),
 			A->GetActorLocation()+FVector(0,0,35), ECC_Visibility, Query)) continue;
 		// 앞에 있고 가까운 대상을 고른다.
-		const float Score = FVector::DotProduct(Fwd, To.GetSafeNormal2D()) - Dist / InteractRange;
+		// 1인칭: 화면 가운데 쪽에 있고 가까운 대상을 고른다.
+		const float Aim = FVector::DotProduct(Fwd, (A->GetActorLocation() - Camera->GetComponentLocation()).GetSafeNormal());
+		if (Aim < 0.75f) continue;
+		const float Score = 2.f*Aim - Dist / InteractRange;
 		if (Score > BestScore) { BestScore = Score; Best = A; }
 	}
 	return Best;
@@ -195,8 +189,24 @@ void AInnCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	const float Pace = FMath::Clamp(static_cast<float>(GetVelocity().Size2D()) / RunSpeed, 0.f, 1.f);
-	Boom->TargetArmLength = FMath::FInterpTo(Boom->TargetArmLength, Talking ? 275.f : 370.f + 75.f*Pace, DeltaSeconds, 4.f);
-	if (Talking) return;
+	// 눈높이: 웅크리면 낮아지고, 걸을 때 살짝 흔들린다.
+	BobPhase = FMath::Fmod(BobPhase + DeltaSeconds * (6.f + 5.f*Pace) * FMath::Min(1.f, Pace*3.f), 2.f*PI);
+	const float Eye = bIsCrouched ? CrouchEyeHeight : EyeHeight;
+	FVector L = Boom->GetRelativeLocation();
+	L.Z = FMath::FInterpTo(L.Z, Eye + FMath::Sin(BobPhase*2.f) * 2.2f * Pace, DeltaSeconds, 10.f);
+	L.Y = FMath::Sin(BobPhase) * 1.2f * Pace;
+	Boom->SetRelativeLocation(L);
+	if (Talking)
+	{
+		// 대화 중엔 상대 얼굴 쪽으로 시선이 천천히 돌아간다.
+		if (AController* C = GetController())
+		{
+			const FVector Head = Talking->GetActorLocation() + FVector(0,0,60);
+			const FRotator Want = (Head - Camera->GetComponentLocation()).Rotation();
+			C->SetControlRotation(FMath::RInterpTo(C->GetControlRotation(), Want, DeltaSeconds, 4.f));
+		}
+		return;
+	}
 
 	Focus = FindInteractable();
 	if (AInnHUD* HUD = GetInnHUD())

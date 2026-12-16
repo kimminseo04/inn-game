@@ -65,5 +65,8 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UInputAction>> SlotActions;
 
 	UPROPERTY() TObjectPtr<AActor> Focus;
+	UPROPERTY(EditAnywhere, Category="Inn") float EyeHeight = 64.f;       // 캡슐 중심 기준(키 약 160cm)
+	UPROPERTY(EditAnywhere, Category="Inn") float CrouchEyeHeight = 50.f;
+	float BobPhase = 0.f;
 	UPROPERTY() TObjectPtr<AActor> Talking;
 };
