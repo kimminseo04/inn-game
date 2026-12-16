@@ -105,7 +105,6 @@ void AInnLayout::OnConstruction(const FTransform& Transform)
 				AddBox(FVector(P.X, P.Y, Z0 + WallHeight - 16.f), S);
 			}
 		}
-		}
 		const FVector NW(C.X + HX, C.Y - HY, 0), NE(C.X + HX, C.Y + HY, 0);
 		const FVector SW(C.X - HX, C.Y - HY, 0), SE(C.X - HX, C.Y + HY, 0);
 		if (Room.Name == "Bath" && Room.Floor == 0)
