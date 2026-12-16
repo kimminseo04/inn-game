@@ -72,5 +72,6 @@ private:
 	UPROPERTY(EditAnywhere, Category="Inn") float LookSmoothing = 22.f;
 	TWeakObjectPtr<AActor> LastClosed; float ClosedAt = -10.f;   // 대화를 닫은 직후 같은 E로 다시 열리지 않게
 	void SkipTime();
+	void ToggleStats();
 	UPROPERTY() TObjectPtr<AActor> Talking;
 };

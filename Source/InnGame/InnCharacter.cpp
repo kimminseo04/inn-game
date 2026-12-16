@@ -85,6 +85,7 @@ void AInnCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Input->BindKey(EKeys::R, IE_Pressed, this, &AInnCharacter::OnRetry);
 	Input->BindKey(EKeys::G, IE_Pressed, this, &AInnCharacter::OnGreet);
 	Input->BindKey(EKeys::N, IE_Pressed, this, &AInnCharacter::SkipTime);
+	Input->BindKey(EKeys::F3, IE_Pressed, this, &AInnCharacter::ToggleStats);
 	Input->BindKey(EKeys::LeftControl, IE_Pressed, this, &AInnCharacter::CrouchOn);
 	Input->BindKey(EKeys::LeftControl, IE_Released, this, &AInnCharacter::CrouchOff);
 
@@ -255,6 +256,16 @@ void AInnCharacter::OnGreet()
 }
 
 // 시험용: N = 낮/밤 바로 넘기기 (콘솔이 안 먹는 패키징판에서도)
+// 시험용: F3 = 프레임(ms)·FPS·내부 해상도 표시 (Iris Xe 성능 확인용)
+void AInnCharacter::ToggleStats()
+{
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		PC->ConsoleCommand(TEXT("stat fps")); PC->ConsoleCommand(TEXT("stat unit"));
+		PC->ConsoleCommand(TEXT("r.ScreenPercentage"));   // 로그에 현재 내부 해상도 비율
+	}
+}
+
 void AInnCharacter::SkipTime() { AInnDayNight::Skip(); }
 
 void AInnCharacter::RunOn() { GetCharacterMovement()->MaxWalkSpeed = RunSpeed; }
