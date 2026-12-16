@@ -104,7 +104,7 @@ void AInnLayout::BeginPlay()
 		const FVector C = PlanPoint(Room.Center.X,Room.Center.Y,Room.Floor*(WallHeight+WallThickness));
 		const double W = Room.Size.X*PlanScale, D = Room.Size.Y*PlanScale;
 		if (W<100 || D<100) continue;
-		const int32 Rows = FMath::Max(1,FMath::RoundToInt(D/32.));
+		const int32 Rows = Room.bOpenBelow ? 0 : FMath::Max(1,FMath::RoundToInt(D/32.));
 		const double Pitch = D/Rows;
 		for (int32 J=0; J<Rows; ++J)
 		{
@@ -120,7 +120,7 @@ void AInnLayout::BeginPlay()
 		for (int32 I=0; I<=Bays; ++I)
 		{
 			const double X = W*(static_cast<double>(I)/Bays-.5);
-			Piece(Cedar,C+FVector(X,0,WallHeight-23),FVector(29,D,42));
+			if (!Room.bOpenAbove) Piece(Cedar,C+FVector(X,0,WallHeight-23),FVector(29,D,42));
 			for (int32 Sign : {-1,1})
 			{
 				if (FMath::Abs(X)<DoorWidth*.5+36 && (Sign>0 ? Room.bDoorE : Room.bDoorW)) continue;

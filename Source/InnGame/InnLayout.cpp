@@ -12,7 +12,9 @@ AInnLayout::AInnLayout()
 	Rooms = DefaultInn();
 }
 
-// 기본 배치(임시). GPT 기획이 나오면 Rooms만 바꾼다.
+// docs/art/interior/layout.md (Gemini) 배치. cm, X=북 Y=동, 로비 가운데가 원점.
+// 1층: 현관(남) - 로비(2층까지 트인 중앙 홀, 대계단) - 대욕장(북) / 연회장(서) / 주방(동, 지하 계단·뒷문)
+// 2층: 홀을 두르는 발코니 복도, 서쪽에 5~9호실. 지하: 보일러실(주방 아래).
 TArray<FInnRoom> AInnLayout::DefaultInn()
 {
 	auto R = [](FName N, int32 F, float X, float Y, float SX, float SY, bool DN, bool DS, bool DE, bool DW, int32 Ch = 0)
@@ -21,25 +23,27 @@ TArray<FInnRoom> AInnLayout::DefaultInn()
 		Room.bDoorN = DN; Room.bDoorS = DS; Room.bDoorE = DE; Room.bDoorW = DW; Room.Chapter = Ch;
 		return Room;
 	};
-	return {
-		// 1층: 현관 - 접객 홀 - 큰 욕탕, 복도 양옆 객실
-		R("Entrance", 0,     0,    0, 600, 800,  true, false, false, false),
-		R("Hall",     0,   900,    0, 1200, 1000, true, true, true,  true),
-		R("Bath",     0,  2200,    0, 1400, 1400, false, true, false, false),
-		R("Kitchen",  0,   900, 800, 800,  600, false, false, false, true),
-		R("Corridor1",0,   900, -650, 1200, 300, false, false, true,  true),
-		R("StairFoot",0,900,-1000,300,400,true,false,true,false),
-		R("StairHead",1,1700,-1000,300,400,false,true,true,false),
-		R("TeaGallery",1,1700,-475,300,650,false,false,true,true),
-		R("WestWalk",1,500,0,600,300,true,false,true,true),
-		R("Corridor2",1,1100,0,600,300,true,true,true,true),
-		R("EastWalk",1,1700,0,600,300,false,true,true,true),
-		R("Room5",    1,   500,  450, 600,  600, false, false, false, true, 0),
-		R("Room6",    1,  1100,  450, 600,  600, false, false, false, true, 0),
-		R("Room7",    1,  1700,  450, 600,  600, false, false, false, true, 1),
-		R("Room8",    1,   500, -450, 600,  600, false, false, true,  false, 2),
-		R("Room9",    1,  1100, -450, 600,  600, false, false, true,  false, 3),
+	TArray<FInnRoom> Out = {
+		R("Entrance", 0, -1200,     0,  400,  600, true,  false, false, false),
+		R("Hall",     0,     0,     0, 2000, 1600, true,  true,  true,  true),
+		R("Bath",     0,  1900,     0, 1800, 1400, false, true,  false, false),
+		R("Banquet",  0,     0, -1400, 1600, 1200, false, false, true,  false),
+		R("Kitchen",  0,     0,  1300, 1200, 1000, false, false, true,  true),
+		R("Boiler",  -1,     0,  1300, 1200, 1000, false, false, false, false),
+		R("Gallery",  1,     0,     0, 2000, 1600, false, false, false, false),
+		R("Room5",    1,   800, -1100,  400,  600, false, false, true,  false),
+		R("Room6",    1,   400, -1100,  400,  600, false, false, true,  false),
+		R("Room7",    1,     0, -1100,  400,  600, false, false, true,  false, 1),
+		R("Room8",    1,  -400, -1100,  400,  600, false, false, true,  false),
+		R("Room9",    1,  -800, -1100,  400,  600, false, false, true,  false),
 	};
+	for (FInnRoom& Room : Out)
+	{
+		if (Room.Name == "Hall" || Room.Name == "Boiler") Room.bOpenAbove = true;
+		if (Room.Name == "Gallery" || Room.Name == "Kitchen") Room.bOpenBelow = true;
+		if (Room.Name == "Gallery") Room.NoWalls = 8;   // 서쪽 벽 = 5~9호실 문 벽
+	}
+	return Out;
 }
 
 void AInnLayout::AddBox(const FVector& Center, const FVector& Size)
@@ -84,10 +88,12 @@ void AInnLayout::OnConstruction(const FTransform& Transform)
 		const float HX = Room.Size.X * PlanScale * 0.5f, HY = Room.Size.Y * PlanScale * 0.5f;
 		const FVector C = PlanPoint(Room.Center.X, Room.Center.Y, 0);
 
-		AddBox(FVector(C.X, C.Y, Z0 - WallThickness * 0.5f), FVector(2*HX, 2*HY, WallThickness)); // 바닥
+		if (!Room.bOpenBelow)
+			AddBox(FVector(C.X, C.Y, Z0 - WallThickness * 0.5f), FVector(2*HX, 2*HY, WallThickness)); // 바닥
 		// 천장: 위층 바닥과 겹치지 않게 살짝 아래 + 짙은 나무 들보 (GPT 피드백: 천장)
-		AddBox(FVector(C.X, C.Y, Z0 + WallHeight - 3.f), FVector(2*HX, 2*HY, 6.f));
+		if (!Room.bOpenAbove)
 		{
+		AddBox(FVector(C.X, C.Y, Z0 + WallHeight - 3.f), FVector(2*HX, 2*HY, 6.f));
 			const bool bAcrossY = HX >= HY; // 들보는 짧은 변 방향으로 건다
 			const float Long = bAcrossY ? 2*HX : 2*HY;
 			const int32 N = FMath::Max(1, FMath::FloorToInt(Long / 160.f));
@@ -98,6 +104,7 @@ void AInnLayout::OnConstruction(const FTransform& Transform)
 				const FVector S = bAcrossY ? FVector(16.f, 2*HY, 20.f) : FVector(2*HX, 16.f, 20.f);
 				AddBox(FVector(P.X, P.Y, Z0 + WallHeight - 16.f), S);
 			}
+		}
 		}
 		const FVector NW(C.X + HX, C.Y - HY, 0), NE(C.X + HX, C.Y + HY, 0);
 		const FVector SW(C.X - HX, C.Y - HY, 0), SE(C.X - HX, C.Y + HY, 0);
@@ -119,46 +126,59 @@ void AInnLayout::OnConstruction(const FTransform& Transform)
 			Bath(250,365,270,280);
 			Bath(-300,350,330,320);
 		}
-		// The hall and bath share one observation window, including both wall layers.
-		auto WindowWall = [&](FVector A, FVector B)
+		const float Up = WallHeight + WallThickness;   // 한 층 높이
+		if (!(Room.NoWalls & 1)) AddWall(NW, NE, Z0, Room.bDoorN);
+		if (!(Room.NoWalls & 2)) AddWall(SW, SE, Z0, Room.bDoorS);
+		if (Room.Name == "Hall")
 		{
-			FVector L(A.X,-340*PlanScale,0), R(A.X,-200*PlanScale,0);
-			AddWall(A,L,Z0,false);
-			AddWall(R,B,Z0,false);
-			AddBox(FVector(A.X,-270*PlanScale,Z0+48),FVector(WallThickness,140*PlanScale,96));
-			AddBox(FVector(A.X,-270*PlanScale,Z0+(WallHeight+230)/2),FVector(WallThickness,140*PlanScale,WallHeight-230));
-		};
-		if (Room.Name=="Hall" || Room.Name=="Bath")
-		{
-			const bool Hall = Room.Name=="Hall";
-			const FVector A = Hall ? NW : SW;
-			const FVector B = Hall ? NE : SE;
-			const FVector Edge(A.X,-170*PlanScale,0);
-			WindowWall(A,Edge);
-			AddWall(Edge,FVector(A.X,170*PlanScale,0),Z0,true);
-			AddWall(FVector(A.X,170*PlanScale,0),B,Z0,false);
-			if (Hall) AddWall(SW,SE,Z0,Room.bDoorS);
-			else AddWall(NW,NE,Z0,Room.bDoorN);
-		}
-		else
-		{
-			AddWall(NW, NE, Z0, Room.bDoorN);
-			AddWall(SW, SE, Z0, Room.bDoorS);
-		}
-		if (Room.Name=="StairFoot")
-		{
-			const float Rise = WallHeight + WallThickness;
-			const int32 Steps = FMath::CeilToInt(Rise/18.f);
-			const double Run = 500.*PlanScale/Steps;
-			for (int32 I=0; I<Steps; ++I)
+			// 대계단: 로비 가운데(X 100→700)에서 2층 북쪽 발코니로 곧게 오른다
+			const int32 Steps = FMath::CeilToInt(Up / 18.f);
+			const double Run = 600. / Steps;
+			for (int32 I = 0; I < Steps; ++I)
 			{
-				const float Top = (I+1)*Rise/Steps;
-				AddBox(FVector(1050*PlanScale+(I+.5)*Run,-1000*PlanScale,Top/2),FVector(Run,400*PlanScale,Top));
-				for (int32 Sign : {-1,1})
-					AddBox(FVector(1050*PlanScale+(I+.5)*Run,(-1000+Sign*195)*PlanScale,Top+55),FVector(Run,14,110));
+				const float Top = (I + 1) * Up / Steps;
+				AddBox(FVector(100 + (I + .5) * Run, 0, Top / 2), FVector(Run, 400, Top));
+				for (int32 Sign : {-1, 1})
+					AddBox(FVector(100 + (I + .5) * Run, Sign * 195, Top + 55), FVector(Run, 14, 110));
 			}
 		}
-		AddWall(SE, NE, Z0, Room.bDoorE);
-		AddWall(SW, NW, Z0, Room.bDoorW);
+		if (Room.Name == "Gallery")
+		{
+			// 발코니 복도: 홀 둘레 폭 300 바닥 + 안쪽 난간(계단 머리는 비움)
+			const float Zf = Z0 - WallThickness * 0.5f, Zr = Z0 + 50.f;
+			AddBox(FVector( 850, 0, Zf), FVector(300, 1600, WallThickness));
+			AddBox(FVector(-850, 0, Zf), FVector(300, 1600, WallThickness));
+			AddBox(FVector(0, -650, Zf), FVector(1400, 300, WallThickness));
+			AddBox(FVector(0,  650, Zf), FVector(1400, 300, WallThickness));
+			AddBox(FVector( 700, -350, Zr), FVector(8, 300, 100));
+			AddBox(FVector( 700,  350, Zr), FVector(8, 300, 100));
+			AddBox(FVector(-700,    0, Zr), FVector(8, 1000, 100));
+			AddBox(FVector(0, -500, Zr), FVector(1400, 8, 100));
+			AddBox(FVector(0,  500, Zr), FVector(1400, 8, 100));
+		}
+		if (Room.Name == "Kitchen")
+		{
+			// 주방 바닥 + 북쪽 벽을 따라 지하 보일러실로 내려가는 계단 구멍(X 380~600, Y 850~1750)
+			const float Zf = Z0 - WallThickness * 0.5f;
+			AddBox(FVector(-110, 1300, Zf), FVector(980, 1000, WallThickness));
+			AddBox(FVector(490,  825, Zf), FVector(220, 50, WallThickness));
+			AddBox(FVector(490, 1775, Zf), FVector(220, 50, WallThickness));
+			const int32 Steps = FMath::CeilToInt(Up / 18.f);
+			const double Run = 900. / Steps;
+			for (int32 I = 0; I < Steps; ++I)
+			{
+				const float Top = -(I + 1) * Up / Steps;   // 내려갈수록 낮아진다
+				AddBox(FVector(490, 850 + (I + .5) * Run, (Top - Up) / 2), FVector(220, Run, Top + Up));
+			}
+		}
+		if (Room.Name == "Boiler")
+		{
+			// 보일러와 굵은 배관(밤에 숨을 틈)
+			AddBox(FVector(-300, 1250, Z0 + 160), FVector(320, 320, 320));
+			AddBox(FVector(-300, 1550, Z0 + 330), FVector(40, 300, 40));
+			AddBox(FVector(150, 1000, Z0 + 60), FVector(200, 140, 120));   // 석탄함
+		}
+		if (!(Room.NoWalls & 4)) AddWall(SE, NE, Z0, Room.bDoorE);
+		if (!(Room.NoWalls & 8)) AddWall(SW, NW, Z0, Room.bDoorW);
 	}
 }

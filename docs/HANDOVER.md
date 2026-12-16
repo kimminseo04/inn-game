@@ -36,3 +36,4 @@
 - 소리 진짜 3D 모델: tools/blender/hull.py(타원 단면, Gemini 검토 반영) → rig.py → UE 임포트 오류 0.
 - InnStory::Stages = docs/design/stages.md 8단계. 1단계 Witness = 연의 지시(연에게 말 걸면 얻음), 옛 목격담은 Sighting.
 - 다음: layout.md대로 InnLayout 재구성(중앙 홀·발코니·대계단·지하 온천/보일러실·주방·연회장), 2단계 지하 철문 게이트.
+- 여관 배치를 layout.md대로 다시 만듦(InnLayout::DefaultInn, PlanScale 1, X=북 Y=동 cm): 현관-로비(2층까지 트임, 대계단)-대욕장/연회장/주방, 2층 발코니+5~9호실, 지하 보일러실(주방 계단). 잠금 3개: 대계단(1단계), 지하 철문(2단계), 주방 뒷문(3단계).
