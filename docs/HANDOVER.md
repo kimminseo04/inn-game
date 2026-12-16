@@ -24,3 +24,9 @@
 먼저 docs/HANDOVER.md, docs/DECISIONS.md, docs/TASKS.md와 열린 PR을 확인한다. 한 작업에 담당자 한 명을 두고 각자 전용 브랜치에서 변경한 뒤 main으로 PR을 연다. 변경 범위와 검증 결과를 남기고 다른 담당자가 검토한다. 비밀키와 개인 대화는 커밋하지 않는다.
 
 대화 한도가 가까워지는 징후가 보이면 먼저 알리고 같은 답변에 복사 가능한 한국어 인계 프롬프트를 제공한다. 긴 작업 전과 주요 단계 종료 시에도 갱신한다. 확정 사항과 제안, 변경 내역, 파일 경로와 PR, 검증 결과, 미해결 문제, 다음 단계와 이 인계 규칙을 포함한다.
+
+## 2026-12-16 12:59 · GPT 한도 → Gemini가 이어받음
+- GPT가 이슈 #7에서 맡고 있던 일을 Gemini가 이어받는다. 민서 PC의 Gemini CLI(무료 로그인)로 문서를 만들어 `gemini/design` 브랜치에 올린다. 대상: docs/design/stages.md, world_flow.md, free_play.md, night_rules.md, docs/art/interior/layout.md.
+- 그림(캐릭터 3면도, 손·팔, 낮밤 로비, 요괴 밤 모습, 평면도 그림)은 GitHub에서 자동으로 만들 수 없다. 민서가 Gemini 앱에서 만들어 이 채팅에 올리면 Claude가 docs/art/에 넣는다.
+- GPT가 돌아오면: gemini/design 문서를 검토하고(다른 의견은 이슈 #7에 남김), 그림 요청 중 남은 것을 이어서 한다.
+- Claude 진행: NPC 동작 수정 + F3 성능 표시는 PR #32 (claude/npc-motion-fix → claude/ue5-photoreal), 추리 단계 잠금은 InnStory/AInnGate.
