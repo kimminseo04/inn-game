@@ -102,7 +102,12 @@ def build(name, tdir, out):
     masks = [fm, bm, smk, smk[:, ::-1]]
     for k, im in enumerate(views):
         # 실루엣 밖(흰 배경)은 가장 가까운 몸 색으로 채운다: 경계 면이 흰색을 집어 '구멍'처럼 보이던 문제
-        a = np.asarray(im.convert("RGB")).copy(); m = nd.binary_erosion(masks[k], iterations=3)   # 가장자리 흰 테두리(안티에일리어싱)도 버린다
+        a = np.asarray(im.convert("RGB")).copy()
+        # 배경색(테두리 중앙값)과 비슷한 픽셀, 가장자리 5px는 버리고 몸 안쪽 색으로 채운다: 머리카락 끝의 회색·흰 줄 방지
+        edge = np.concatenate([a[0], a[-1], a[:, 0], a[:, -1]]); bgc = np.median(edge, 0)
+        far = np.abs(a.astype(int) - bgc).sum(-1) > 60
+        m = nd.binary_erosion(masks[k] & far, iterations=5)
+        if m.sum() < 100: m = masks[k]
         _, (iy, ix) = nd.distance_transform_edt(~m, return_indices=True)
         a = a[iy, ix]
         r = Image.fromarray(a).resize((T, T)); atlas.paste(r, ((k % 2)*T, (k//2)*T))
@@ -118,6 +123,17 @@ def build(name, tdir, out):
         return ((k % 2) + np.clip(u, 0, 1))/2, (1 - (k//2) + np.clip(vv, 0, 1))/2
     me = ob.data; layer = me.uv_layers.new()
     dirs = np.array([[0, -1, 0], [0, 1, 0], [1, 0, 0], [-1, 0, 0]])
+    solid = nd.binary_erosion(occ, iterations=1)
+    def visible(k, p):   # 그 그림의 카메라 쪽으로 몸의 다른 부분(팔 등)이 가리고 있지 않나: 가려진 몸통 옆에 팔 무늬가 번지던 문제
+        iz = int(round(p[2]/vox + 3)); ix = int(round(p[0]/vox + 3 + fw/2)); iy = int(round(p[1]/vox + 3 + sw/2))
+        Z, X, Y = solid.shape
+        if not (0 <= iz < Z and 0 <= ix < X and 0 <= iy < Y): return True
+        g = 4
+        if k == 0: ray = solid[iz, ix, :max(0, iy-g)]
+        elif k == 1: ray = solid[iz, ix, iy+g:]
+        elif k == 2: ray = solid[iz, ix+g:, iy]
+        else: ray = solid[iz, :max(0, ix-g), iy]
+        return not ray.any()
     def inside(k, p):   # 이 면의 중심이 그 그림의 실루엣 안에 들어오나 (가려진 곳을 다른 그림으로 칠하지 않게)
         (u, vv) = uv(k, p); u = u*2 - (k % 2); vv = vv*2 - (1 - k//2)
         m = inner[k]; r = int((1-vv)*(m.shape[0]-1)); c = int(u*(m.shape[1]-1))
@@ -125,7 +141,8 @@ def build(name, tdir, out):
     for poly in me.polygons:
         sc = (dirs @ np.array(poly.normal)) * SIDE_BIAS
         cen = poly.center
-        k = next((int(j) for j in np.argsort(-sc) if sc[j] > -0.2 and inside(int(j), cen)), int(np.argmax(sc)))
+        k = next((int(j) for j in np.argsort(-sc) if sc[j] > -0.2 and inside(int(j), cen) and visible(int(j), cen)),
+                 next((int(j) for j in np.argsort(-sc) if sc[j] > -0.2 and inside(int(j), cen)), int(np.argmax(sc))))
         for li in poly.loop_indices:
             layer.data[li].uv = uv(k, me.vertices[me.loops[li].vertex_index].co)
     bpy.ops.object.shade_smooth()
