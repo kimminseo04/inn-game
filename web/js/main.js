@@ -193,7 +193,7 @@ function interact() {
   if (t.npc) { t.npc.playOnce(first ? 'Greet' : 'Talk'); }
   if (t.idx >= t.lines.length) {
     t.idx = -1; ui.clearSub(); game.talking = null; lastClosed = t; closedAt = clock;
-    if (game.case.add(t.grant)) ui.toast('수첩에 적었다', 2.5);
+    if ((!t.grantStage || game.case.stage() >= t.grantStage) && game.case.add(t.grant)) ui.toast('수첩에 적었다', 2.5);
     return;
   }
   game.talking = t; ui.subtitle(t.name, t.lines[t.idx]);

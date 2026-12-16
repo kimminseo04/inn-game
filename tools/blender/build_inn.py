@@ -402,7 +402,7 @@ def build_clue_props():
     """조사 물건 (UE판 InnGameMode의 Part 모양 그대로). 위치는 web/data/story.json."""
     story = json.load(open(os.path.join(ROOT, "web", "data", "story.json"), encoding="utf-8"))
     for pl in story["places"]:
-        if pl.get("who"): continue
+        if pl.get("who") or pl.get("prop") is False: continue
         X, Y = pl["at"]; zf = pl.get("floor", 0) * UP
         name, g = pl["name"], pl.get("grant", "")
         def part(o, sz, m, round_=False):
@@ -426,10 +426,11 @@ def build_clue_props():
             for i in range(4): part((11, 3.5 * i - 5, -4), (10 - abs(2 - i), 3, 3), "cedar")
             part((5, -9, -4), (10, 4, 4), "cedar")
             part((-6, 0, -1), (3, 20, 3), "paper")
-        elif g in ("Tickets", "Paper", "Bracelet"):
+        elif g in ("Tickets", "Paper", "Bracelet", "TwinSeaTicket"):
             tag = g == "Bracelet"
             part((0, 0, -4), (22, 34, 3), "brass" if tag else "paper")
             if g == "Paper": part((2, 2, -2), (9, 9, 1), "dark", True)
+            if g == "TwinSeaTicket": part((-20, 0, 6), (12, 12, 22), "lantern", True)
             part((0, 0, -1), (9, 9, 1), "dark" if tag else "red", True)
         elif name == "돌베개":
             for i in range(7): part((0, 0, -5 + 3 * i), (31, 42, 2.7), "paper")

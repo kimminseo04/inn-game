@@ -62,6 +62,24 @@
    "id": "NightSchedule",
    "title": "야간 근무표",
    "note": "심야 시간 주방 출입 관리와 비상구 점검 기록이 적힌 표."
+  },
+  {
+   "id": "KitchenLatch",
+   "title": "여울물 소리",
+   "note": "주방 빗장 너머로 바깥 여울물 소리가 흘러든다. 물길이 나루터 쪽으로 이어진다.",
+   "_from": "Gemini stages.md 4단계"
+  },
+  {
+   "id": "PierWhistle",
+   "title": "두 번째 종",
+   "note": "꽃비 손님 단: 두 번째 종이 울리면 모두 입을 닫는다. 나루터 검문 신호.",
+   "_from": "Gemini stages.md 4단계"
+  },
+  {
+   "id": "TwinSeaTicket",
+   "title": "042번 해표 원본",
+   "note": "두 번째 이름 칸이 비어 있는 042번 해표 원본.",
+   "_from": "Gemini stages.md 4단계"
   }
  ],
  "contradictions": [
@@ -336,7 +354,9 @@
    "lines": [
     "물이 식으면 내 꽃잎이 오므라들어. 그래서 늘 이 탕에만 들어와.",
     "나는 여기서 나루 종소리를 세어. 두 번째 종이 울리면 다들 말이 없어져."
-   ]
+   ],
+   "grant": "PierWhistle",
+   "grantStage": 3
   },
   {
    "at": [
@@ -505,6 +525,36 @@
     "주방 뒷문 점검 칸에 걸림쇠 모양이 덧그려져 있다."
    ],
    "_from": "Gemini PR #35 (밤에만)"
+  },
+  {
+   "at": [
+    -90,
+    1900
+   ],
+   "name": "여울물 소리",
+   "grant": "KitchenLatch",
+   "minStage": 3,
+   "prop": false,
+   "lines": [
+    "주방 뒷문 너머로 바깥 여울물 소리가 흘러든다.",
+    "물길이 여관 밑을 돌아 나루터 쪽으로 이어지는 것 같다."
+   ],
+   "_from": "Gemini stages.md 4단계"
+  },
+  {
+   "at": [
+    90,
+    1900
+   ],
+   "name": "등불 탁자",
+   "grant": "TwinSeaTicket",
+   "minStage": 3,
+   "nightOnly": true,
+   "lines": [
+    "등불 탁자 위에 물에 젖은 해표 한 장이 놓여 있다. 042번.",
+    "두 번째 이름 칸이 비어 있다."
+   ],
+   "_from": "Gemini PR #35 (툇마루 등불 탁자, 밤에만)"
   }
  ]
 }
