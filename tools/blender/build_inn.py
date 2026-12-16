@@ -186,12 +186,12 @@ def slope(a, b, w, h, m):
 def P(X, Y, z=0.):   # UE cm (X북, Y동) -> 블렌더 m
     return (Y / 100, X / 100, z)
 
-def lamp(c, drop=1.05, bright=1., big=False):
+def lamp(c, drop=1.05, bright=1., big=False, k=1.):
     x, y, z = c
     box((x, y, z + drop / 2), (.03, .03, drop), "dark", False)
-    cyl((x, y, z), .24 if not big else .45, .6 if not big else 1.1, "lantern", 12, False)
+    cyl((x, y, z), (.24 if not big else .45) * k, (.6 if not big else 1.1) * k, "lantern", 12, False)
     for s in (-1, 1):
-        cyl((x, y, z + s * (.3 if not big else .56)), .17 if not big else .32, .05, "brass", 12, False)
+        cyl((x, y, z + s * (.3 if not big else .56) * k), (.17 if not big else .32) * k, .05, "brass", 12, False)
     LAMPS.append([round(x, 2), round(z - .1, 2), round(-y, 2), bright])
 
 def hide(c, s, name):
@@ -335,14 +335,14 @@ def build_props():
     # 로비(Hall): 안내 카운터, 등불 스탠드, 명록 탁자, 향로, 병풍(숨을 곳)
     box(P(-350, 520, .55), (3, 1, 1.1), "cedar"); box(P(-350, 520, 1.12), (3.1, 1.1, .05), "dark", False)
     for X, Y in ((-700, -700), (-700, 700), (700, -700), (700, 700)):
-        x, y, _ = P(X, Y); box((x, y, .75), (.06, .06, 1.5), "dark", False); box((x, y, .2), (.4, .4, .06), "dark")
-        cyl((x, y, 1.45), .18, .4, "lantern", 10, False); LAMPS.append([round(x, 2), 1.45, round(-y, 2), .7])
+        x, y, _ = P(X, Y); box((x, y, .9), (.07, .07, 1.8), "dark", False); box((x, y, .2), (.48, .48, .06), "dark")
+        cyl((x, y, 1.74), .22, .48, "lantern", 10, False); LAMPS.append([round(x, 2), 1.74, round(-y, 2), .7])
     box(P(-600, -200, .35), (1.2, .6, .7), "cedar")
     cyl(P(-500, 0, .6), .4, 1.2, "brass", 12)
     box(P(-750, 600, .9), (.3, 2, 1.8), "red"); hide(P(-750, 600, .9), (.3, 2, 1.8), "병풍 뒤")
     # 홀 큰 등불 (2층 천장에서)
     for X, Y in ((-500, -400), (-500, 400), (300, -500), (300, 500)):
-        x, y, _ = P(X, Y); lamp((x, y, 2 * UP - 4.4), 4.2, 3., True)
+        x, y, _ = P(X, Y); lamp((x, y, 2 * UP - 4.4), 4.2, 3., True, 1.2)   # Gemini: 로비 등불 1.2배
     # Gemini 검토: 대들보 장식등 2개 (로비 남쪽), 2층 객실 문 앞 등불 (5~9호실)
     for Y in (-300, 300):
         x, y, _ = P(-750, Y); lamp((x, y, 2 * UP - 2.6), 2.4, 1.2)
