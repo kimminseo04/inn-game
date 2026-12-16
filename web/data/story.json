@@ -80,6 +80,18 @@
    "title": "042번 해표 원본",
    "note": "두 번째 이름 칸이 비어 있는 042번 해표 원본.",
    "_from": "Gemini stages.md 4단계"
+  },
+  {
+   "id": "VoiceFragment",
+   "title": "소리의 목소리 조각",
+   "note": "닫힌 매표소에 남겨진 소리의 목소리. 같은 말을 되풀이한다.",
+   "_from": "Gemini stages.md 5단계"
+  },
+  {
+   "id": "MarketLedger",
+   "title": "목소리 매입 장부",
+   "note": "만물상 요괴의 목소리 매입 장부. 거래 번호가 적혀 있다.",
+   "_from": "Gemini stages.md 5단계"
   }
  ],
  "contradictions": [
@@ -226,6 +238,18 @@
    ],
    "stage": 4,
    "why": "물안개 너머 나루터로 이어지는 길이다. 아직은 건널 수 없다."
+  },
+  {
+   "at": [
+    600,
+    3460
+   ],
+   "size": [
+    20,
+    200
+   ],
+   "stage": 5,
+   "why": "수몰 마을로 건너가는 수상 목교에 차단막이 내려져 있다."
   }
  ],
  "start": [
@@ -567,8 +591,24 @@
     "불 꺼진 나루터 매표소다. 계산대에 먼지가 소복하다.",
     "어디선가 소리의 목소리가 같은 말을 되풀이하고 있다."
    ],
-   "_from": "Gemini stages.md 4단계 끝(매표소 안 목소리 흔적), 5단계 시작 전 자리",
-   "prop": false
+   "_from": "Gemini stages.md 5단계 VoiceFragment(닫힌 매표소의 목소리 조각)",
+   "prop": false,
+   "grant": "VoiceFragment"
+  },
+  {
+   "at": [
+    460,
+    3260
+   ],
+   "name": "만물상 노점",
+   "grant": "MarketLedger",
+   "minStage": 4,
+   "prop": false,
+   "lines": [
+    "주인 없는 노점 위에 두꺼운 장부가 펼쳐져 있다.",
+    "목소리 매입 장부다. 거래 번호마다 실려 간 수레 칸이 적혀 있다."
+   ],
+   "_from": "Gemini stages.md 5단계 MarketLedger. 만물상 요괴 모델이 오면 그 요괴에게 옮김"
   }
  ]
 }
