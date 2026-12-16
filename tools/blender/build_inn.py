@@ -105,7 +105,7 @@ def make_materials():
     mat("wallpaper", tex("t_wallpaper", wallpaper), rough=.85, scale=.35)
     mat("plaster", tex("t_plaster", flat((196, 176, 146), .05, 3)), rough=.9, scale=.3)
     mat("ceiling", tex("t_ceiling", planks((92, 58, 38), 8, 6)), rough=.7, scale=.5)
-    mat("cedar", tex("t_cedar", planks((112, 62, 38), 2, 3)), rough=.5, scale=.8)
+    mat("cedar", tex("t_cedar", planks((112, 62, 38), 2, 3)), rough=.6, scale=.8)
     mat("dark", tex("t_dark", planks((52, 30, 22), 2, 4)), rough=.5, scale=.8)
     mat("tatami", tex("t_tatami", tatami), rough=.85, scale=1 / 1.8)
     mat("stone", tex("t_stone", stone), rough=.8, scale=.4)
@@ -117,7 +117,7 @@ def make_materials():
     mat("paper", rgb=srgb(238, 214, 170), rough=.9)
     mat("lantern", rgb=srgb(240, 150, 80), rough=.8, emit=srgb(255, 140, 60), emit_s=2.5)
     mat("ember", rgb=srgb(255, 110, 40), rough=.8, emit=srgb(255, 90, 30), emit_s=6.)
-    mat("water", rgb=srgb(40, 92, 88), rough=.03, alpha=.7)
+    mat("water", rgb=srgb(40, 92, 88), rough=.03, alpha=.8)
     mat("milk", rgb=srgb(200, 196, 184), rough=.05, alpha=.8)
     mat("rose", rgb=srgb(130, 70, 72), rough=.05, alpha=.6)
     mat("blue", rgb=srgb(48, 72, 110), rough=.05, alpha=.6)
@@ -385,6 +385,12 @@ def build_props():
         box((-13.55, y0 + 1.1, z + .9), (.6, 1.2, 1.8), "shoji"); hide((-13.55, y0 + 1.1, z + .9), (.6, 1.2, 1.8), "미닫이 옷장 안")
         box((-13.88, y0 - .6, z + 1.6), (.05, .6, 1.2), "paper", False)
         cyl((-12.5, y0 + 1.5, z + .25), .2, .5, "lantern", 10, False)
+    # 주방 뒷문 밖 툇마루 (4단계 나루터 길 앞에서 막힘, 떨어지지 않게 난간과 벽)
+    box((19.1, 0, -.1), (2.2, 3.4, .2), "cedar")
+    for sy in (-1, 1):
+        box((19.1, sy * 1.7, .55), (2.2, .1, 1.1), "dark")
+    box((20.25, 0, 2.2), (.1, 3.4, 4.4), "shoji")
+    LAMPS.append([19.1, 2.2, 0., .8])
     # 현관: 신발장
     box(P(-1250, -260, .5), (.5, 2.5, 1), "cedar")
 
@@ -399,6 +405,9 @@ def build_clue_props():
             c = P(X + o[0], Y + o[1], zf + (80 + o[2]) / 100)
             if round_: cyl(c, sz[1] / 200, sz[2] / 100, m, 12, False, sz[0] / 200)
             else: box(c, (sz[1] / 100, sz[0] / 100, sz[2] / 100), m, False)
+        if pl.get("wall"):   # 벽에 붙인 종이 (공구 걸이판 위)
+            part((0, 0, 70), (40, 3, 55), "paper"); part((0, -1, 92), (30, 2, 4), "red")
+            continue
         for i in (-1, 1):
             for j in (-1, 1): part((21 * i, 27 * j, -45), (5, 5, 70), "cedar")
         part((0, 0, -8), (56, 65, 4), "cedar")

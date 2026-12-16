@@ -164,6 +164,7 @@ function findFocus() {
   const fwd = new THREE.Vector3(); camera.getWorldDirection(fwd);
   let best = null, bestScore = -3;
   for (const t of talkables) {
+    if (t.nightOnly && game.night < .5) continue;   // 밤에만 보이는 단서
     const at = t.npc ? t.npc.root.position.clone().setY(t.npc.root.position.y + 1.0) : t.pos;
     const flat = Math.hypot(at.x - player.pos.x, at.z - player.pos.z);
     if (flat > RANGE || Math.abs(at.y - (player.pos.y + 1)) > 2) continue;
@@ -315,7 +316,7 @@ function dayNight(dt) {
   for (let i = 0; i < LIGHTS; i++) {
     const L = pool[i], lp = lamps[i]; if (!lp) { L.intensity = 0; continue; }
     const wob = 1 - n * .5 * Math.max(0, Math.sin(t * 7 + lp.seed) * Math.sin(t * 2.3 + lp.seed * 3));
-    L.position.copy(lp.p); L.intensity = 24 * lp.b * lerp(1, .6, n) * wob;
+    L.position.copy(lp.p); L.intensity = 24 * lp.b * lerp(1, .8, n) * wob;   // Gemini: 밤 대비 높임
     L.color.copy(warm).lerp(red, n * .4);
   }
   for (const g of glow) { g.m.emissiveIntensity = g.base * lerp(1, .55, n); }
