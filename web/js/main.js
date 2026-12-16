@@ -191,6 +191,12 @@ function interact() {
   const first = !game.talking;
   t.idx++;
   if (t.npc) { t.npc.playOnce(first ? 'Greet' : 'Talk'); }
+  if (t.lure && !first) {                                  // 5단계: 가짜 목소리에 대답하면 등불 하나 (정답은 알려 주지 않음)
+    t.idx = -1; ui.clearSub(); game.talking = null; lastClosed = t; closedAt = clock;
+    game.case.lanterns = Math.max(0, game.case.lanterns - 1);
+    ui.toast('대답하는 순간 목소리가 낯선 웃음으로 바뀌었다. 등불 하나가 꺼졌다.', 4);
+    return;
+  }
   if (t.idx >= t.lines.length) {
     t.idx = -1; ui.clearSub(); game.talking = null; lastClosed = t; closedAt = clock;
     if ((!t.grantStage || game.case.stage() >= t.grantStage) && game.case.add(t.grant)) ui.toast('수첩에 적었다', 2.5);
@@ -212,6 +218,7 @@ function turn() {
   if (!ui.book || ui.accusing) return;
   if (ui.current === 'Tickets') ui.reverse = !ui.reverse;
   if (ui.current === 'Seal') ui.row = (ui.row + 1) % story.ledger.rows.length;
+  if (ui.current === 'MarketLedger' && story.market) ui.mrow = ((ui.mrow || 0) + 1) % story.market.rows.length;
   ui.draw();
 }
 function compare() {
@@ -219,6 +226,10 @@ function compare() {
   const match = (ui.pinned === 'Tickets' && ui.pinnedReverse && ui.current === 'Seal') || (ui.current === 'Tickets' && ui.reverse && ui.pinned === 'Seal');
   if (match && story.ledger.rows[ui.row][0] === story.ledger.number && c.has('Tickets') && c.has('Seal')) {
     ui.toast(c.add('Counterfoil') ? '먹지에 대조 기록을 남겼다.' : '이미 옮겨 적은 기록이다.'); ui.draw(); return;
+  }
+  const M = story.market, m2 = (ui.pinned === 'VoiceFragment' && ui.current === 'MarketLedger') || (ui.current === 'VoiceFragment' && ui.pinned === 'MarketLedger');
+  if (M && m2 && M.rows[ui.mrow || 0][0] === M.voice && c.has('VoiceFragment') && c.has('MarketLedger')) {
+    ui.toast(c.add('VoiceCart') ? '거래 번호가 맞았다. 수레 칸을 옮겨 적었다.' : '이미 옮겨 적은 기록이다.'); ui.draw(); return;
   }
   ui.toast('새로 적을 내용이 없다.');
 }
@@ -274,7 +285,11 @@ addEventListener('keydown', e => {
   if (k === 'KeyN') skipTime();
   if (k === 'KeyR' && game.case.finished()) location.reload();
   if (k === 'F3') { const s = document.getElementById('stats'); s.style.display = s.style.display === 'block' ? 'none' : 'block'; }
-  if (k.startsWith('Digit')) present(+k.slice(5) - 1);
+  if (k.startsWith('Digit') && k !== 'Digit0') present((ui.page || 0) * 9 + +k.slice(5) - 1);
+  if (ui.book && (k === 'ArrowLeft' || k === 'ArrowRight')) {           // 수첩 쪽 넘기기 (한 쪽 9개)
+    const pages = Math.max(1, Math.ceil(game.case.order.length / 9));
+    ui.page = ((ui.page || 0) + (k === 'ArrowRight' ? 1 : pages - 1)) % pages; ui.draw();
+  }
   if (['Space', 'F3', 'ControlLeft', 'KeyW', 'KeyS'].includes(k) || e.ctrlKey) e.preventDefault();
 });
 addEventListener('keyup', e => {

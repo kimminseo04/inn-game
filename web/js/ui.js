@@ -37,7 +37,13 @@ export class UI {
       h += '<table><tr><td>번호</td><td>이름</td><td>표식</td></tr>' + L.rows.map((r, i) =>
         `<tr class="${i === (left ? -1 : this.row) ? 'ruler' : ''}"><td>${String(r[0]).padStart(3, '0')}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('') + '</table>';
     }
-    h += `<p class="hint">${left ? 'P   오른쪽으로 옮기기' : id === 'Tickets' ? 'F   뒤집기' : id === 'Seal' ? 'F   다음 줄에 자 놓기' : ''}</p>`;
+    const M = this.g.story.market;
+    if (id === 'VoiceFragment' && M) h += `<p>목소리에 묶인 거래표    ${String(M.voice).padStart(3, '0')}</p>`;
+    if (id === 'MarketLedger' && M) {
+      h += '<table><tr><td>거래</td><td>물건</td><td>실은 곳</td></tr>' + M.rows.map((r, i) =>
+        `<tr class="${i === (left ? -1 : (this.mrow || 0)) ? 'ruler' : ''}"><td>${String(r[0]).padStart(3, '0')}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('') + '</table>';
+    }
+    h += `<p class="hint">${left ? 'P   오른쪽으로 옮기기' : id === 'Tickets' ? 'F   뒤집기' : (id === 'Seal' || id === 'MarketLedger') ? 'F   다음 줄에 자 놓기' : ''}</p>`;
     return h;
   }
   draw() {
@@ -46,10 +52,11 @@ export class UI {
     $('book-title').textContent = this.accusing
       ? `${talk ? talk.name : ''}에게 내밀 증거    ${this.selected.length}개 고름` : '천등여관    /    야간 접수부';
     $('book-lamps').textContent = `등불 ${c.lanterns}    M 덮기`;
-    $('book-list').innerHTML = c.order.map((id, i) => {
+    const pages = Math.max(1, Math.ceil(c.order.length / 9)), pg = Math.min(this.page || 0, pages - 1);
+    $('book-list').innerHTML = (c.order.slice(pg * 9, pg * 9 + 9).map((id, i) => {
       const cls = this.accusing ? (this.selected.includes(id) ? 'sel' : '') : (id === this.current || id === this.pinned ? 'on' : '');
       return `<li class="${cls}">${i + 1}   ${c.clue(id).title}</li>`;
-    }).join('') || '<li>E로 조사를 마치면 기록된다</li>';
+    }).join('') || '<li>E로 조사를 마치면 기록된다</li>') + (pages > 1 ? `<li class="hint">← → 쪽 넘기기   ${pg + 1} / ${pages}</li>` : '');
     $('book-left').innerHTML = this.item(this.pinned, this.pinnedReverse, true);
     $('book-right').innerHTML = this.item(this.current, this.reverse, false);
     $('book-keys').innerHTML = this.accusing ? '숫자   선택·해제      Enter   지목 확정      Q   취소'

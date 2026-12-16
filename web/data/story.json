@@ -92,6 +92,12 @@
    "title": "목소리 매입 장부",
    "note": "만물상 요괴의 목소리 매입 장부. 거래 번호가 적혀 있다.",
    "_from": "Gemini stages.md 5단계"
+  },
+  {
+   "id": "VoiceCart",
+   "title": "목소리 수레 기록",
+   "note": "소리의 목소리는 17번 거래로 수몰 마을 수레에 실려 갔다.",
+   "_from": "5단계 대조 결과"
   }
  ],
  "contradictions": [
@@ -165,7 +171,8 @@
    "name": "목소리 장터",
    "needs": [
     "VoiceFragment",
-    "MarketLedger"
+    "MarketLedger",
+    "VoiceCart"
    ]
   },
   {
@@ -609,6 +616,42 @@
     "목소리 매입 장부다. 거래 번호마다 실려 간 수레 칸이 적혀 있다."
    ],
    "_from": "Gemini stages.md 5단계 MarketLedger. 만물상 요괴 모델이 오면 그 요괴에게 옮김"
+  },
+  {
+   "at": [
+    560,
+    3700
+   ],
+   "name": "소리의 목소리",
+   "lure": true,
+   "nightOnly": true,
+   "minStage": 4,
+   "prop": false,
+   "lines": [
+    "언니… 여기야. 대답해 줘."
+   ],
+   "_from": "Gemini PR #35: 밤에 들리는 가짜 목소리, E로 응답하면 등불 하나 꺼짐"
   }
- ]
+ ],
+ "market": {
+  "voice": 17,
+  "rows": [
+   [
+    16,
+    "웃음소리",
+    "장터 창고"
+   ],
+   [
+    17,
+    "어린 소녀의 목소리",
+    "수몰 마을 수레"
+   ],
+   [
+    18,
+    "자장가",
+    "종루 창고"
+   ]
+  ],
+  "_from": "Gemini PR #35: VoiceFragment 번호와 MarketLedger 거래 번호 대조. 번호·줄 내용은 Claude 임시값, Gemini 확인 요청"
+ }
 }
