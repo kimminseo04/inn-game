@@ -86,7 +86,9 @@ for (let i = 0; i < 48; i++) {
   scene.add(s); puffs.push(s);
 }
 function steamPuffs(dt) {
+  const near = player.pos.y < 2 && player.pos.z < -8;   // 욕탕 근처에서만 그린다 (성능)
   for (const s of puffs) {
+    s.visible = near; if (!near) continue;
     const u = s.userData; u.t = (u.t + dt * .35) % 6; const k = u.t / 6;
     s.position.set(u.px + Math.cos(u.a + k) * u.r, .5 + k * 2.6, u.pz + Math.sin(u.a + k) * u.r);
     s.scale.setScalar(.8 + k * 2.2); s.material.opacity = Math.sin(k * Math.PI) * .35;
@@ -301,7 +303,7 @@ function dayNight(dt) {
     ui.toast(isNight() ? '밤이 되었다… 요괴들의 눈빛이 달라졌다. 들키지 마라. (Ctrl 웅크리기)' : '날이 밝았다. 여관이 다시 평온해졌다.', 4);
     wasNight = isNight();
   }
-  renderer.toneMappingExposure = lerp(.85, .55, n);
+  renderer.toneMappingExposure = lerp(.75, .5, n);
   hemi.intensity = lerp(.8, .2, n); hemi.color.setRGB(lerp(1, .45, n), lerp(.89, .6, n), lerp(.75, 1, n)); hemi.groundColor.setRGB(lerp(.29, .05, n), lerp(.18, .07, n), lerp(.12, .14, n));
   amb.intensity = lerp(.3, .06, n);
   // 대욕장 안은 김이 자욱하다 (Gemini 검토: 수증기)
@@ -316,7 +318,7 @@ function dayNight(dt) {
   for (let i = 0; i < LIGHTS; i++) {
     const L = pool[i], lp = lamps[i]; if (!lp) { L.intensity = 0; continue; }
     const wob = 1 - n * .5 * Math.max(0, Math.sin(t * 7 + lp.seed) * Math.sin(t * 2.3 + lp.seed * 3));
-    L.position.copy(lp.p); L.intensity = 24 * lp.b * lerp(1, .8, n) * wob;   // Gemini: 밤 대비 높임
+    L.position.copy(lp.p); L.intensity = 16 * lp.b * lerp(1, .8, n) * wob;   // Gemini: 밤 대비 높임
     L.color.copy(warm).lerp(red, n * .4);
   }
   for (const g of glow) { g.m.emissiveIntensity = g.base * lerp(1, .55, n); }

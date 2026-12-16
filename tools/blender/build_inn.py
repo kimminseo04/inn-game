@@ -60,9 +60,9 @@ def tatami(x, y):
 def wallpaper(x, y):   # 붉은 잔무늬 벽지 (GPT 피드백 2026-12-16)
     u, v = (x * 12) % 1 - .5, ((y * 12) + np.floor(x * 12) * .5) % 1 - .5
     d = np.sqrt(u * u + v * v)
-    motif = np.where((np.abs(d - .28) < .025) | ((np.abs(np.abs(u) - np.abs(v)) < .02) & (d < .18)), 1.35, 1.)
+    motif = np.where((np.abs(d - .28) < .025) | ((np.abs(np.abs(u) - np.abs(v)) < .02) & (d < .18)), 1.1, 1.)
     stripe = np.where((x * 48) % 1 < .5, 1.0, .94)
-    return col((96, 26, 24), motif * stripe * (1 + .05 * noise(x, y, 6, 3)))
+    return col((72, 38, 32), motif * stripe * (1 + .05 * noise(x, y, 6, 3)))
 
 def stone(x, y):
     u, v = x * 4, y * 4 + np.floor(x * 4) * .5
@@ -115,7 +115,7 @@ def make_materials():
     mat("red", rgb=srgb(150, 36, 26), rough=.5)
     mat("cloth", rgb=srgb(70, 50, 80), rough=.9)
     mat("paper", rgb=srgb(238, 214, 170), rough=.9)
-    mat("lantern", rgb=srgb(240, 150, 80), rough=.8, emit=srgb(255, 140, 60), emit_s=2.5)
+    mat("lantern", rgb=srgb(240, 150, 80), rough=.8, emit=srgb(255, 140, 60), emit_s=1.2)
     mat("ember", rgb=srgb(255, 110, 40), rough=.8, emit=srgb(255, 90, 30), emit_s=6.)
     mat("water", rgb=srgb(40, 92, 88), rough=.03, alpha=.8)
     mat("milk", rgb=srgb(200, 196, 184), rough=.05, alpha=.8)
@@ -338,7 +338,7 @@ def build_props():
         x, y, _ = P(X, Y); box((x, y, .9), (.07, .07, 1.8), "dark", False); box((x, y, .2), (.48, .48, .06), "dark")
         cyl((x, y, 1.74), .22, .48, "lantern", 10, False); LAMPS.append([round(x, 2), 1.74, round(-y, 2), .7])
     box(P(-600, -200, .35), (1.2, .6, .7), "cedar")
-    cyl(P(-500, 0, .6), .4, 1.2, "brass", 12)
+    cyl(P(-500, 0, .25), .22, .5, "brass", 12)   # GPT: 향로 축소
     box(P(-750, 600, .9), (.3, 2, 1.8), "red"); hide(P(-750, 600, .9), (.3, 2, 1.8), "병풍 뒤")
     # 홀 큰 등불 (2층 천장에서)
     for X, Y in ((-500, -400), (-500, 400), (300, -500), (300, 500)):
