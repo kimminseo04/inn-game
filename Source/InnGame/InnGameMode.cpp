@@ -17,6 +17,7 @@
 #include "Engine/ExponentialHeightFog.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "InnDayNight.h"
+#include "InnStory.h"
 
 AInnGameMode::AInnGameMode()
 {
@@ -64,6 +65,13 @@ void AInnGameMode::InitGame(const FString& MapName, const FString& Options, FStr
 	if (auto* DN = World->SpawnActor<AInnDayNight>())
 	{
 		DN->Grade = Grade; DN->Fog = Haze;
+	}
+	// 추리 단계 문: 1단계(1층 현장)를 다 풀기 전엔 2층 계단을 막는다. 이유 문구는 임시, GPT 기획으로 교체.
+	if (auto* G = World->SpawnActor<AInnGate>(FVector(1050*1.5f - 20.f, -1000*1.5f, 160.f), FRotator::ZeroRotator))
+	{
+		G->Setup(FVector(20.f, 400*1.5f, 320.f));
+		G->OpensAtStage = 1;
+		G->Reason = FText::FromString(TEXT("계단에 붉은 금줄이 쳐져 있다. \"1층 일부터 끝내고 올라와.\" 아직 2층에 갈 이유가 없다."));
 	}
 }
 
