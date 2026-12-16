@@ -123,6 +123,7 @@ def make_materials():
     mat("blue", rgb=srgb(48, 72, 110), rough=.05, alpha=.6)
     mat("coal", rgb=srgb(25, 24, 24), rough=.9)
     mat("ceramic", rgb=srgb(68, 131, 126), rough=.3)
+    mat("leaf", rgb=srgb(70, 96, 52), rough=.8)
 
 # ---------------------------------------------------------------- 상자 모으기
 GEOM = {}            # 재질 -> [(verts, faces, uvs)]
@@ -657,4 +658,32 @@ def finish():
     print("INN boxes", len(SOLIDS), "lamps", len(LAMPS), "hides", len(HIDES))
 
 for ob in list(bpy.data.objects): bpy.data.objects.remove(ob)
-make_materials(); build_rooms(); build_specials(); build_props(); build_clue_props(); finish()
+# 공간마다 빽빽한 소품 (tools/blender/dress.py, 목록 dress.json = Gemini)
+SPACES = [  # 이름, 목록 키, 블렌더 x0, y0, x1, y1, 바닥 높이, 천장 높이
+    ("Entrance", "Entrance", -3, -14, 3, -10, 0, 4.4), ("Hall", "Hall", -8, -10, 8, 10, 0, 4.4),
+    ("Bath", "Bath", -7, 10, 7, 28, 0, 4.4), ("Banquet", "Banquet", -20, -8, -8, 8, 0, 4.4),
+    ("Kitchen", "Kitchen", 8, -6, 18, 6, 0, 4.4), ("Boiler", "Boiler", 8, -6, 18, 6, -UP, 4.4),
+    ("Gallery", "Gallery", -8, -10, 8, 10, UP, 4.4)] + [
+    ("Room%d" % (5 + i), "Room", -14, X - 2, -8, X + 2, UP, 4.4) for i, X in enumerate((8, 4, 0, -4, -8))] + [
+    ("Waterway", "Waterway", 20.3, -.75, 27.3, .75, 0, 2.4), ("Waterway2", "Waterway", 25.8, -5.8, 27.3, -.75, 0, 2.4),
+    ("Booth", "Booth", 25, -8.75, 28, -5.8, 0, 2.4), ("Market", "Market", 31.6, .2, 37.6, 6.2, 0, 4.0),
+    ("Village", "Village", 32.35, 13.2, 36.85, 17.2, -.3, 3.0), ("Village2", "Village", 36.85, 12.7, 41.85, 15.7, -.3, 3.0),
+    ("Tower0", "Tower", 42.5, 13.45, 48.5, 19.45, .05, 4.4), ("Tower1", "Tower", 42.5, 13.45, 48.5, 19.45, UP + .05, 4.4),
+    ("Tower2", "Tower", 42.5, 13.45, 48.5, 19.45, 2 * UP + .05, 2.6), ("Control", "Control", 50.1, 13.45, 58.1, 19.45, 2 * UP + .05, 4.0),
+    ("Dock", "Dock", 51.6, 34.45, 56.6, 38.45, .05, 3.0)]
+NO_CENTER = {"Gallery", "Waterway", "Waterway2", "Booth", "Tower0", "Tower1", "Tower2"}
+EXTRA_KEEP = [(8, 3.5, 18.2, 6.2, -UP - .5, 1.5), (15.5, 1.5, 18.2, 6.2, -UP - .5, 0),   # 주방 계단 구멍, 지하 계단 끝
+              (-2.5, -10.5, 2.5, 10.5, -.5, UP + 3),                                       # 대계단 앞뒤 길
+              (25.6, -1.7, 27.5, .9, -.5, 3),                                              # 물길 꺾이는 곳
+              (42.4, 13.4, 48.6, 14.8, -.5, 13), (42.4, 18.1, 48.6, 19.5, -.5, 13),        # 종루 계단 띠 (남·북)
+              (42.4, 13.4, 43.8, 19.5, -.5, 13), (47.2, 13.4, 48.6, 19.5, -.5, 13),        # 종루 계단 띠 (서·동)
+              (42.4, 15.5, 44.6, 17.4, -.5, 1.5), (47.4, 15.5, 50.2, 17.4, 2 * UP - .5, 2 * UP + 2.5)]   # 종루 문 앞
+
+def dress():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("dress", os.path.join(ROOT, "tools", "blender", "dress.py"))
+    d = importlib.util.module_from_spec(spec); spec.loader.exec_module(d)
+    d.run({"box": box, "cyl": cyl, "solid": solid, "SOLIDS": SOLIDS, "LAMPS": LAMPS, "UP": UP, "ROOT": ROOT,
+           "SPACES": SPACES, "NO_CENTER": NO_CENTER, "EXTRA_KEEP": EXTRA_KEEP})
+
+make_materials(); build_rooms(); build_specials(); build_props(); build_clue_props(); dress(); finish()
