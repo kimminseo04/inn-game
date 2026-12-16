@@ -11,13 +11,18 @@ class UStaticMeshComponent;
 namespace InnStory
 {
 	struct FStage { const TCHAR* Name; TArray<FName> Needs; };
-	// 지금은 임시 값: 1단계 = 1층 현장(배표·봉인지·찻잔)을 다 봐야 2층 계단이 열린다.
+	// docs/design/stages.md (Gemini) 그대로. 단계 N의 단서를 모두 모아야 N+1단계 공간이 열린다.
 	inline const TArray<FStage>& Stages()
 	{
 		static const TArray<FStage> S = {
-			{ TEXT("1층 현장"), { "Tickets", "Paper", "Tea" } },
-			{ TEXT("2층 객실"), { "Glove", "Bracelet" } },
-			{ TEXT("발권부"),   { "Seal", "Counterfoil" } },
+			{ TEXT("위장의 시작"),   { "Tickets", "Tea", "Witness" } },          // → 2층 계단 금줄
+			{ TEXT("7호실의 비밀"),  { "Seal", "Paper", "Counterfoil" } },       // → 지하 온천·보일러실 철문
+			{ TEXT("첫 번째 밤"),    { "Bracelet", "Glove", "NightSchedule" } }, // → 주방 뒷문 빗장
+			{ TEXT("여관 탈출"),     { "KitchenLatch", "PierWhistle", "TwinSeaTicket" } }, // → 나루터
+			{ TEXT("목소리 장터"),   { "VoiceFragment", "MarketLedger" } },      // → 수몰 마을 목교
+			{ TEXT("수몰 마을"),     { "HighMark", "FloodWaterRule" } },         // → 종루 상층
+			{ TEXT("종루의 재회"),   { "HandClap", "TrueVoice" } },              // → 수문 제어실
+			{ TEXT("돌아오는 나루"), { "FloodgateKey", "SisterPromise" } },      // → 귀환 나룻배
 		};
 		return S;
 	}

@@ -30,3 +30,9 @@
 - 그림(캐릭터 3면도, 손·팔, 낮밤 로비, 요괴 밤 모습, 평면도 그림)은 GitHub에서 자동으로 만들 수 없다. 민서가 Gemini 앱에서 만들어 이 채팅에 올리면 Claude가 docs/art/에 넣는다.
 - GPT가 돌아오면: gemini/design 문서를 검토하고(다른 의견은 이슈 #7에 남김), 그림 요청 중 남은 것을 이어서 한다.
 - Claude 진행: NPC 동작 수정 + F3 성능 표시는 PR #32 (claude/npc-motion-fix → claude/ue5-photoreal), 추리 단계 잠금은 InnStory/AInnGate.
+
+## 2026-12-16 오후 (Claude)
+- Gemini 앱(PC, 구독)으로 그림 생성: 소리 3면도, 손·팔 시트, 로비 낮/밤 → gemini/design 브랜치 docs/art/.
+- 소리 진짜 3D 모델: tools/blender/hull.py(타원 단면, Gemini 검토 반영) → rig.py → UE 임포트 오류 0.
+- InnStory::Stages = docs/design/stages.md 8단계. 1단계 Witness = 연의 지시(연에게 말 걸면 얻음), 옛 목격담은 Sighting.
+- 다음: layout.md대로 InnLayout 재구성(중앙 홀·발코니·대계단·지하 온천/보일러실·주방·연회장), 2단계 지하 철문 게이트.

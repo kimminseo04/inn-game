@@ -71,7 +71,7 @@ void AInnGameMode::InitGame(const FString& MapName, const FString& Options, FStr
 	{
 		G->Setup(FVector(20.f, 400*1.5f, 320.f));
 		G->OpensAtStage = 1;
-		G->Reason = FText::FromString(TEXT("계단에 붉은 금줄이 쳐져 있다. \"1층 일부터 끝내고 올라와.\" 아직 2층에 갈 이유가 없다."));
+		G->Reason = FText::FromString(TEXT("계단에 붉은 결계 금줄이 쳐져 있다. 등지기 윤: \"1층 일도 못 끝낸 무자격자는 손님 방에 들일 수 없어.\""));
 	}
 }
 
@@ -95,7 +95,7 @@ void AInnGameMode::BeginPlay()
 		UInnCaseData* D = NewObject<UInnCaseData>(CaseSys);
 		D->Suspects = { "Clerk", "Boat", "Keeper" };
 		D->Culprit = "Keeper";
-		D->RequiredClues = { "Counterfoil", "Witness", "Bracelet" };
+		D->RequiredClues = { "Counterfoil", "Sighting", "Bracelet" };
 		auto Clue = [D](FName Id, const TCHAR* Title, const TCHAR* Note)
 		{
 			auto& C = D->Clues.AddDefaulted_GetRef();
@@ -110,7 +110,8 @@ void AInnGameMode::BeginPlay()
 		Clue("Tea", TEXT("두 찻잔"), TEXT("산 사람의 차만 김이 난다. 소리의 잔만 따뜻했다."));
 		Clue("Seal", TEXT("접수 원본"), TEXT("나루 발권부 · 야간 운항"));
 		Clue("Counterfoil", TEXT("배표 대조 기록"), TEXT("내가 쥔 해표 042번은 소리에게 발급됐다."));
-		Clue("Witness", TEXT("창 너머 목격담"), TEXT("두 봉투의 내용물을 바꾼 손목에 불씨가 갇힌 유리팔찌가 있었다."));
+		Clue("Witness", TEXT("연의 지시"), TEXT("새 일손이면 찻잔부터 치우고 1층 정돈을 끝내. 그 전엔 2층 금줄을 못 넘는다."));
+		Clue("Sighting", TEXT("창 너머 목격담"), TEXT("두 봉투의 내용물을 바꾼 손목에 불씨가 갇힌 유리팔찌가 있었다."));
 
 		auto Link = [D](FName Who, FName Proof, FName Reveal, const TCHAR* Line)
 		{
@@ -121,7 +122,7 @@ void AInnGameMode::BeginPlay()
 			C.Reaction = FText::FromString(Line);
 		};
 		Link("Clerk", "Paper", "Seal", TEXT("…봉인이 뜯긴 건 맞아. 이게 그날 발권부 원본이야."));
-		Link("Boat", "Glove", "Witness", TEXT("창으로 봤어. 두 봉투의 내용물을 바꾸던 손목에서 유리 속 불씨가 일렁였지."));
+		Link("Boat", "Glove", "Sighting", TEXT("창으로 봤어. 두 봉투의 내용물을 바꾸던 손목에서 유리 속 불씨가 일렁였지."));
 
 		auto Place = [&](double X, double Y, const TCHAR* Name, FName Grant, FName Who,
 			const TCHAR* First, const TCHAR* Last, int32 Floor = 0)
@@ -209,8 +210,8 @@ void AInnGameMode::BeginPlay()
 		Place(80, 40, TEXT("구겨진 배표"), "Tickets", NAME_None,
 			TEXT("언니! 나 수영 못 하잖아… 그 목소리 다음은 기억이 없다."),
 			TEXT("내 손엔 해표. 동생 소리는 달표를 들고 망자의 배로 끌려갔다. 누가 표를 바꿨지?"));
-		Place(560, -270, TEXT("접수원 · 연"), NAME_None, "Clerk",
-			TEXT("젖은 손으론 장부 만지지 마. 내 손목에 묻은 인주도 사흘째 안 지워져."),
+		Place(560, -270, TEXT("접수원 · 연"), "Witness", "Clerk",
+			TEXT("새 일손이면 찻잔부터 치우고 1층 정돈을 끝내. 젖은 손으론 장부 만지지 마. 내 손목에 묻은 인주도 사흘째 안 지워져."),
 			TEXT("내가 봉한 뒤엔 누구도 그 봉투를 뜯지 않았어."));
 		Place(1140, -270, TEXT("빈 봉투"), "Paper", NAME_None,
 			TEXT("봉인지 귀퉁이가 살짝 들려 있다."), TEXT("그 아래에 찢어진 첫 번째 도장이 보인다."));
