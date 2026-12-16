@@ -153,9 +153,8 @@ void AInnCharacter::Move(const FInputActionValue& Value)
 void AInnCharacter::Look(const FInputActionValue& Value)
 {
 	if (GetInnHUD() && GetInnHUD()->IsNotebookOpen()) return;
-	const FVector2D V = Value.Get<FVector2D>() * MouseSensitivity;
-	AddControllerYawInput(V.X);
-	AddControllerPitchInput(-V.Y);
+	// 바로 돌리지 않고 쌓아 두었다가 Tick에서 부드럽게 나눠 적용한다 (낮은 FPS에서 뚝뚝 끊김 방지)
+	LookPending += Value.Get<FVector2D>() * MouseSensitivity;
 }
 
 AActor* AInnCharacter::FindInteractable() const
@@ -191,12 +190,20 @@ void AInnCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	const float Pace = FMath::Clamp(static_cast<float>(GetVelocity().Size2D()) / RunSpeed, 0.f, 1.f);
+	// 마우스 시점 스무딩: 쌓인 입력의 일정 비율만 이번 프레임에 적용 (반응은 빠르고 끊김은 없게)
+	{
+		const float A = 1.f - FMath::Exp(-LookSmoothing * DeltaSeconds);
+		const FVector2D Step = LookPending * A;
+		LookPending -= Step;
+		AddControllerYawInput(Step.X);
+		AddControllerPitchInput(-Step.Y);
+	}
 	// 눈높이: 웅크리면 낮아지고, 걸을 때 살짝 흔들린다.
 	BobPhase = FMath::Fmod(BobPhase + DeltaSeconds * (6.f + 5.f*Pace) * FMath::Min(1.f, Pace*3.f), 2.f*PI);
 	const float Eye = bIsCrouched ? CrouchEyeHeight : EyeHeight;
 	FVector L = Boom->GetRelativeLocation();
 	L.Z = FMath::FInterpTo(L.Z, Eye + FMath::Sin(BobPhase*2.f) * 2.2f * Pace, DeltaSeconds, 10.f);
-	L.Y = FMath::Sin(BobPhase) * 1.2f * Pace;
+	L.Y = FMath::Sin(BobPhase) * 0.4f * Pace;
 	Boom->SetRelativeLocation(L);
 	if (Talking)
 	{
