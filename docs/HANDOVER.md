@@ -12,4 +12,5 @@
 - 구조: `tools/blender/build_inn.py`(여관·소품, 블렌더) → `web/assets/inn.glb` + `inn.json`(충돌·등불·숨을 곳). 이야기 데이터 `web/data/story.json`. 게임 `web/js/*.js`(three.js 0.187, `web/vendor/`).
 - 플레이: claude 페이지 https://claude.ai/artifact/FAWhqrceiXnPo5Sv83q2Jo (glb는 못 올려서 `tools/blender/glb_to_json.py`로 .gltf.json 변환본을 올림).
 - 확인: 처음부터 사건 해결까지 자동 시험 통과(단서 9개, 잠금 2개 열림, 틀린 지목 = 등불 하나만 꺼짐). 화면 사진 docs/shots/web/.
-- 남은 일: 사계절 정령·소리 배치(Gemini), 디자인 검토(GPT), 3단계 단서 NightSchedule 기획 없음(UE판과 같음).
+- 남은 일: 사계절 정령·소리 배치(Gemini), 디자인 검토(GPT), UE판 NightSchedule 반영 여부 확인.
+- 웹판 3단계 야간 근무표는 2단계 완료 후 지하 보일러실에서 밤에 조사를 마치면 획득한다. 팔찌·장갑까지 모으면 주방 뒷문이 열린다.
