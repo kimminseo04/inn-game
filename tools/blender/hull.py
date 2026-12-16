@@ -13,6 +13,7 @@ from skimage import measure
 H = {'player':1.6,'sori':1.4,'clerk':1.75,'boat':2.2,'keeper':1.6,'reed':2.0,'petal':1.75,'stone':1.5,'soot':1.35,'fold':1.85,
      'spring':4.5,'summer':4.5,'autumn':4.8,'winter':5.0}
 SIDE_FACES_RIGHT = set()   # 옆모습 얼굴이 그림 오른쪽을 보면 여기에 이름을 넣는다
+SIDE_BIAS = np.array([1, 1, 0.55, 0.55])   # 옆 그림은 거의 옆을 볼 때만(|nx|>0.88)
 RES = 192                  # 키 방향 복셀 수
 TRIS = 40000
 
@@ -29,6 +30,28 @@ def load(path):
     y0, y1, x0, x1 = ys.min(), ys.max()+1, xs.min(), xs.max()+1
     return im.crop((x0, y0, x1, y1)), alpha[y0:y1, x0:x1]
 
+def segs(row):
+    d = np.diff(np.concatenate([[0], row.astype(np.int8), [0]]))
+    return list(zip(np.nonzero(d == 1)[0], np.nonzero(d == -1)[0]))
+
+def rounded(F, S):
+    """줄마다 앞 그림 구간(x)과 옆 그림 구간(y)으로 타원 단면을 만든다.
+    몸통(가운데 구간)은 옆 그림 두께 그대로, 팔·다리처럼 가장자리 구간은 두께를 폭만큼으로 줄여 둥근 팔다리로."""
+    Z, X = F.shape; Y = S.shape[1]; occ = np.zeros((Z, X, Y), bool)
+    xs = np.arange(X)[:, None] + 0.5; ys = np.arange(Y)[None, :] + 0.5
+    for z in range(Z):
+        sx, sy = segs(F[z]), segs(S[z])
+        if not sx or not sy: continue
+        for y0, y1 in sy:
+            cy, ry = (y0+y1)/2, (y1-y0)/2
+            for x0, x1 in sx:
+                cx, rx = (x0+x1)/2, (x1-x0)/2
+                r2 = ry if x0 <= X/2 <= x1 else min(ry, max(rx, 1.5))
+                occ[z] |= ((xs-cx)/max(rx, .5))**2 + ((ys-cy)/max(r2, .5))**2 <= 1.0
+    lab, n = nd.label(occ)              # 떠 있는 조각(땋은 머리 끝 등) 제거: 가장 큰 덩어리만
+    if n > 1: occ = lab == (np.argmax(nd.sum(occ, lab, range(1, n+1))) + 1)
+    return occ
+
 def build(name, tdir, out):
     fi, fm = load(f'{tdir}/{name}_front.png'); si, smk = load(f'{tdir}/{name}_side.png'); bi, bm = load(f'{tdir}/{name}_back.png')
     if name in SIDE_FACES_RIGHT: si, smk = si.transpose(Image.FLIP_LEFT_RIGHT), smk[:, ::-1]
@@ -39,7 +62,7 @@ def build(name, tdir, out):
         return np.asarray(im)[::-1] > 127
     fw = max(2, round(fm.shape[1] * RES / fm.shape[0])); sw = max(2, round(smk.shape[1] * RES / smk.shape[0]))
     F = grid(fm, fw) & grid(bm, fw); S = grid(smk, sw)
-    occ = F[:, :, None] & S[:, None, :]          # (z, x, y)
+    occ = rounded(F, S)                          # (z, x, y): 단면을 타원으로(네모난 옆면 → 옆 그림 얼굴이 겹쳐 보이는 문제)
     occ = np.pad(occ, 3)
     d = nd.distance_transform_edt(occ) - nd.distance_transform_edt(~occ)
     d = nd.gaussian_filter(d, 1.6)
@@ -69,7 +92,7 @@ def build(name, tdir, out):
     me = ob.data; layer = me.uv_layers.new()
     dirs = np.array([[0, -1, 0], [0, 1, 0], [1, 0, 0], [-1, 0, 0]])
     for poly in me.polygons:
-        k = int(np.argmax(dirs @ np.array(poly.normal)))
+        k = int(np.argmax((dirs @ np.array(poly.normal)) * SIDE_BIAS))   # 앞/뒤 그림을 우선: 45도에서 얼굴이 두 개로 보이지 않게
         for li in poly.loop_indices:
             layer.data[li].uv = uv(k, me.vertices[me.loops[li].vertex_index].co)
     bpy.ops.object.shade_smooth()
