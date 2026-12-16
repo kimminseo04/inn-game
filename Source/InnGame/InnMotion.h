@@ -38,6 +38,10 @@ private:
 	TWeakObjectPtr<AActor> ChatWith;
 	float ChatLeft = 0, ChatCheck = 0;
 	static TArray<TWeakObjectPtr<UInnMotion>> All;
+	// 밤: 요괴(사람이 아닌 역할)는 주인공을 보면 쫓는다. 벽 뒤나 웅크리면 잘 안 보인다.
+	bool bSpirit = false;
+	float Alert = 0.f;   // 0~1: 주인공을 본 정도
+	bool Hunt(float Dt);
 	float OnceLeft = 0;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Parts;
 	float Phase = 0;

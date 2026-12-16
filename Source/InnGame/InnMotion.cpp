@@ -9,6 +9,8 @@
 #include "Engine/SkeletalMesh.h"
 #include "Animation/AnimSequence.h"
 #include "Kismet/GameplayStatics.h"
+#include "InnDayNight.h"
+#include "Engine/World.h"
 
 TArray<TWeakObjectPtr<UInnMotion>> UInnMotion::All;
 
@@ -28,6 +30,8 @@ void UInnMotion::BeginPlay()
 		if (auto* C = Cast<ACharacter>(GetOwner())) Floor = C->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 		// 돌아다니는 NPC: 캐릭터가 아닌 사람 역할(목욕 중인 손님은 제외)
 		bWanders = !Cast<ACharacter>(GetOwner()) && !bBath && Role != "Stone";
+		bSpirit = !Cast<ACharacter>(GetOwner()) && !Role.IsNone() &&
+			Role != "Sori" && Role != "Clerk" && Role != "Keeper" && Role != "Boat";
 		Home = Goal = GetOwner()->GetActorLocation();
 		Rest = FMath::FRandRange(1.f, 4.f);
 		All.RemoveAll([](const TWeakObjectPtr<UInnMotion>& W) { return !W.IsValid(); });
@@ -94,8 +98,9 @@ void UInnMotion::TickComponent(float Dt,ELevelTick Type,FActorComponentTickFunct
 	{
 		// 속도에 맞춰 서기/걷기/뛰기, 발이 미끄러지지 않게 재생 속도를 맞춘다
 		if (OnceLeft > 0) { OnceLeft -= Dt; return; }
-		if (bWanders) Wander(Dt);
-		const float Speed = bWanders ? NpcSpeed : GetOwner()->GetVelocity().Size2D();
+		const bool bHunting = bSpirit && Hunt(Dt);
+		if (!bHunting && bWanders) Wander(Dt);
+		const float Speed = (bWanders || bSpirit) ? NpcSpeed : GetOwner()->GetVelocity().Size2D();
 		const FName Want = Speed < 15.f ? FName("Idle") : Speed < 300.f ? FName("Walk") : FName("Run");
 		UAnimSequence* S = Anims.FindRef(Want);
 		if (S && Want != Current) { Rig->PlayAnimation(S, true); Current = Want; }
@@ -238,4 +243,39 @@ void UInnMotion::GreetAround(AActor* From, float Radius)
 		A->SetActorRotation(FRotator(0, D.Rotation().Yaw, 0));
 		O->ChatLeft = 0; O->PlayOnce("Greet");
 	}
+}
+
+bool UInnMotion::Hunt(float Dt)
+{
+	if (AInnDayNight::Night() < 0.5f) { Alert = 0; return false; }
+	AActor* Me = GetOwner();
+	ACharacter* Player = Cast<ACharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+	if (!Player) return false;
+	const FVector P = Me->GetActorLocation(), Q = Player->GetActorLocation();
+	const float Dist = FVector::Dist2D(P, Q);
+	const bool bLow = Player->bIsCrouched;
+	const float Sight = bLow ? 280.f : 900.f;
+	// 앞쪽 120도 + 벽에 가리지 않으면 본다. 뛰는 발소리는 뒤에서도 들린다.
+	const FVector To = (Q - P).GetSafeNormal2D();
+	const bool bFront = FVector::DotProduct(Me->GetActorForwardVector().GetSafeNormal2D(), To) > 0.5f;
+	const bool bLoud = !bLow && Player->GetVelocity().Size2D() > 300.f && Dist < 600.f;
+	bool bSee = false;
+	if (Dist < Sight && (bFront || bLoud))
+	{
+		FHitResult Hit; FCollisionQueryParams Q2; Q2.AddIgnoredActor(Me); Q2.AddIgnoredActor(Player);
+		bSee = !GetWorld()->LineTraceSingleByChannel(Hit, P + FVector(0,0,60), Q + FVector(0,0,40), ECC_Visibility, Q2);
+	}
+	Alert = FMath::Clamp(Alert + (bSee ? Dt*1.5f : -Dt*0.35f), 0.f, 1.f);
+	if (Alert <= 0.05f)
+	{
+		NpcSpeed = FMath::FInterpTo(NpcSpeed, 0.f, Dt, 4.f);
+		return false;   // 못 봤으면 평소처럼 서성인다 (밤엔 더 멀리)
+	}
+	const float V = Alert > 0.6f ? 250.f : 90.f;   // 주인공 걷기 210, 뛰기 420: 뛰면 도망칠 수 있다
+	FHitResult Hit;
+	Me->SetActorLocation(P + To * V * Dt, true, &Hit);
+	Me->SetActorRotation(FMath::RInterpTo(Me->GetActorRotation(), FRotator(0, To.Rotation().Yaw, 0), Dt, 6.f));
+	NpcSpeed = V;
+	if (Dist < 85.f) { AInnDayNight::Caught(Player); Alert = 0; }
+	return true;
 }

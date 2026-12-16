@@ -16,6 +16,7 @@
 #include "Components/SkyLightComponent.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Components/ExponentialHeightFogComponent.h"
+#include "InnDayNight.h"
 
 AInnGameMode::AInnGameMode()
 {
@@ -36,8 +37,10 @@ void AInnGameMode::InitGame(const FString& MapName, const FString& Options, FStr
 		World->SpawnActor<APlayerStart>(FVector(-12,0,100), FRotator(0,0,0));
 
 	// 실사 화면 보정: 누런 색을 빼고(색온도), 노출을 고정해 어두운 곳·밝은 곳이 출렁이지 않게
+	APostProcessVolume* Grade = nullptr; AExponentialHeightFog* Haze = nullptr;
 	if (auto* PP = World->SpawnActor<APostProcessVolume>())
 	{
+		Grade = PP;
 		PP->bUnbound = true;
 		auto& S = PP->Settings;
 		S.bOverride_WhiteTemp = true;            S.WhiteTemp = 7200.f;
@@ -51,10 +54,16 @@ void AInnGameMode::InitGame(const FString& MapName, const FString& Options, FStr
 	// 실내 바닥 쪽에 얇은 안개(빛줄기가 보이게)
 	if (auto* Fog = World->SpawnActor<AExponentialHeightFog>())
 	{
+		Haze = Fog;
 		auto* F = Fog->GetComponent();
 		F->SetFogDensity(0.02f);
 		F->SetVolumetricFog(true);
 		F->SetFogInscatteringColor(FLinearColor(0.25f, 0.2f, 0.18f));
+	}
+	// 낮과 밤이 계속 번갈아 온다 (밤 = 공포, 요괴가 쫓아옴)
+	if (auto* DN = World->SpawnActor<AInnDayNight>())
+	{
+		DN->Grade = Grade; DN->Fog = Haze;
 	}
 }
 

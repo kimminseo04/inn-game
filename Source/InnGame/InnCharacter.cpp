@@ -63,6 +63,8 @@ AInnHUD* AInnCharacter::GetInnHUD() const
 void AInnCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+	GetCharacterMovement()->NavAgentProps.bCanCrouch = true;
+	GetCharacterMovement()->MaxWalkSpeedCrouched = 110.f;
 	if (!GetMesh()->GetSkeletalMeshAsset())
 		NewObject<UInnMotion>(this)->RegisterComponent();
 	// 카메라가 천장이나 바닥 쪽으로 넘어가지 않게 위아래 각도를 묶는다.
@@ -90,6 +92,8 @@ void AInnCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Input->BindKey(EKeys::Enter, IE_Pressed, this, &AInnCharacter::OnSubmit);
 	Input->BindKey(EKeys::R, IE_Pressed, this, &AInnCharacter::OnRetry);
 	Input->BindKey(EKeys::G, IE_Pressed, this, &AInnCharacter::OnGreet);
+	Input->BindKey(EKeys::LeftControl, IE_Pressed, this, &AInnCharacter::CrouchOn);
+	Input->BindKey(EKeys::LeftControl, IE_Released, this, &AInnCharacter::CrouchOff);
 
 	// 입력 에셋 없이 코드로 키를 정한다. 나중에 게임패드·터치를 여기 추가한다.
 	Mapping = NewObject<UInputMappingContext>(this);
@@ -216,6 +220,10 @@ void AInnCharacter::OnInteract()
 	if (UInnMotion* M = Target->FindComponentByClass<UInnMotion>()) M->PlayOnce(bFirst ? FName("Greet") : FName("Talk"));
 	Talking = bContinues ? Target : nullptr;
 }
+
+// 밤에 웅크리면 요괴 눈에 잘 안 띈다 (InnMotion::Hunt)
+void AInnCharacter::CrouchOn() { Crouch(); }
+void AInnCharacter::CrouchOff() { UnCrouch(); }
 
 void AInnCharacter::OnGreet() { UInnMotion::GreetAround(this); }
 

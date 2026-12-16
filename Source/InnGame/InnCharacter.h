@@ -41,6 +41,8 @@ private:
 	void OnNotebook();
 	void RunOn();
 	void OnGreet();
+	void CrouchOn();
+	void CrouchOff();
 	void RunOff();
 	void OnAccuse();
 	void OnSubmit();
