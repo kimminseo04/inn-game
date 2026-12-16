@@ -35,7 +35,12 @@ void AInnGameMode::InitGame(const FString& MapName, const FString& Options, FStr
 		World->SpawnActor<AInnLayout>(FVector::ZeroVector, FRotator::ZeroRotator);
 	TActorIterator<APlayerStart> Starts(World);
 	if (!Starts)
-		World->SpawnActor<APlayerStart>(FVector(-1250,0,100), FRotator(0,0,0));   // 남쪽 현관, 북쪽(로비)을 본다
+		World->SpawnActor<APlayerStart>(FVector(-1250,0,100), FRotator(0,0,0));
+	else
+	{
+		if (USceneComponent* Root = Starts->GetRootComponent()) Root->SetMobility(EComponentMobility::Movable);
+		Starts->SetActorLocationAndRotation(FVector(-1250,0,100), FRotator(0,0,0));   // 맵에 저장된 옛 시작점도 남쪽 현관으로
+	}
 
 	// 실사 화면 보정: 누런 색을 빼고(색온도), 노출을 고정해 어두운 곳·밝은 곳이 출렁이지 않게
 	APostProcessVolume* Grade = nullptr; AExponentialHeightFog* Haze = nullptr;

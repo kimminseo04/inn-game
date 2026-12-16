@@ -80,7 +80,7 @@ void AInnLayout::BeginPlay()
 		}
 		Batch->AddInstance(FTransform(FRotator::ZeroRotator,Center,Size/100.));
 	};
-	auto Lamp = [&](FVector P,float Drop)
+	auto Lamp = [&](FVector P,float Drop,float Bright=1.f)
 	{
 		Piece(Frame,P+FVector(0,0,Drop*.5),FVector(3,3,Drop));
 		Piece(Amber,P,FVector(48,48,61),true);
@@ -93,8 +93,8 @@ void AInnLayout::BeginPlay()
 		Light->SetMobility(EComponentMobility::Movable);
 		Light->SetRelativeLocation(P-FVector(0,0,43));
 		Light->SetLightColor(FLinearColor(1,.78f,.58f));   // 누런 사우나 느낌을 줄임
-		Light->SetAttenuationRadius(820.f);
-		Light->SetIntensity(4800.f);
+		Light->SetAttenuationRadius(820.f*FMath::Sqrt(Bright));
+		Light->SetIntensity(4800.f*Bright);
 		Light->SetCastShadows(true);
 		Light->RegisterComponent();
 	};
@@ -134,7 +134,16 @@ void AInnLayout::BeginPlay()
 		const int32 NY = FMath::Max(1,FMath::CeilToInt(D/880.));
 		for (int32 I=0; I<NX; ++I)
 			for (int32 J=0; J<NY; ++J)
-				Lamp(C+FVector(W*((I+.5)/NX-.5),D*((J+.5)/NY-.5),WallHeight-105),105);
+			{
+				// 트인 홀: 1층(Hall)엔 천장이 없으니 2층 천장(Gallery)에서 길게 늘어뜨린 큰 등불이 두 층을 함께 비춘다
+				if (Room.Name=="Hall") continue;
+				const bool Tall = Room.Name=="Gallery";
+				Lamp(C+FVector(W*((I+.5)/NX-.5),D*((J+.5)/NY-.5),WallHeight-(Tall ? 360 : 105)),Tall ? 360 : 105,Tall ? 3.f : 1.f);
+			}
+		if (Room.Name=="Gallery")   // 발코니 아래(1층 로비 가장자리)도 밝게
+			for (int32 Sign : {-1,1})
+				for (int32 I=-1; I<=1; ++I)
+					Lamp(C+FVector(I*650,Sign*650,-(WallHeight+WallThickness)+WallHeight-80),60,1.2f);
 		if (Room.Name=="Bath")
 		{
 			auto Pool = [&](double X,double Y,double A,double B,EFinish K)
