@@ -27,7 +27,7 @@ public:
 	float InteractRange = 180.f;
 	float WalkSpeed = 210.f;
 	float RunSpeed = 420.f;
-	float MouseSensitivity = 0.35f;
+	float MouseSensitivity = 0.8f;
 
 protected:
 	virtual void BeginPlay() override;

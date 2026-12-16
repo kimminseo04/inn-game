@@ -44,7 +44,10 @@ void AInnLayout::BeginPlay()
 			Batch->SetupAttachment(Blocks);
 			Batch->SetStaticMesh(Oval ? Round : Cube);
 			Batch->SetMaterial(0,Tint(K));
-			Batch->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			// 이동은 막지 않고 카메라만 막는다(등불·소품을 카메라가 뚫지 않게).
+			Batch->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+			Batch->SetCollisionResponseToAllChannels(ECR_Ignore);
+			Batch->SetCollisionResponseToChannel(ECC_Camera, ECR_Block);
 			Batch->SetCanEverAffectNavigation(false);
 			Batch->RegisterComponent();
 		}

@@ -96,7 +96,9 @@ void AInnGameMode::BeginPlay()
 				auto* M = NewObject<UStaticMeshComponent>(A);
 				M->SetupAttachment(A->GetRootComponent());
 				M->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, Round ? TEXT("/Engine/BasicShapes/Cylinder.Cylinder") : TEXT("/Engine/BasicShapes/Cube.Cube")));
-				M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				M->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+				M->SetCollisionResponseToAllChannels(ECR_Ignore);
+				M->SetCollisionResponseToChannel(ECC_Camera, ECR_Block);
 				M->SetRelativeLocationAndRotation(Offset,FRotator(0,Yaw,0));
 				M->SetRelativeScale3D(Size / 100.);
 				if (auto* Mat = M->CreateDynamicMaterialInstance(0))
