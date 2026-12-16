@@ -26,6 +26,11 @@ private:
 	UPROPERTY() TObjectPtr<USkeletalMeshComponent> Rig;
 	UPROPERTY() TMap<FName, TObjectPtr<UAnimSequence>> Anims;
 	FName Current;
+	// NPC(캐릭터가 아닌 배우) 돌아다니기: 제자리 주변을 천천히 걷고, 쉬고, 주인공이 오면 멈춰서 바라본다
+	void Wander(float Dt);
+	FVector Home = FVector::ZeroVector, Goal = FVector::ZeroVector;
+	float Rest = 2.f, NpcSpeed = 0.f;
+	bool bWanders = false;
 	float OnceLeft = 0;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Parts;
 	float Phase = 0;

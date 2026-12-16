@@ -8,6 +8,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Animation/AnimSequence.h"
+#include "Kismet/GameplayStatics.h"
 
 UInnMotion::UInnMotion()
 {
@@ -23,6 +24,10 @@ void UInnMotion::BeginPlay()
 		const FString File = Role.IsNone() ? TEXT("player") : Role.ToString().ToLower();
 		float Floor = 80.f;
 		if (auto* C = Cast<ACharacter>(GetOwner())) Floor = C->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+		// 돌아다니는 NPC: 캐릭터가 아닌 사람 역할(목욕 중인 손님은 제외)
+		bWanders = !Cast<ACharacter>(GetOwner()) && !bBath && Role != "Stone";
+		Home = Goal = GetOwner()->GetActorLocation();
+		Rest = FMath::FRandRange(1.f, 4.f);
 		if (TryRig(File, Floor)) return;
 	}
 	// 원화 기반 모델(/Game/Models, Blender로 만든 glb를 가져온 것)이 있으면 그것을 쓴다.
@@ -85,7 +90,8 @@ void UInnMotion::TickComponent(float Dt,ELevelTick Type,FActorComponentTickFunct
 	{
 		// 속도에 맞춰 서기/걷기/뛰기, 발이 미끄러지지 않게 재생 속도를 맞춘다
 		if (OnceLeft > 0) { OnceLeft -= Dt; return; }
-		const float Speed = GetOwner()->GetVelocity().Size2D();
+		if (bWanders) Wander(Dt);
+		const float Speed = bWanders ? NpcSpeed : GetOwner()->GetVelocity().Size2D();
 		const FName Want = Speed < 15.f ? FName("Idle") : Speed < 300.f ? FName("Walk") : FName("Run");
 		UAnimSequence* S = Anims.FindRef(Want);
 		if (S && Want != Current) { Rig->PlayAnimation(S, true); Current = Want; }
@@ -153,9 +159,42 @@ bool UInnMotion::TryRig(const FString& File, float Floor)
 void UInnMotion::PlayOnce(FName Act)
 {
 	if (!Rig) return;
-	if (auto* S = Anims.FindRef(Act))
+	if (UAnimSequence* S = Anims.FindRef(Act))
 	{
 		Rig->PlayAnimation(S, false);
 		Current = Act; OnceLeft = S->GetPlayLength();
 	}
+}
+
+void UInnMotion::Wander(float Dt)
+{
+	AActor* Me = GetOwner();
+	const FVector P = Me->GetActorLocation();
+	APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	auto Face = [&](FVector Dir, float Rate)
+	{
+		Dir.Z = 0; if (Dir.IsNearlyZero()) return;
+		Me->SetActorRotation(FMath::RInterpTo(Me->GetActorRotation(), Dir.Rotation(), Dt, Rate));
+	};
+	NpcSpeed = FMath::FInterpTo(NpcSpeed, 0.f, Dt, 6.f);
+	if (Player && FVector::Dist2D(Player->GetActorLocation(), P) < 260.f)
+	{
+		Face(Player->GetActorLocation() - P, 4.f);   // 주인공이 다가오면 멈추고 바라본다
+		return;
+	}
+	if (Rest > 0) { Rest -= Dt; return; }
+	const FVector To = Goal - P;
+	if (To.Size2D() < 12.f)
+	{
+		const FVector2D R = FVector2D(FMath::FRandRange(-1.f,1.f), FMath::FRandRange(-1.f,1.f)).GetSafeNormal() * FMath::FRandRange(40.f,140.f);
+		Goal = Home + FVector(R.X, R.Y, 0);
+		Rest = FMath::FRandRange(2.f, 6.f);
+		return;
+	}
+	const float V = 70.f;
+	FHitResult Hit;
+	Me->SetActorLocation(P + To.GetSafeNormal2D() * V * Dt, true, &Hit);
+	if (Hit.bBlockingHit) { Goal = P; Rest = 1.f; return; }   // 막히면 쉬었다 다른 곳으로
+	NpcSpeed = FMath::FInterpTo(NpcSpeed, V, Dt, 6.f);
+	Face(To, 3.f);
 }
