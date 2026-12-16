@@ -20,6 +20,9 @@ export class Npc {
     this.chat = 0; this.chatWith = null; this.chatCheck = 0;
     this.speed = 0; this.alert = 0; this.search = 0; this.lastSeen = null;
     this.root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; } });
+    // 키가 천장(4.4m)보다 큰 모델(사계절 정령 약 4.5m)은 2.2m로 맞춘다
+    const h = new THREE.Box3().setFromObject(this.root).getSize(new THREE.Vector3()).y;
+    if (h > 2.4) this.root.scale.setScalar(2.2 / h);
     if (this.bath) this.root.position.y -= .5;
     this.play('Idle');
   }
