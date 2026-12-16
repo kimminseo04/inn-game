@@ -7,7 +7,9 @@ raw = os.path.join(root, "RawTextures")
 at = unreal.AssetToolsHelpers.get_asset_tools()
 lib = unreal.EditorAssetLibrary
 mel = unreal.MaterialEditingLibrary
-TILE = {"Wallpaper": 60.0, "Frame": 120.0, "Cedar": 120.0, "Honey": 120.0, "Rock": 160.0, "Plum": 80.0, "Brass": 60.0}
+# 벽지: 진한 빨강을 누르고 무늬가 보이게 (GPT 피드백: 붉은 잔무늬 벽지)
+TINT = {"Wallpaper": unreal.LinearColor(0.55, 0.36, 0.32, 1)}
+TILE = {"Wallpaper": 30.0, "Frame": 120.0, "Cedar": 120.0, "Honey": 120.0, "Rock": 160.0, "Plum": 80.0, "Brass": 60.0}
 METAL = {"Brass"}
 
 def imp(path, dest):
@@ -42,7 +44,11 @@ def master():
         mel.connect_material_expressions(size, "", f, "TextureSize")
         return f
     c = tex("Color", -300); n = tex("Normal", 0, True); r = tex("Rough", 300)
-    mel.connect_material_property(c, "XYZ Texture", unreal.MaterialProperty.MP_BASE_COLOR)
+    tint = mel.create_material_expression(m, unreal.MaterialExpressionVectorParameter, -500, -500)
+    tint.set_editor_property("parameter_name", "Tint"); tint.set_editor_property("default_value", unreal.LinearColor(1, 1, 1, 1))
+    mul = mel.create_material_expression(m, unreal.MaterialExpressionMultiply, -200, -300)
+    mel.connect_material_expressions(c, "XYZ Texture", mul, "A"); mel.connect_material_expressions(tint, "", mul, "B")
+    mel.connect_material_property(mul, "", unreal.MaterialProperty.MP_BASE_COLOR)
     mel.connect_material_property(n, "XYZ Texture", unreal.MaterialProperty.MP_NORMAL)
     mel.connect_material_property(r, "XYZ Texture", unreal.MaterialProperty.MP_ROUGHNESS)
     met = mel.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -500, 600)
@@ -93,6 +99,7 @@ if os.path.isdir(raw):
             t = imp(rou, dest)   # 색 샘플러와 맞추려고 sRGB 유지
             mel.set_material_instance_texture_parameter_value(mi, "Rough", t)
         mel.set_material_instance_scalar_parameter_value(mi, "Tile", TILE.get(name, 120.0))
+        mel.set_material_instance_vector_parameter_value(mi, "Tint", TINT.get(name, unreal.LinearColor(1, 1, 1, 1)))
         mel.set_material_instance_scalar_parameter_value(mi, "Metal", 1.0 if name in METAL else 0.0)
         lib.save_asset("/Game/Materials/MI_" + name)
         unreal.log("inn material MI_" + name)

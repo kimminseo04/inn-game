@@ -85,6 +85,20 @@ void AInnLayout::OnConstruction(const FTransform& Transform)
 		const FVector C = PlanPoint(Room.Center.X, Room.Center.Y, 0);
 
 		AddBox(FVector(C.X, C.Y, Z0 - WallThickness * 0.5f), FVector(2*HX, 2*HY, WallThickness)); // 바닥
+		// 천장: 위층 바닥과 겹치지 않게 살짝 아래 + 짙은 나무 들보 (GPT 피드백: 천장)
+		AddBox(FVector(C.X, C.Y, Z0 + WallHeight - 3.f), FVector(2*HX, 2*HY, 6.f));
+		{
+			const bool bAcrossY = HX >= HY; // 들보는 짧은 변 방향으로 건다
+			const float Long = bAcrossY ? 2*HX : 2*HY;
+			const int32 N = FMath::Max(1, FMath::FloorToInt(Long / 160.f));
+			for (int32 I = 1; I < N; ++I)
+			{
+				const float T = -Long*0.5f + I*Long/N;
+				const FVector P = bAcrossY ? FVector(C.X+T, C.Y, 0) : FVector(C.X, C.Y+T, 0);
+				const FVector S = bAcrossY ? FVector(16.f, 2*HY, 20.f) : FVector(2*HX, 16.f, 20.f);
+				AddBox(FVector(P.X, P.Y, Z0 + WallHeight - 16.f), S);
+			}
+		}
 		const FVector NW(C.X + HX, C.Y - HY, 0), NE(C.X + HX, C.Y + HY, 0);
 		const FVector SW(C.X - HX, C.Y - HY, 0), SE(C.X - HX, C.Y + HY, 0);
 		if (Room.Name == "Bath" && Room.Floor == 0)
