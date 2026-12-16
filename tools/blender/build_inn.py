@@ -1,0 +1,430 @@
+# 천등여관 여관 건물 + 소품을 블렌더로 만들어 web/assets/inn.glb 로 내보낸다.
+# 배치: UE판 InnLayout(= docs/art/interior/layout.md, Gemini)과 같은 방 목록. 소품: Gemini PR #26 댓글 7765013634.
+# 실행: blender -b --factory-startup --python tools/blender/build_inn.py
+# 좌표: 방 목록은 UE와 같은 cm (X=북, Y=동). 블렌더로는 x=동, y=북, z=위 (m).
+# 게임(three.js)에서 쓰는 충돌 상자·등불·숨을 곳·잠금 위치는 web/assets/inn.json 에 함께 쓴다 (three 좌표: x=동, y=위, z=-북).
+import bpy, bmesh, json, math, os, random
+import numpy as np
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+OUT = os.path.join(ROOT, "web", "assets")
+WALL_H, WALL_T, DOOR_W, DOOR_H = 4.4, 0.2, 2.3, 2.85
+UP = WALL_H + WALL_T                      # 한 층 높이 4.6m
+rng = random.Random(1042)
+
+# ---------------------------------------------------------------- 재질 (그림 파일 없이 코드로 만든 무늬)
+def tex(name, fn, size=512):
+    y, x = np.mgrid[0:size, 0:size] / size
+    rgb = np.clip(fn(x, y), 0, 1)
+    img = bpy.data.images.new(name, size, size)
+    a = np.ones((size, size, 4), np.float32); a[..., :3] = rgb
+    img.pixels.foreach_set(a[::-1].ravel())
+    img.file_format = "JPEG"
+    path = os.path.join("/tmp", name + ".jpg"); img.filepath_raw = path; img.save()
+    img.filepath = path; img.reload(); img.pack()
+    return img
+
+def noise(x, y, f, seed):
+    r = np.random.RandomState(seed)
+    out = np.zeros_like(x)
+    for k in range(4):
+        fx, fy, ph = r.uniform(.5, 1.5, 3) * f * (2 ** k)
+        out += np.sin(x * fx * 6.283 + np.sin(y * fy * 6.283 + ph) * 2 + ph) / (2 ** k)
+    return out * .5
+
+def col(c, v):  # 색 c(0~255)에 밝기 v 배열을 곱한다
+    return np.stack([np.full_like(v, c[i] / 255) * v for i in range(3)], -1)
+
+def planks(c, rows=4, seed=1):
+    def f(x, y):
+        row = np.floor(y * rows)
+        r = np.random.RandomState(seed).uniform(.85, 1.1, 64)
+        shade = r[(row.astype(int) * 7) % 64]
+        grain = .9 + .1 * noise(x * 1.0, y * 8 + row, 3, seed) + .05 * np.sin((x * 40 + noise(x, y, 2, seed) * 3) * 6.283)
+        seam = np.where((y * rows) % 1 < .03, .55, 1.)
+        joint = np.where(((x + row * .37) % 1) < .006, .6, 1.)
+        return col(c, shade * grain * seam * joint)
+    return f
+
+def flat(c, n=.06, seed=2):
+    return lambda x, y: col(c, 1 + n * noise(x, y, 4, seed))
+
+def tatami(x, y):
+    weave = .92 + .08 * np.sin(y * 512 * 3.14159 / 3)
+    edge = np.where((x % 1 < .04) | (x % 1 > .96), .5, 1.)
+    c = col((176, 168, 112), weave * (1 + .05 * noise(x, y, 3, 5)))
+    band = (x % 1 < .04) | (x % 1 > .96)
+    c[band] = np.array([40, 52, 40]) / 255
+    return c
+
+def wallpaper(x, y):   # 붉은 잔무늬 벽지 (GPT 피드백 2026-12-16)
+    u, v = (x * 8) % 1 - .5, (y * 8) % 1 - .5
+    d = np.sqrt(u * u + v * v)
+    motif = np.where((np.abs(d - .3) < .04) | (np.abs(np.abs(u) - np.abs(v)) < .03) & (d < .22), 1.25, 1.)
+    return col((122, 34, 30), motif * (1 + .04 * noise(x, y, 6, 3)))
+
+def stone(x, y):
+    u, v = x * 4, y * 4 + np.floor(x * 4) * .5
+    seam = np.where((u % 1 < .03) | (v % 1 < .03), .55, 1.)
+    r = np.random.RandomState(9).uniform(.8, 1.1, 256)
+    tile = r[((np.floor(u) * 13 + np.floor(v) * 7) % 256).astype(int)]
+    return col((112, 112, 104), seam * tile * (1 + .08 * noise(x, y, 5, 9)))
+
+def shoji(x, y):
+    grid = np.where((x * 6 % 1 < .05) | (y * 4 % 1 < .05), .35, 1.)
+    c = col((236, 226, 200), np.ones_like(x) * (1 + .03 * noise(x, y, 8, 4)))
+    c[grid < 1] = np.array([86, 52, 30]) / 255
+    return c
+
+MATS = {}
+def mat(name, img=None, rgb=(1, 1, 1), rough=.7, metal=0., emit=None, emit_s=0., alpha=1., scale=1.):
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    n = m.node_tree.nodes; b = n["Principled BSDF"]
+    b.inputs["Roughness"].default_value = rough
+    b.inputs["Metallic"].default_value = metal
+    if img:
+        t = n.new("ShaderNodeTexImage"); t.image = img
+        m.node_tree.links.new(t.outputs["Color"], b.inputs["Base Color"])
+    else:
+        b.inputs["Base Color"].default_value = (*rgb, 1)
+    if emit:
+        b.inputs["Emission Color"].default_value = (*emit, 1)
+        b.inputs["Emission Strength"].default_value = emit_s
+    if alpha < 1:
+        b.inputs["Alpha"].default_value = alpha
+        m.surface_render_method = "BLENDED"
+    MATS[name] = (m, scale)
+    return m
+
+def srgb(*c): return tuple((v / 255) ** 2.2 for v in c)
+
+def make_materials():
+    mat("floor", tex("t_floor", planks((150, 96, 58), 6, 1)), rough=.55, scale=.5)
+    mat("panel", tex("t_panel", planks((70, 40, 26), 3, 2)), rough=.6, scale=.6)
+    mat("wallpaper", tex("t_wallpaper", wallpaper), rough=.85, scale=.5)
+    mat("plaster", tex("t_plaster", flat((214, 196, 166), .05, 3)), rough=.9, scale=.3)
+    mat("cedar", tex("t_cedar", planks((112, 62, 38), 2, 3)), rough=.5, scale=.8)
+    mat("dark", tex("t_dark", planks((52, 30, 22), 2, 4)), rough=.5, scale=.8)
+    mat("tatami", tex("t_tatami", tatami), rough=.85, scale=1 / 1.8)
+    mat("stone", tex("t_stone", stone), rough=.8, scale=.4)
+    mat("shoji", tex("t_shoji", shoji), rough=.9, emit=srgb(255, 214, 160), emit_s=.15, scale=1.)
+    mat("brass", rgb=srgb(193, 140, 70), rough=.35, metal=1.)
+    mat("iron", rgb=srgb(48, 46, 44), rough=.55, metal=1.)
+    mat("red", rgb=srgb(150, 36, 26), rough=.5)
+    mat("cloth", rgb=srgb(70, 50, 80), rough=.9)
+    mat("paper", rgb=srgb(238, 214, 170), rough=.9)
+    mat("lantern", rgb=srgb(255, 190, 120), rough=.8, emit=srgb(255, 170, 90), emit_s=4.)
+    mat("ember", rgb=srgb(255, 110, 40), rough=.8, emit=srgb(255, 90, 30), emit_s=6.)
+    mat("water", rgb=srgb(60, 120, 115), rough=.05, alpha=.75)
+    mat("milk", rgb=srgb(220, 214, 200), rough=.1, alpha=.85)
+    mat("rose", rgb=srgb(160, 70, 80), rough=.08, alpha=.8)
+    mat("blue", rgb=srgb(60, 90, 140), rough=.08, alpha=.8)
+    mat("coal", rgb=srgb(25, 24, 24), rough=.9)
+    mat("ceramic", rgb=srgb(68, 131, 126), rough=.3)
+
+# ---------------------------------------------------------------- 상자 모으기
+GEOM = {}            # 재질 -> [(verts, faces, uvs)]
+SOLIDS = []          # 충돌 상자 (three 좌표 min,max)
+LAMPS, HIDES, GATES, SPOTS = [], [], [], {}
+
+def solid(c, s):
+    x, y, z = c; sx, sy, sz = s
+    SOLIDS.append([round(x - sx / 2, 3), round(z - sz / 2, 3), round(-(y + sy / 2), 3),
+                   round(x + sx / 2, 3), round(z + sz / 2, 3), round(-(y - sy / 2), 3)])
+
+def box(c, s, m, collide=True):
+    """c=중심(x동,y북,z위 m), s=크기. 무늬는 월드 좌표로 붙여서 상자끼리 이어진다."""
+    x, y, z = c; sx, sy, sz = [max(v, .001) for v in s]
+    if collide: solid(c, (sx, sy, sz))
+    k = MATS[m][1]
+    lo, hi = (x - sx / 2, y - sy / 2, z - sz / 2), (x + sx / 2, y + sy / 2, z + sz / 2)
+    faces = [  # (축, 방향)
+        (0, -1), (0, 1), (1, -1), (1, 1), (2, -1), (2, 1)]
+    vs, fs, uvs = [], [], []
+    for ax, d in faces:
+        a, b = [i for i in range(3) if i != ax]
+        p = hi[ax] if d > 0 else lo[ax]
+        quad = []
+        for ua, ub in ((0, 0), (1, 0), (1, 1), (0, 1)):
+            v = [0, 0, 0]; v[ax] = p
+            v[a] = (lo[a], hi[a])[ua]; v[b] = (lo[b], hi[b])[ub]
+            quad.append(v)
+        i0 = len(vs); vs += quad; fs.append((i0, i0 + 1, i0 + 2, i0 + 3))
+        uv_axes = (a, b) if ax == 2 else ((0 if ax == 1 else 1), 2)
+        uvs.append([(q[uv_axes[0]] * k, q[uv_axes[1]] * k) for q in quad])
+    GEOM.setdefault(m, []).append((vs, fs, uvs))
+
+def cyl(c, r, h, m, n=12, collide=True, ry=None):
+    x, y, z = c; ry = ry or r
+    if collide: solid(c, (2 * r, 2 * ry, h))
+    vs, fs, uvs = [], [], []
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        vs += [(x + r * math.cos(a), y + ry * math.sin(a), z - h / 2), (x + r * math.cos(a), y + ry * math.sin(a), z + h / 2)]
+    for i in range(n):
+        j = (i + 1) % n
+        fs.append((2 * i, 2 * j, 2 * j + 1, 2 * i + 1))
+        uvs.append([(i / n, 0), ((i + 1) / n, 0), ((i + 1) / n, h), (i / n, h)])
+    fs.append(tuple(2 * i + 1 for i in range(n))); uvs.append([(math.cos(2 * math.pi * i / n) * .5, math.sin(2 * math.pi * i / n) * .5) for i in range(n)])
+    fs.append(tuple(2 * i for i in reversed(range(n)))); uvs.append([(0, 0)] * n)
+    GEOM.setdefault(m, []).append((vs, fs, uvs))
+
+def P(X, Y, z=0.):   # UE cm (X북, Y동) -> 블렌더 m
+    return (Y / 100, X / 100, z)
+
+def lamp(c, drop=1.05, bright=1., big=False):
+    x, y, z = c
+    box((x, y, z + drop / 2), (.03, .03, drop), "dark", False)
+    cyl((x, y, z), .24 if not big else .45, .6 if not big else 1.1, "lantern", 12, False)
+    for s in (-1, 1):
+        cyl((x, y, z + s * (.3 if not big else .56)), .17 if not big else .32, .05, "brass", 12, False)
+    LAMPS.append([round(x, 2), round(z - .1, 2), round(-y, 2), bright])
+
+def hide(c, s, name):
+    x, y, z = c; sx, sy, sz = s
+    HIDES.append({"name": name, "min": [x - sx / 2 - .6, z - sz / 2 - .2, -(y + sy / 2 + .6)],
+                  "max": [x + sx / 2 + .6, z + sz / 2, -(y - sy / 2 - .6)]})
+
+# ---------------------------------------------------------------- 방 목록 (UE InnLayout::DefaultInn 그대로)
+ROOMS = [  # 이름, 층, X, Y, SX, SY, 문 N S E W
+    ("Entrance", 0, -1200, 0, 400, 600, "N"),
+    ("Hall", 0, 0, 0, 2000, 1600, "NSEW"),
+    ("Bath", 0, 1900, 0, 1800, 1400, "S"),
+    ("Banquet", 0, 0, -1400, 1600, 1200, "E"),
+    ("Kitchen", 0, 0, 1300, 1200, 1000, "EW"),
+    ("Boiler", -1, 0, 1300, 1200, 1000, ""),
+    ("Gallery", 1, 0, 0, 2000, 1600, ""),
+    ("Room5", 1, 800, -1100, 400, 600, "E"),
+    ("Room6", 1, 400, -1100, 400, 600, "E"),
+    ("Room7", 1, 0, -1100, 400, 600, "E"),
+    ("Room8", 1, -400, -1100, 400, 600, "E"),
+    ("Room9", 1, -800, -1100, 400, 600, "E"),
+]
+OPEN_ABOVE = {"Hall", "Boiler"}
+OPEN_BELOW = {"Gallery", "Kitchen"}
+NO_WALL = {"Gallery": "W"}
+FLOOR_MAT = {"Bath": "stone", "Boiler": "stone", "Kitchen": "stone", "Entrance": "stone"}
+
+def wall(a, b, z0, door, mat_low="panel", mat_up="wallpaper", height=WALL_H):
+    """a,b = 벽 양 끝(블렌더 x,y). 아래 1m 짙은 판벽 + 위 벽지 (UE판 InnInterior와 같음)."""
+    along_x = abs(b[0] - a[0]) > abs(b[1] - a[1])
+    L = abs((b[0] - a[0]) if along_x else (b[1] - a[1]))
+    o = (min(a[0], b[0]), min(a[1], b[1]))
+    def seg(f, t, zf, zt):
+        if t - f < .01 or zt - zf < .01: return
+        mid = (o[0] + (f + t) / 2, a[1]) if along_x else (a[0], o[1] + (f + t) / 2)
+        size = lambda h: ((t - f, WALL_T, h) if along_x else (WALL_T, t - f, h))
+        lo_top = min(max(zf, 1.0), zt)
+        if lo_top > zf: box((mid[0], mid[1], z0 + (zf + lo_top) / 2), size(lo_top - zf), mat_low)
+        if zt > lo_top: box((mid[0], mid[1], z0 + (lo_top + zt) / 2), size(zt - lo_top), mat_up)
+    if not door or L <= DOOR_W + .2:
+        seg(0, L, 0, height); return
+    d0 = (L - DOOR_W) / 2; d1 = d0 + DOOR_W
+    seg(0, d0, 0, height); seg(d1, L, 0, height)
+    seg(d0, d1, DOOR_H, height)
+    # 문틀
+    for t in (d0, d1):
+        p = (o[0] + t, a[1]) if along_x else (a[0], o[1] + t)
+        box((p[0], p[1], z0 + DOOR_H / 2), (.14, .3, DOOR_H) if along_x else (.3, .14, DOOR_H), "dark", False)
+
+def build_rooms():
+    for name, fl, X, Y, SX, SY, doors in ROOMS:
+        z0 = fl * UP
+        cx, cy, _ = P(X, Y); hx, hy = SY / 200, SX / 200      # 블렌더 x폭 = UE Y크기
+        fm = FLOOR_MAT.get(name, "tatami" if name.startswith("Room") else "floor")
+        if name not in OPEN_BELOW:
+            box((cx, cy, z0 - WALL_T / 2), (2 * hx, 2 * hy, WALL_T), fm)
+        if name not in OPEN_ABOVE:
+            box((cx, cy, z0 + WALL_H - .03), (2 * hx, 2 * hy, .06), "plaster")
+            across = hy >= hx
+            long = 2 * hy if across else 2 * hx
+            nb = max(1, int(long / 1.6))
+            for i in range(1, nb):
+                t = -long / 2 + i * long / nb
+                if across: box((cx, cy + t, z0 + WALL_H - .16), (2 * hx, .16, .2), "dark", False)
+                else: box((cx + t, cy, z0 + WALL_H - .16), (.16, 2 * hy, .2), "dark", False)
+        nw = NO_WALL.get(name, "")
+        N, S, E, W = cy + hy, cy - hy, cx + hx, cx - hx
+        lowm = "stone" if name in ("Bath", "Boiler") else "panel"
+        upm = "plaster" if name in ("Bath", "Boiler", "Kitchen") else "wallpaper"
+        if "N" not in nw: wall((W, N), (E, N), z0, "N" in doors, lowm, upm)
+        if "S" not in nw: wall((W, S), (E, S), z0, "S" in doors, lowm, upm)
+        if "E" not in nw: wall((E, S), (E, N), z0, "E" in doors, lowm, upm)
+        if "W" not in nw: wall((W, S), (W, N), z0, "W" in doors, lowm, upm)
+        # 기둥 (방 둘레, 문 앞은 비움)
+        if name not in ("Gallery",):
+            bays = max(1, round(2 * hy / 4.6))
+            for i in range(bays + 1):
+                y = S + (N - S) * i / bays
+                for x, dkey in ((E - .17, "E"), (W + .17, "W")):
+                    if abs(y - cy) < DOOR_W / 2 + .36 and dkey in doors: continue
+                    if dkey in nw: continue
+                    box((x, y, z0 + WALL_H / 2), (.31, .31, WALL_H), "cedar")
+                    box((x, y, z0 + .16), (.4, .4, .32), "stone", False)
+        # 등불 (홀은 2층 천장에서 큰 등불을 늘어뜨린다)
+        if name != "Hall":
+            nx, ny = max(1, math.ceil(2 * hx / 8.8)), max(1, math.ceil(2 * hy / 8.8))
+            for i in range(nx):
+                for j in range(ny):
+                    tall = name == "Gallery"
+                    x = cx + 2 * hx * ((i + .5) / nx - .5); y = cy + 2 * hy * ((j + .5) / ny - .5)
+                    if tall:
+                        lamp((x, y, z0 + WALL_H - 3.6), 3.6, 3., True)
+                    else:
+                        lamp((x, y, z0 + WALL_H - 1.05), 1.05, 1.)
+        SPOTS[name] = {"floor": fl, "center": [cx, z0, -cy], "size": [2 * hx, 2 * hy]}
+
+def build_specials():
+    # 대계단: 로비 가운데 X 100→700(북쪽)으로 2층 발코니까지
+    steps = math.ceil(UP / .18); run = 6. / steps
+    for i in range(steps):
+        top = (i + 1) * UP / steps
+        y = 1 + (i + .5) * run
+        box((0, y, top / 2), (4, run, top), "cedar")
+        box((0, y, top - .01), (4, run * .96, .02), "red", False)        # 붉은 깔개
+        for s in (-1, 1):
+            box((s * 1.95, y, top + .55), (.14, run, 1.1), "dark", False)
+    # 2층 발코니 바닥 + 난간 (UE와 같음) + 5~9호실 앞 틈 메움
+    z0 = UP; zf = z0 - WALL_T / 2; zr = z0 + .5
+    box((0, 8.5, zf), (16, 3, WALL_T), "floor"); box((0, -8.5, zf), (16, 3, WALL_T), "floor")
+    box((-6.5, 0, zf), (3, 14, WALL_T), "floor"); box((6.5, 0, zf), (3, 14, WALL_T), "floor")
+    box((-8.5, 0, zf), (1.0, 20, WALL_T), "floor")
+    for c, s in (((-3.5, 7, zr), (3, .08, 1)), ((3.5, 7, zr), (3, .08, 1)), ((0, -7, zr), (10, .08, 1)),
+                 ((-5, 0, zr), (.08, 14, 1)), ((5, 0, zr), (.08, 14, 1))):
+        box(c, s, "dark")
+    # 난간 기둥
+    for x in (-5, 5):
+        for y in range(-7, 8, 2): box((x, y, zr), (.12, .12, 1.05), "cedar", False)
+    # 주방 바닥(지하 계단 구멍) + 계단
+    box((13, -1.1, -WALL_T / 2), (10, 9.8, WALL_T), "stone")
+    box((8.25, 4.9, -WALL_T / 2), (.5, 2.2, WALL_T), "stone"); box((17.75, 4.9, -WALL_T / 2), (.5, 2.2, WALL_T), "stone")
+    steps = math.ceil(UP / .18); run = 9. / steps
+    for i in range(steps):
+        top = -(i + 1) * UP / steps
+        box((8.5 + (i + .5) * run, 4.9, (top - UP) / 2), (run, 2.2, top + UP), "stone")
+    # 지하 보일러실 (Gemini: 철제 보일러, 증기 파이프, 석탄 수레, 공구 걸이판, 드럼통)
+    zb = -UP
+    cyl((12.5, -3, zb + 1.25), 1., 2.5, "iron", 16)                     # 보일러 2x2x2.5
+    cyl((12.5, -3, zb + .5), .45, .4, "ember", 12, False)               # 아궁이 불빛
+    box((12.5, -1.5, zb + 3.3), (.5, 3, .5), "iron")                    # 증기 파이프 0.5x3x0.5
+    box((10.5, 1.5, zb + .45), (1.2, .8, .9), "cedar")                  # 석탄 수레
+    box((10.5, 1.5, zb + .95), (1.1, .7, .12), "coal", False)
+    box((17.85, -2, zb + 1.5), (.2, 1.5, 1.5), "cedar")                 # 공구 걸이판
+    cyl((16.5, 2.5, zb + .6), .45, 1.2, "iron", 12)                     # 드럼통 (숨을 곳)
+    hide((16.5, 2.5, zb + .6), (.9, .9, 1.2), "드럼통 뒤")
+    LAMPS.append([12.5, zb + .6, 3., 2.5])
+
+def build_props():
+    # 로비(Hall): 안내 카운터, 등불 스탠드, 명록 탁자, 향로, 병풍(숨을 곳)
+    box(P(-350, 520, .55), (3, 1, 1.1), "cedar"); box(P(-350, 520, 1.12), (3.1, 1.1, .05), "dark", False)
+    for X, Y in ((-700, -700), (-700, 700), (700, -700), (700, 700)):
+        x, y, _ = P(X, Y); box((x, y, .75), (.06, .06, 1.5), "dark", False); box((x, y, .2), (.4, .4, .06), "dark")
+        cyl((x, y, 1.45), .18, .4, "lantern", 10, False); LAMPS.append([round(x, 2), 1.45, round(-y, 2), .7])
+    box(P(-600, -200, .35), (1.2, .6, .7), "cedar")
+    cyl(P(-500, 0, .6), .4, 1.2, "brass", 12)
+    box(P(-750, 600, .9), (.3, 2, 1.8), "red"); hide(P(-750, 600, .9), (.3, 2, 1.8), "병풍 뒤")
+    # 홀 큰 등불 (2층 천장에서)
+    for X, Y in ((-500, -400), (-500, 400), (300, -500), (300, 500)):
+        x, y, _ = P(X, Y); lamp((x, y, 2 * UP - 4.4), 4.2, 3., True)
+    # 대욕장: 탕 4개(UE와 같은 자리), 수건걸이, 분수대, 대나무 바구니, 창문 가림막(숨을 곳)
+    for X, Y, A, B, m in ((-300, -360, 380, 430, "water"), (250, -365, 270, 280, "milk"),
+                          (250, 365, 270, 280, "blue"), (-300, 350, 330, 320, "rose")):
+        x, y, _ = P(1900 + X, Y); w, d = B / 100, A / 100
+        box((x, y, .02), (w, d, .04), m, False)
+        for s in (-1, 1):
+            box((x + s * w / 2, y, .3), (.22, d + .22, .6), "stone"); box((x, y + s * d / 2, .3), (w, .22, .6), "stone")
+        box((x, y, .3), (w - .2, d - .2, .02), m, False)
+    box(P(1200, 500, .9), (.5, 1.5, 1.8), "cedar")
+    cyl(P(2500, 0, .75), .5, 1.5, "stone")
+    box(P(1200, -200, .4), (1, 1, .8), "cedar")
+    box(P(1150, -620, 1.), (2.5, .2, 2.), "shoji"); hide(P(1150, -620, 1.), (2.5, .2, 2.), "창문 가림막 뒤")
+    # 연회장: 식탁(숨을 곳), 방석, 대형 병풍(숨을 곳), 촛대 장식장, 술독
+    box(P(0, -1400, .72), (1.2, 4, .06), "dark")
+    for s in (-1, 1):
+        for t in (-1, 1): box(P(t * 180, -1400 + s * 50, .35), (.08, .08, .7), "dark", False)
+    hide(P(0, -1400, .37), (1.2, 4, .75), "연회 식탁 밑")
+    for i in range(-3, 4):
+        for s in (-1, 1): box(P(i * 55, -1400 + s * 95, .05), (.5, .5, .1), "cloth", False)
+    box(P(500, -1900, 1.), (3, .4, 2), "red"); hide(P(500, -1900, 1.), (3, .4, 2), "대형 병풍 뒤")
+    box(P(-600, -1900, .75), (.8, .5, 1.5), "cedar")
+    for i in range(3): cyl(P(-650 + i * 80, -900, .45), .35, .9, "ceramic", 12)
+    # 주방: 아궁이, 도마 식탁, 식재료 상자, 솥, 약재 찬장(숨을 곳)
+    box(P(-400, 1650, .5), (2, 1.2, 1), "stone"); cyl(P(-400, 1650, 1.05), .4, .2, "ember", 12, False)
+    box(P(0, 1200, .4), (1.5, .8, .8), "cedar")
+    for i in range(3): box(P(-450, 1000 + i * 90, .4), (.8, .8, .8), "cedar")
+    cyl(P(200, 1650, .35), .5, .7, "iron", 14)
+    box(P(-500, 1300, .75), (.4, 1.2, 1.5), "dark"); hide(P(-500, 1300, .75), (.4, 1.2, 1.5), "약재 찬장 뒤")
+    LAMPS.append([*[round(v, 2) for v in (P(-400, 1650)[0], 1.2, -P(-400, 1650)[1])], 1.5])
+    # 5~9호실: 다다미 침상, 찻상, 미닫이 옷장(숨을 곳), 족자, 종이 등불 (방 = 동서 6m x 남북 4m, 문은 동쪽)
+    for X in (800, 400, 0, -400, -800):
+        z = UP; y0 = X / 100
+        box((-10.6, y0 - 1.15, z + .15), (2, 1.4, .3), "tatami")
+        box((-9.4, y0 + 1.2, z + .15), (.8, .6, .3), "cedar")
+        box((-13.55, y0 + 1.1, z + .9), (.6, 1.2, 1.8), "shoji"); hide((-13.55, y0 + 1.1, z + .9), (.6, 1.2, 1.8), "미닫이 옷장 안")
+        box((-13.88, y0 - .6, z + 1.6), (.05, .6, 1.2), "paper", False)
+        cyl((-12.5, y0 + 1.5, z + .25), .2, .5, "lantern", 10, False)
+    # 현관: 신발장
+    box(P(-1250, -260, .5), (.5, 2.5, 1), "cedar")
+
+def build_clue_props():
+    """조사 물건 (UE판 InnGameMode의 Part 모양 그대로). 위치는 web/data/story.json."""
+    story = json.load(open(os.path.join(ROOT, "web", "data", "story.json"), encoding="utf-8"))
+    for pl in story["places"]:
+        if pl.get("who"): continue
+        X, Y = pl["at"]; zf = pl.get("floor", 0) * UP
+        name, g = pl["name"], pl.get("grant", "")
+        def part(o, sz, m, round_=False):
+            c = P(X + o[0], Y + o[1], zf + (80 + o[2]) / 100)
+            if round_: cyl(c, sz[1] / 200, sz[2] / 100, m, 12, False, sz[0] / 200)
+            else: box(c, (sz[1] / 100, sz[0] / 100, sz[2] / 100), m, False)
+        for i in (-1, 1):
+            for j in (-1, 1): part((21 * i, 27 * j, -45), (5, 5, 70), "cedar")
+        part((0, 0, -8), (56, 65, 4), "cedar")
+        solid(P(X, Y, zf + .37), (.65, .56, .74))
+        if g == "Tea" or name == "오래된 찻상":
+            for i in (-1, 1):
+                part((0, 14 * i, -5), (18, 18, 2), "dark", True)
+                part((0, 14 * i, 1), (12, 12, 10), "paper" if i < 0 else "ceramic", True)
+                part((0, 14 * i, 6), (10, 10, 1), "cedar", True)
+        elif g == "Glove":
+            part((0, 0, -4), (15, 15, 4), "cedar")
+            for i in range(4): part((11, 3.5 * i - 5, -4), (10 - abs(2 - i), 3, 3), "cedar")
+            part((5, -9, -4), (10, 4, 4), "cedar")
+            part((-6, 0, -1), (3, 20, 3), "paper")
+        elif g in ("Tickets", "Paper", "Bracelet"):
+            tag = g == "Bracelet"
+            part((0, 0, -4), (22, 34, 3), "brass" if tag else "paper")
+            if g == "Paper": part((2, 2, -2), (9, 9, 1), "dark", True)
+            part((0, 0, -1), (9, 9, 1), "dark" if tag else "red", True)
+        elif name == "돌베개":
+            for i in range(7): part((0, 0, -5 + 3 * i), (31, 42, 2.7), "paper")
+            part((0, 0, 20), (23, 32, 11), "stone", True)
+        elif name in ("꽃잎 건조대", "창호지 수선함"):
+            for i in range(-2, 3): part((0, 10 * i, 1), (9, 9, 3 if name == "꽃잎 건조대" else 14), "red" if i % 2 else "paper", True)
+        else:
+            part((0, -12, -2), (32, 22, 8), "cloth"); part((0, 12, -2), (32, 22, 8), "red")
+
+def finish():
+    coll = bpy.context.scene.collection
+    for m, parts in GEOM.items():
+        me = bpy.data.meshes.new("inn_" + m)
+        bm = bmesh.new(); uvl = bm.loops.layers.uv.new("UVMap")
+        for vs, fs, uvs in parts:
+            bv = [bm.verts.new(v) for v in vs]
+            for f, uv in zip(fs, uvs):
+                try: face = bm.faces.new([bv[i] for i in f])
+                except ValueError: continue
+                for loop, t in zip(face.loops, uv): loop[uvl].uv = t
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.to_mesh(me); bm.free()
+        me.materials.append(MATS[m][0])
+        ob = bpy.data.objects.new("inn_" + m, me); coll.objects.link(ob)
+    os.makedirs(OUT, exist_ok=True)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "inn.glb"), export_format="GLB",
+                              export_image_format="JPEG", export_lights=False, export_cameras=False)
+    data = {"solids": SOLIDS, "lamps": LAMPS, "hides": HIDES, "rooms": SPOTS, "floor_height": UP}
+    with open(os.path.join(OUT, "inn.json"), "w") as f: json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
+    print("INN boxes", len(SOLIDS), "lamps", len(LAMPS), "hides", len(HIDES))
+
+for ob in list(bpy.data.objects): bpy.data.objects.remove(ob)
+make_materials(); build_rooms(); build_specials(); build_props(); build_clue_props(); finish()

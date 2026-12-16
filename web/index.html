@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>천등여관</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/build/three.module.js", "three/addons/": "./vendor/three/examples/jsm/" } }
+</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud">
+  <div id="aim"></div>
+  <div id="prompt"></div>
+  <div id="sub"><b id="sub-who"></b><span id="sub-line"></span><i>E ▶</i></div>
+  <div id="toast"></div>
+  <div id="top"></div>
+  <div id="stats"></div>
+  <div id="book" hidden>
+    <header><span id="book-title"></span><span id="book-lamps"></span></header>
+    <div id="book-body"><ol id="book-list"></ol><section id="book-left"></section><section id="book-right"></section></div>
+    <footer id="book-keys"></footer>
+  </div>
+  <div id="end" hidden></div>
+</div>
+<div id="start">
+  <h1>천등여관</h1>
+  <p id="load">불러오는 중…</p>
+  <p class="keys">WASD 이동 · 마우스 보기 · Shift 달리기 · Ctrl 웅크리기 · E 조사·대화 · G 인사 · M 수첩 · N 낮밤 넘기기 · F3 성능</p>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
