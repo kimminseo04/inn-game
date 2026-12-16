@@ -170,7 +170,7 @@ function findFocus() {
   const fwd = new THREE.Vector3(); camera.getWorldDirection(fwd);
   let best = null, bestScore = -3;
   for (const t of talkables) {
-    if (!available(t)) continue;   // 밤에만 보이는 단서
+    if (!available(t)) continue;   // 밤·단계 조건이 안 맞는 단서는 안 보임
     const at = t.npc ? t.npc.root.position.clone().setY(t.npc.root.position.y + 1.0) : t.pos;
     const flat = Math.hypot(at.x - player.pos.x, at.z - player.pos.z);
     if (flat > RANGE || Math.abs(at.y - (player.pos.y + 1)) > 2) continue;
