@@ -12,7 +12,7 @@ def run(B):
     keep = []      # 비워 둘 곳 (블렌더 x0,y0,x1,y1,z0,z1)
     for pl in story["places"]:
         X, Y = pl["at"]; z = pl.get("floor", 0) * UP
-        keep.append((Y / 100 - 1.1, X / 100 - 1.1, Y / 100 + 1.1, X / 100 + 1.1, z - .5, z + 3))
+        keep.append((Y / 100 - 1.8, X / 100 - 1.8, Y / 100 + 1.8, X / 100 + 1.8, z - .5, z + 3))   # 단서·인물 앞 1.8m는 비움
     for g in story["gates"]:
         X, Y = g["at"]; z = g.get("floor", 0) * UP
         keep.append((Y / 100 - 1.8, X / 100 - 1.8, Y / 100 + 1.8, X / 100 + 1.8, z - .5, z + 3))
