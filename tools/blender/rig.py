@@ -2,11 +2,12 @@
 # 뼈 이름은 UE5 마네킹(Manny)과 같다: 나중에 UE 동작이나 GPT 리깅 모델로 바로 바꿔 끼울 수 있다.
 # 동작: Idle(숨쉬기·고개), Walk, Run, Greet(인사), Talk(끄덕임). 그림(텍스처)은 그대로.
 # 실행: /tmp/bl/bin/python tools/blender/rig.py <models_dir>
-import bpy, sys, math, numpy as np
+import bpy, sys, os, math, numpy as np
 from mathutils import Vector
 
 src = sys.argv[-1]
 NAMES = ['player','sori','clerk','boat','keeper','reed','petal','stone','soot','fold','spring','summer','autumn','winter']
+NAMES = [x for x in NAMES if os.path.exists(f'{sys.argv[-1]}/{x}.glb')] if len(sys.argv) > 1 else NAMES
 FPS = 30
 
 def bones_for(v):
