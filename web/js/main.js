@@ -1,6 +1,7 @@
 // 천등여관 · 자바스크립트 판. 블렌더가 만든 여관(assets/inn.glb)과 인물(assets/chars/*.glb)을 불러와 1인칭으로 돌아다닌다.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { World, ue, FLOOR_H } from './world.js';
 import { Case } from './story.js';
 import { UI } from './ui.js';
@@ -21,6 +22,9 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(78, 1, .05, 120);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
+// 반사: 물과 젖은 나무에 주변 빛이 비친다 (Gemini 검토)
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
+scene.environmentIntensity = .35;
 const resize = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
 addEventListener('resize', resize); resize();
 
@@ -69,6 +73,25 @@ const gates = story.gates.map(gd => {
   }
   return { ...gd, c, box, rope, tags, said: -10, open: false };
 });
+
+// 대욕장 김: 탕 위로 천천히 피어오르는 흰 김
+const steamTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const pools = [[-3.6, -16], [-3.65, -21.5], [3.65, -21.5], [3.5, -16]];
+const puffs = [];
+for (let i = 0; i < 48; i++) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: steamTex, transparent: true, depthWrite: false, opacity: .0, fog: true }));
+  const [px, pz] = pools[i % 4]; s.userData = { px, pz, t: Math.random() * 6, r: .2 + Math.random() * 1.5, a: Math.random() * 6.28 };
+  scene.add(s); puffs.push(s);
+}
+function steamPuffs(dt) {
+  for (const s of puffs) {
+    const u = s.userData; u.t = (u.t + dt * .35) % 6; const k = u.t / 6;
+    s.position.set(u.px + Math.cos(u.a + k) * u.r, .5 + k * 2.6, u.pz + Math.sin(u.a + k) * u.r);
+    s.scale.setScalar(.8 + k * 2.2); s.material.opacity = Math.sin(k * Math.PI) * .35;
+  }
+}
 
 // 조사 대상 (사람 + 물건)
 const ui = new UI(game);
@@ -308,6 +331,7 @@ function frame(now) {
   updateCamera(dt);
   dayNight(dt);
   for (const n of game.npcs) n.update(dt);
+  steamPuffs(dt);
   // 잠금
   const stage = game.case.stage();
   for (const gt of gates) {
