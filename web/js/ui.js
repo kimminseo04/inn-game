@@ -78,5 +78,10 @@ export class UI {
       + '<p style="color:#e8b85c">Enter   계속</p>';
     e.hidden = false; this.inInterlude = true; this.clearSub(); this.prompt(''); document.exitPointerLock?.();
   }
+  finale() {                                                // 8단계 끝: 진짜 엔딩 (Gemini PR #35)
+    const e = $('end'), f = this.g.story.finale;
+    e.innerHTML = `<h2>${f.title}</h2>` + f.lines.map(l => `<p>${l}</p>`).join('') + '<p style="color:#e8b85c">R   처음부터 다시</p>';
+    e.hidden = false; this.done = true; this.clearSub(); this.prompt(''); document.exitPointerLock?.();
+  }
   closeInterlude() { $('end').hidden = true; this.inInterlude = false; }
 }

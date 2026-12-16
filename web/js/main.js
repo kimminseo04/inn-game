@@ -210,6 +210,10 @@ function interact() {
   if (!t || !available(t) || (!game.talking && t === lastClosed && clock - closedAt < .5)) return;
   ui.prompt('');
   const first = !game.talking;
+  if (t.final && first) {                                   // 8단계 수문 레버: 열쇠와 약속이 있어야 움직인다 (없으면 이유를 알려 주지 않음)
+    const ok = t.needs.every(id => game.case.has(id));
+    t.lines = ok ? t.linesOpen : story.places.find(p => p.name === t.name).lines; t.open = ok;
+  }
   t.idx++;
   if (t.npc) { t.npc.playOnce(first ? 'Greet' : 'Talk'); }
   if (t.lure && !first) {                                  // 5단계: 가짜 목소리에 대답하면 등불 하나 (정답은 알려 주지 않음)
@@ -222,6 +226,8 @@ function interact() {
   if (t.idx >= t.lines.length) {
     t.idx = -1; ui.clearSub(); game.talking = null; lastClosed = t; closedAt = clock;
     if ((!t.grantStage || game.case.stage() >= t.grantStage) && game.case.add(t.grant)) ui.toast('수첩에 적었다', 2.5);
+    if (t.moveTo && t.npc) { t.npc.root.position.set(...t.moveTo); t.npc.home.copy(t.npc.root.position); t.npc.goal.copy(t.npc.root.position); t.moveTo = null; }
+    if (t.final && t.open) ui.finale();
     return;
   }
   game.talking = t; ui.subtitle(t.name, t.lines[t.idx]);
@@ -307,7 +313,7 @@ addEventListener('keydown', e => {
   if (k === 'Enter') { if (ui.inInterlude) ui.closeInterlude(); else submit(); }
   if (k === 'KeyG') greet();
   if (k === 'KeyN') skipTime();
-  if (k === 'KeyR' && game.case.finished()) location.reload();
+  if (k === 'KeyR' && (game.case.finished() || ui.done)) location.reload();
   if (k === 'F3') { const s = document.getElementById('stats'); s.style.display = s.style.display === 'block' ? 'none' : 'block'; }
   if (k.startsWith('Digit') && k !== 'Digit0') present((ui.page || 0) * 9 + +k.slice(5) - 1);
   if (ui.book && (k === 'ArrowLeft' || k === 'ArrowRight')) {           // 수첩 쪽 넘기기 (한 쪽 9개)
@@ -373,7 +379,7 @@ let last = performance.now(), fpsT = 0, frames = 0;
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now; clock += dt;
   if (player.wantStand && !world.blocked(player.pos.x, player.pos.z, RADIUS, player.pos.y + STEP, player.pos.y + 1.75, 0)) { player.crouch = false; player.wantStand = false; }
-  if (!game.case.finished() && !ui.inInterlude) movePlayer(dt);
+  if (!game.case.finished() && !ui.inInterlude && !ui.done) movePlayer(dt);
   updateCamera(dt);
   dayNight(dt);
   for (const n of game.npcs) { if (n.place.minStage) n.root.visible = game.case.stage() >= n.place.minStage; if (n.root.visible) n.update(dt); }
