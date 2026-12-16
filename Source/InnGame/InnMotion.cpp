@@ -100,6 +100,7 @@ void UInnMotion::TickComponent(float Dt,ELevelTick Type,FActorComponentTickFunct
 		if (OnceLeft > 0) { OnceLeft -= Dt; return; }
 		const bool bHunting = bSpirit && Hunt(Dt);
 		if (!bHunting && bWanders) Wander(Dt);
+		if (!bHunting && ChatLeft > 0) return;   // NPC끼리 대화 중: Wander가 튼 Talk를 덮지 않는다
 		const float Speed = (bWanders || bSpirit) ? NpcSpeed : GetOwner()->GetVelocity().Size2D();
 		const FName Want = Speed < 15.f ? FName("Idle") : Speed < 300.f ? FName("Walk") : FName("Run");
 		UAnimSequence* S = Anims.FindRef(Want);
@@ -150,10 +151,11 @@ bool UInnMotion::TryRig(const FString& File, float Floor)
 {
 	const FString Dir = FString::Printf(TEXT("/Game/Rigs/%s/"), *File);
 	auto* Mesh = LoadObject<USkeletalMesh>(nullptr, *(Dir + TEXT("SK.SK")), nullptr, LOAD_NoWarn | LOAD_Quiet);
-	if (!Mesh) return false;
+	if (!Mesh) { UE_LOG(LogTemp, Warning, TEXT("InnMotion %s: no rig at %sSK, static fallback"), *File, *Dir); return false; }
 	for (const TCHAR* A : {TEXT("Idle"), TEXT("Walk"), TEXT("Run"), TEXT("Greet"), TEXT("Talk")})
 		if (auto* S = LoadObject<UAnimSequence>(nullptr, *(Dir + A + TEXT(".") + A), nullptr, LOAD_NoWarn | LOAD_Quiet))
 			Anims.Add(A, S);
+	if (Anims.Num() < 5) UE_LOG(LogTemp, Warning, TEXT("InnMotion %s: only %d/5 clips"), *File, Anims.Num());
 	Rig = NewObject<USkeletalMeshComponent>(GetOwner());
 	Rig->SetupAttachment(GetOwner()->GetRootComponent());
 	Rig->SetSkeletalMesh(Mesh);
@@ -170,6 +172,7 @@ void UInnMotion::PlayOnce(FName Act)
 	if (!Rig) return;
 	if (UAnimSequence* S = Anims.FindRef(Act))
 	{
+		Rig->SetPlayRate(1.f);   // 걷기 속도에 맞춘 재생 속도가 인사·말하기에 남지 않게
 		Rig->PlayAnimation(S, false);
 		Current = Act; OnceLeft = S->GetPlayLength();
 	}
@@ -207,7 +210,7 @@ void UInnMotion::Wander(float Dt)
 			return;
 		}
 	}
-	if (Player && FVector::Dist2D(Player->GetActorLocation(), P) < 260.f)
+	if (Player && FVector::Dist2D(Player->GetActorLocation(), P) < 170.f)
 	{
 		Face(Player->GetActorLocation() - P, 4.f);   // 주인공이 다가오면 멈추고 바라본다
 		return;
@@ -225,7 +228,7 @@ void UInnMotion::Wander(float Dt)
 	FHitResult Hit;
 	Me->SetActorLocation(P + To.GetSafeNormal2D() * V * Dt, true, &Hit);
 	if (Hit.bBlockingHit) { Goal = P; Rest = 1.f; return; }   // 막히면 쉬었다 다른 곳으로
-	NpcSpeed = FMath::FInterpTo(NpcSpeed, V, Dt, 6.f);
+	NpcSpeed = V;   // 위에서 0으로 보간한 값에 다시 보간하면 실제보다 느리게 재생돼 미끄러진다
 	Face(To, 3.f);
 }
 
