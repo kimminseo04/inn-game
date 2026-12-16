@@ -11,6 +11,11 @@
 #include "InnMotion.h"
 #include "InnCharacter.h"
 #include "InnHUD.h"
+#include "Engine/PostProcessVolume.h"
+#include "Engine/SkyLight.h"
+#include "Components/SkyLightComponent.h"
+#include "Engine/ExponentialHeightFog.h"
+#include "Components/ExponentialHeightFogComponent.h"
 
 AInnGameMode::AInnGameMode()
 {
@@ -29,6 +34,28 @@ void AInnGameMode::InitGame(const FString& MapName, const FString& Options, FStr
 	TActorIterator<APlayerStart> Starts(World);
 	if (!Starts)
 		World->SpawnActor<APlayerStart>(FVector(-12,0,100), FRotator(0,0,0));
+
+	// 실사 화면 보정: 누런 색을 빼고(색온도), 노출을 고정해 어두운 곳·밝은 곳이 출렁이지 않게
+	if (auto* PP = World->SpawnActor<APostProcessVolume>())
+	{
+		PP->bUnbound = true;
+		auto& S = PP->Settings;
+		S.bOverride_WhiteTemp = true;            S.WhiteTemp = 7200.f;
+		S.bOverride_ColorSaturation = true;      S.ColorSaturation = FVector4(0.92f, 0.92f, 0.92f, 1.f);
+		S.bOverride_AutoExposureMinBrightness = true; S.AutoExposureMinBrightness = 0.6f;
+		S.bOverride_AutoExposureMaxBrightness = true; S.AutoExposureMaxBrightness = 1.6f;
+		S.bOverride_BloomIntensity = true;       S.BloomIntensity = 0.45f;
+		S.bOverride_VignetteIntensity = true;    S.VignetteIntensity = 0.35f;
+		S.bOverride_AmbientOcclusionIntensity = true; S.AmbientOcclusionIntensity = 0.8f;
+	}
+	// 실내 바닥 쪽에 얇은 안개(빛줄기가 보이게)
+	if (auto* Fog = World->SpawnActor<AExponentialHeightFog>())
+	{
+		auto* F = Fog->GetComponent();
+		F->SetFogDensity(0.02f);
+		F->SetVolumetricFog(true);
+		F->SetFogInscatteringColor(FLinearColor(0.25f, 0.2f, 0.18f));
+	}
 }
 
 void AInnGameMode::BeginPlay()

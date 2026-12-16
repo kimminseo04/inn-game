@@ -7,7 +7,7 @@ raw = os.path.join(root, "RawTextures")
 at = unreal.AssetToolsHelpers.get_asset_tools()
 lib = unreal.EditorAssetLibrary
 mel = unreal.MaterialEditingLibrary
-TILE = {"Frame": 120.0, "Cedar": 120.0, "Honey": 120.0, "Rock": 160.0, "Plum": 80.0, "Brass": 60.0}
+TILE = {"Wallpaper": 60.0, "Frame": 120.0, "Cedar": 120.0, "Honey": 120.0, "Rock": 160.0, "Plum": 80.0, "Brass": 60.0}
 METAL = {"Brass"}
 
 def imp(path, dest):
@@ -52,6 +52,24 @@ def master():
     mel.recompile_material(m); lib.save_asset(path)
     return m
 
+def plain():
+    # 색 파라미터만 있는 기본 재질: 물·놋쇠·천 같은 작은 소품의 체크무늬를 없앤다
+    path = "/Game/Materials/M_InnColor"
+    if lib.does_asset_exist(path):
+        m = unreal.load_asset(path); mel.delete_all_material_expressions(m)
+    else:
+        m = at.create_asset("M_InnColor", "/Game/Materials", unreal.Material, unreal.MaterialFactoryNew())
+    c = mel.create_material_expression(m, unreal.MaterialExpressionVectorParameter, -400, 0)
+    c.set_editor_property("parameter_name", "Color")
+    c.set_editor_property("default_value", unreal.LinearColor(0.5, 0.4, 0.3, 1))
+    r = mel.create_material_expression(m, unreal.MaterialExpressionConstant, -400, 200)
+    r.set_editor_property("r", 0.55)
+    mel.connect_material_property(c, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    m.set_editor_property("used_with_instanced_static_meshes", True)
+    mel.recompile_material(m); lib.save_asset(path)
+
+plain()
 if os.path.isdir(raw):
     base = master()
     for name in sorted(os.listdir(raw)):

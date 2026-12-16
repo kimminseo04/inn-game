@@ -12,6 +12,9 @@ void AInnLayout::BeginPlay()
 	UStaticMesh* Round = LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	if (!Round) return;
 	auto* Base = Cube->GetMaterial(0);
+	// 색만 바꾸는 기본 재질(/Game/Materials/M_InnColor, make_materials.py가 만듦). 없으면 큐브 재질(체크무늬)
+	if (auto* Plain = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_InnColor.M_InnColor"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+		Base = Plain;
 	if (!Base) return;
 	enum EFinish { Frame, Cedar, Honey, Amber, Brass, Jade, Blue, Rose, Milk, Rock, Petal, Plum, Count };
 	const FColor Palette[] = {
@@ -33,6 +36,30 @@ void AInnLayout::BeginPlay()
 		return Mat;
 	};
 	Blocks->SetMaterial(0,Tint(Frame));
+	// 벽: 아래 1m는 짙은 나무 판벽, 위는 붉은 잔무늬 벽지(GPT 피드백). 바닥·보는 그대로.
+	UInstancedStaticMeshComponent* Paper = nullptr;
+	if (auto* WallMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/MI_Wallpaper.MI_Wallpaper"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+	{
+		Paper = NewObject<UInstancedStaticMeshComponent>(this);
+		Paper->SetupAttachment(Blocks);
+		Paper->SetStaticMesh(Cube);
+		Paper->SetMaterial(0, WallMat);
+		Paper->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Paper->RegisterComponent();
+		const int32 N = Blocks->GetInstanceCount();
+		for (int32 I = 0; I < N; ++I)
+		{
+			FTransform T; Blocks->GetInstanceTransform(I, T, false);
+			const FVector S = T.GetScale3D() * 100.f, P = T.GetLocation();
+			const bool bWall = S.Z > 150.f && FMath::Min(S.X, S.Y) <= WallThickness + 1.f;
+			if (!bWall) continue;
+			const float Bottom = P.Z - S.Z * 0.5f, Split = Bottom + 100.f;
+			const float Top = P.Z + S.Z * 0.5f;
+			// 벽지는 벽 양면에 1cm 바깥으로 씌운다(충돌은 원래 벽이 맡음)
+			const FVector Skin(S.X + (S.X <= WallThickness + 1.f ? 2.f : 0.f), S.Y + (S.Y <= WallThickness + 1.f ? 2.f : 0.f), Top - Split);
+			Paper->AddInstance(FTransform(FRotator::ZeroRotator, FVector(P.X, P.Y, (Split + Top) * 0.5f), Skin / 100.f));
+		}
+	}
 	// Batches share geometry and materials. All movement collision stays on Blocks.
 	UInstancedStaticMeshComponent* Batches[Count][2] = {};
 	auto Piece = [&](EFinish K,FVector Center,FVector Size,bool Oval=false)
@@ -65,10 +92,10 @@ void AInnLayout::BeginPlay()
 		Light->SetupAttachment(Blocks);
 		Light->SetMobility(EComponentMobility::Movable);
 		Light->SetRelativeLocation(P-FVector(0,0,43));
-		Light->SetLightColor(FLinearColor(1,.64f,.36f));
+		Light->SetLightColor(FLinearColor(1,.78f,.58f));   // 누런 사우나 느낌을 줄임
 		Light->SetAttenuationRadius(820.f);
 		Light->SetIntensity(4800.f);
-		Light->SetCastShadows(false);
+		Light->SetCastShadows(true);
 		Light->RegisterComponent();
 	};
 	FRandomStream Grain(1042);
