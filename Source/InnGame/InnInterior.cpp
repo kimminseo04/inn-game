@@ -95,7 +95,7 @@ void AInnLayout::BeginPlay()
 		Light->SetLightColor(FLinearColor(1,.78f,.58f));   // 누런 사우나 느낌을 줄임
 		Light->SetAttenuationRadius(820.f*FMath::Sqrt(Bright));
 		Light->SetIntensity(4800.f*Bright);
-		Light->SetCastShadows(true);
+		Light->SetCastShadows(Bright >= 3.f);   // 내장 그래픽(Iris Xe): 그림자는 홀의 큰 등불만 (점광 그림자 = 6면 렌더)
 		Light->RegisterComponent();
 	};
 	FRandomStream Grain(1042);

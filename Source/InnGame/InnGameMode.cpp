@@ -63,7 +63,7 @@ void AInnGameMode::InitGame(const FString& MapName, const FString& Options, FStr
 		Haze = Fog;
 		auto* F = Fog->GetComponent();
 		F->SetFogDensity(0.02f);
-		F->SetVolumetricFog(true);
+		F->SetVolumetricFog(false);   // 내장 그래픽에선 볼류메트릭 안개가 너무 무겁다(16fps 원인 중 하나)
 		F->SetFogInscatteringColor(FLinearColor(0.25f, 0.2f, 0.18f));
 	}
 	// 낮과 밤이 계속 번갈아 온다 (밤 = 공포, 요괴가 쫓아옴)
