@@ -4,6 +4,8 @@
 #include "InnMotion.generated.h"
 
 class UStaticMeshComponent;
+class USkeletalMeshComponent;
+class UAnimSequence;
 
 // Temporary articulated volumes for movement tests before skeletal art is approved.
 UCLASS()
@@ -17,7 +19,14 @@ public:
 	float ModelYaw = -90.f;
 	virtual void BeginPlay() override;
 	virtual void TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Fn) override;
+	// 뼈대 모델: Greet / Talk 를 한 번 재생 (대화 시작 때 부른다)
+	void PlayOnce(FName Act);
 private:
+	bool TryRig(const FString& File, float Floor);
+	UPROPERTY() TObjectPtr<USkeletalMeshComponent> Rig;
+	UPROPERTY() TMap<FName, TObjectPtr<UAnimSequence>> Anims;
+	FName Current;
+	float OnceLeft = 0;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Parts;
 	float Phase = 0;
 	float Time = 0;

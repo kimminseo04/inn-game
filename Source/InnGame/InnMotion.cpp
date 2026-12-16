@@ -5,6 +5,9 @@
 #include "GameFramework/Actor.h"
 #include "GameFramework/Character.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Animation/AnimSequence.h"
 
 UInnMotion::UInnMotion()
 {
@@ -16,6 +19,12 @@ void UInnMotion::BeginPlay()
 {
 	Super::BeginPlay();
 	bBath = Role=="Reed" || Role=="Stone" || Role=="Petal";
+	{
+		const FString File = Role.IsNone() ? TEXT("player") : Role.ToString().ToLower();
+		float Floor = 80.f;
+		if (auto* C = Cast<ACharacter>(GetOwner())) Floor = C->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+		if (TryRig(File, Floor)) return;
+	}
 	// 원화 기반 모델(/Game/Models, Blender로 만든 glb를 가져온 것)이 있으면 그것을 쓴다.
 	{
 		const FString File = Role.IsNone() ? TEXT("player") : Role.ToString().ToLower();
@@ -72,6 +81,17 @@ void UInnMotion::BeginPlay()
 void UInnMotion::TickComponent(float Dt,ELevelTick Type,FActorComponentTickFunction* Fn)
 {
 	Super::TickComponent(Dt,Type,Fn);
+	if (Rig)
+	{
+		// 속도에 맞춰 서기/걷기/뛰기, 발이 미끄러지지 않게 재생 속도를 맞춘다
+		if (OnceLeft > 0) { OnceLeft -= Dt; return; }
+		const float Speed = GetOwner()->GetVelocity().Size2D();
+		const FName Want = Speed < 15.f ? FName("Idle") : Speed < 300.f ? FName("Walk") : FName("Run");
+		UAnimSequence* S = Anims.FindRef(Want);
+		if (S && Want != Current) { Rig->PlayAnimation(S, true); Current = Want; }
+		if (S) Rig->SetPlayRate(Want == "Walk" ? Speed/210.f : Want == "Run" ? Speed/420.f : 1.f);
+		return;
+	}
 	if (Parts.Num()!=8) return;
 	Time += Dt;
 	const float Speed = GetOwner()->GetVelocity().Size2D();
@@ -107,5 +127,35 @@ void UInnMotion::TickComponent(float Dt,ELevelTick Type,FActorComponentTickFunct
 		Limb(K,Hip+FVector(0,Side*(Role=="Boat"?32:22),47),Arm,53);
 		const FVector Knee = Limb(K+1,Hip+FVector(0,9*Side,0),28*Swing+14*Step,40);
 		Limb(K+2,Knee,28*Swing-38*Step,36);
+	}
+}
+
+// /Game/Rigs/<name>/SK + Idle/Walk/Run/Greet/Talk (tools/blender/rig.py → Tools/ue/import_models.py)
+bool UInnMotion::TryRig(const FString& File, float Floor)
+{
+	const FString Dir = FString::Printf(TEXT("/Game/Rigs/%s/"), *File);
+	auto* Mesh = LoadObject<USkeletalMesh>(nullptr, *(Dir + TEXT("SK.SK")), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!Mesh) return false;
+	for (const TCHAR* A : {TEXT("Idle"), TEXT("Walk"), TEXT("Run"), TEXT("Greet"), TEXT("Talk")})
+		if (auto* S = LoadObject<UAnimSequence>(nullptr, *(Dir + A + TEXT(".") + A), nullptr, LOAD_NoWarn | LOAD_Quiet))
+			Anims.Add(A, S);
+	Rig = NewObject<USkeletalMeshComponent>(GetOwner());
+	Rig->SetupAttachment(GetOwner()->GetRootComponent());
+	Rig->SetSkeletalMesh(Mesh);
+	Rig->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Rig->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+	Rig->SetRelativeLocationAndRotation(FVector(0, 0, -Floor), FRotator(0, ModelYaw, 0));
+	Rig->RegisterComponent();
+	Current = NAME_None;
+	return true;
+}
+
+void UInnMotion::PlayOnce(FName Act)
+{
+	if (!Rig) return;
+	if (auto* S = Anims.FindRef(Act))
+	{
+		Rig->PlayAnimation(S, false);
+		Current = Act; OnceLeft = S->GetPlayLength();
 	}
 }

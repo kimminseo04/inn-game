@@ -209,7 +209,10 @@ void AInnCharacter::OnInteract()
 	if (!I) return;
 
 	if (AInnHUD* HUD = GetInnHUD()) HUD->SetPrompt(FText::GetEmpty());
+	const bool bFirst = !Talking;
 	const bool bContinues = I->Interact(this);
+	// 뼈대 모델이면 말 걸 때 인사, 이어지는 대사마다 말하기 동작
+	if (UInnMotion* M = Target->FindComponentByClass<UInnMotion>()) M->PlayOnce(bFirst ? FName("Greet") : FName("Talk"));
 	Talking = bContinues ? Target : nullptr;
 }
 
