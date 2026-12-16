@@ -247,7 +247,8 @@ void UInnMotion::GreetAround(AActor* From, float Radius)
 
 bool UInnMotion::Hunt(float Dt)
 {
-	if (AInnDayNight::Night() < 0.5f) { Alert = 0; return false; }
+	// 신분이 드러나면 낮에도 쫓는다
+	if (AInnDayNight::Night() < 0.5f && !AInnDayNight::bExposed) { Alert = 0; Search = 0; return false; }
 	AActor* Me = GetOwner();
 	ACharacter* Player = Cast<ACharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
 	if (!Player) return false;
@@ -265,17 +266,35 @@ bool UInnMotion::Hunt(float Dt)
 		FHitResult Hit; FCollisionQueryParams Q2; Q2.AddIgnoredActor(Me); Q2.AddIgnoredActor(Player);
 		bSee = !GetWorld()->LineTraceSingleByChannel(Hit, P + FVector(0,0,60), Q + FVector(0,0,40), ECC_Visibility, Q2);
 	}
-	Alert = FMath::Clamp(Alert + (bSee ? Dt*1.5f : -Dt*0.35f), 0.f, 1.f);
-	if (Alert <= 0.05f)
+	Alert = FMath::Clamp(Alert + (bSee ? Dt*1.5f : -Dt*0.25f), 0.f, 1.f);
+	if (bSee) { LastSeen = Q; Search = 6.f; }
+	else Search -= Dt;
+	if (Alert <= 0.05f && Search <= 0.f)
 	{
 		NpcSpeed = FMath::FInterpTo(NpcSpeed, 0.f, Dt, 4.f);
-		return false;   // 못 봤으면 평소처럼 서성인다 (밤엔 더 멀리)
+		return false;   // 못 봤으면 평소처럼 서성인다
 	}
-	const float V = Alert > 0.6f ? 250.f : 90.f;   // 주인공 걷기 210, 뛰기 420: 뛰면 도망칠 수 있다
-	FHitResult Hit;
-	Me->SetActorLocation(P + To * V * Dt, true, &Hit);
-	Me->SetActorRotation(FMath::RInterpTo(Me->GetActorRotation(), FRotator(0, To.Rotation().Yaw, 0), Dt, 6.f));
-	NpcSpeed = V;
-	if (Dist < 85.f) { AInnDayNight::Caught(Player); Alert = 0; }
+	// 보이면 주인공에게, 놓쳤으면 마지막으로 본 곳으로
+	const FVector Target = bSee ? Q : LastSeen;
+	const FVector Dir = (Target - P).GetSafeNormal2D();
+	const float V = bSee && Alert > 0.6f ? 250.f : 120.f;   // 주인공 걷기 210, 뛰기 420
+	if (FVector::Dist2D(Target, P) > 30.f) Step(Dir, V, Dt);
+	else if (!bSee) Me->AddActorWorldRotation(FRotator(0, 90.f*Dt, 0));   // 두리번거린다
+	if (Dist < 85.f && bSee) { AInnDayNight::Caught(Player); Alert = 0; Search = 0; }
 	return true;
+}
+
+void UInnMotion::Step(const FVector& Dir, float V, float Dt)
+{
+	AActor* Me = GetOwner();
+	FHitResult Hit;
+	Me->SetActorLocation(Me->GetActorLocation() + Dir * V * Dt, true, &Hit);
+	if (Hit.bBlockingHit)
+	{
+		// 벽을 따라 미끄러진다
+		const FVector Slide = FVector::VectorPlaneProject(Dir, Hit.ImpactNormal).GetSafeNormal2D();
+		Me->SetActorLocation(Me->GetActorLocation() + Slide * V * Dt, true);
+	}
+	Me->SetActorRotation(FMath::RInterpTo(Me->GetActorRotation(), FRotator(0, Dir.Rotation().Yaw, 0), Dt, 6.f));
+	NpcSpeed = V;
 }

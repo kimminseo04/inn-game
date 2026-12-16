@@ -10,6 +10,7 @@
 
 float AInnDayNight::NightNow = 0.f;
 TWeakObjectPtr<AInnDayNight> AInnDayNight::Instance;
+bool AInnDayNight::bExposed = false;
 
 AInnDayNight::AInnDayNight() { PrimaryActorTick.bCanEverTick = true; }
 
@@ -89,5 +90,13 @@ void AInnDayNight::Caught(AActor* Player)
 	AInnDayNight* Me = Instance.Get();
 	if (!Me || !Player) return;
 	Player->TeleportTo(Me->SafeSpot, Player->GetActorRotation());
-	Say(Me, TEXT("붙잡혔다… 정신을 차려 보니 현관이다."), 3.f);
+	if (bExposed) Say(Me, TEXT("……너, 여관의 것이 아니었구나.  (마지막으로 숨었던 곳에서 다시)"), 4.f);
+	else Say(Me, TEXT("\"숙소로 돌아가.\" 요괴가 너를 현관에 내던졌다. 아직 들키진 않았다."), 4.f);
+}
+
+void AInnDayNight::Expose(UObject* Ctx)
+{
+	if (bExposed) return;
+	bExposed = true;
+	Say(Ctx, TEXT("……너, 여관의 것이 아니었구나."), 5.f);
 }
