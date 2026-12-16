@@ -64,15 +64,17 @@ void AInnDayNight::Tick(float Dt)
 		S.WhiteTemp = FMath::Lerp(7200.f, 10500.f, NightNow);                 // 밤: 푸르고 차갑게
 		const float Sat = FMath::Lerp(0.92f, 0.55f, NightNow);
 		S.ColorSaturation = FVector4(Sat, Sat, Sat, 1.f);
-		S.bOverride_AutoExposureBias = true; S.AutoExposureBias = FMath::Lerp(0.f, -1.3f, NightNow);
-		S.VignetteIntensity = FMath::Lerp(0.35f, 0.8f, NightNow);
+		S.bOverride_AutoExposureBias = true; S.AutoExposureBias = FMath::Lerp(0.f, -0.45f, NightNow);   // PC 테스트: -1.3은 새까매서 플레이 불가
+		S.VignetteIntensity = FMath::Lerp(0.35f, 0.7f, NightNow);
+		// 밤에도 어둠 속 윤곽은 보이게: 노출이 너무 내려가지 않게 바닥을 받친다
+		S.AutoExposureMinBrightness = FMath::Lerp(0.6f, 0.25f, NightNow);
 		S.bOverride_FilmGrainIntensity = true; S.FilmGrainIntensity = FMath::Lerp(0.f, 0.35f, NightNow);
 	}
 	if (Fog)
 	{
 		auto* F = Fog->GetComponent();
 		F->SetFogDensity(FMath::Lerp(0.02f, 0.06f, NightNow));
-		F->SetFogInscatteringColor(FMath::Lerp(FLinearColor(0.25f,0.2f,0.18f), FLinearColor(0.04f,0.06f,0.1f), NightNow));
+		F->SetFogInscatteringColor(FMath::Lerp(FLinearColor(0.25f,0.2f,0.18f), FLinearColor(0.09f,0.12f,0.2f), NightNow));
 	}
 	// 등불: 밤엔 어둡고 붉게, 가끔 깜빡인다
 	Flicker += Dt;
@@ -80,7 +82,7 @@ void AInnDayNight::Tick(float Dt)
 	{
 		UPointLightComponent* L = Lp.L.Get(); if (!L) continue;
 		const float Wobble = 1.f - NightNow * 0.5f * FMath::Max(0.f, FMath::Sin(Flicker*7.f + Lp.Seed) * FMath::Sin(Flicker*2.3f + Lp.Seed*3.f));
-		L->SetIntensity(Lp.Base * FMath::Lerp(1.f, 0.3f, NightNow) * Wobble);
+		L->SetIntensity(Lp.Base * FMath::Lerp(1.f, 0.6f, NightNow) * Wobble);
 		L->SetLightColor(FMath::Lerp(Lp.Color, FLinearColor(1.f, 0.35f, 0.25f), NightNow * 0.7f));
 	}
 }
@@ -99,4 +101,11 @@ void AInnDayNight::Expose(UObject* Ctx)
 	if (bExposed) return;
 	bExposed = true;
 	Say(Ctx, TEXT("……너, 여관의 것이 아니었구나."), 5.f);
+}
+
+void AInnDayNight::Skip()
+{
+	AInnDayNight* Me = Instance.Get(); if (!Me) return;
+	const float Cycle = Me->DaySeconds + Me->NightSeconds;
+	Me->Clock = IsNight() ? Cycle - Me->FadeSeconds : Me->DaySeconds - Me->FadeSeconds;
 }

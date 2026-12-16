@@ -24,10 +24,10 @@ public:
 
 	// 상호작용 대상을 찾는 거리(cm)
 	UPROPERTY(EditAnywhere, Category = "Inn")
-	float InteractRange = 180.f;
+	float InteractRange = 260.f;
 	float WalkSpeed = 210.f;
 	float RunSpeed = 420.f;
-	float MouseSensitivity = 0.8f;
+	float MouseSensitivity = 0.32f;   // 1인칭: 3인칭보다 낮게
 
 protected:
 	virtual void BeginPlay() override;
@@ -68,5 +68,7 @@ private:
 	UPROPERTY(EditAnywhere, Category="Inn") float EyeHeight = 64.f;       // 캡슐 중심 기준(키 약 160cm)
 	UPROPERTY(EditAnywhere, Category="Inn") float CrouchEyeHeight = 50.f;
 	float BobPhase = 0.f;
+	TWeakObjectPtr<AActor> LastClosed; float ClosedAt = -10.f;   // 대화를 닫은 직후 같은 E로 다시 열리지 않게
+	void SkipTime();
 	UPROPERTY() TObjectPtr<AActor> Talking;
 };

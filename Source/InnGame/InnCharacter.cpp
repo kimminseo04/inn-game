@@ -16,6 +16,7 @@
 #include "InputModifiers.h"
 #include "InnCase.h"
 #include "InnMotion.h"
+#include "InnDayNight.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "InnLedger.h"
 #include "InnTalkable.h"
@@ -83,6 +84,7 @@ void AInnCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 	Input->BindKey(EKeys::Enter, IE_Pressed, this, &AInnCharacter::OnSubmit);
 	Input->BindKey(EKeys::R, IE_Pressed, this, &AInnCharacter::OnRetry);
 	Input->BindKey(EKeys::G, IE_Pressed, this, &AInnCharacter::OnGreet);
+	Input->BindKey(EKeys::N, IE_Pressed, this, &AInnCharacter::SkipTime);
 	Input->BindKey(EKeys::LeftControl, IE_Pressed, this, &AInnCharacter::CrouchOn);
 	Input->BindKey(EKeys::LeftControl, IE_Released, this, &AInnCharacter::CrouchOff);
 
@@ -177,8 +179,8 @@ AActor* AInnCharacter::FindInteractable() const
 			A->GetActorLocation()+FVector(0,0,35), ECC_Visibility, Query)) continue;
 		// 앞에 있고 가까운 대상을 고른다.
 		// 1인칭: 화면 가운데 쪽에 있고 가까운 대상을 고른다.
-		const float Aim = FVector::DotProduct(Fwd, (A->GetActorLocation() - Camera->GetComponentLocation()).GetSafeNormal());
-		if (Aim < 0.75f) continue;
+		const float Aim = FVector::DotProduct(Fwd, (A->GetActorLocation() + FVector(0,0,40) - Camera->GetComponentLocation()).GetSafeNormal());
+		if (Aim < 0.6f) continue;
 		const float Score = 2.f*Aim - Dist / InteractRange;
 		if (Score > BestScore) { BestScore = Score; Best = A; }
 	}
@@ -220,6 +222,7 @@ void AInnCharacter::OnInteract()
 {
 	if (GetInnHUD() && GetInnHUD()->IsNotebookOpen()) return;
 	AActor* Target = Talking ? Talking.Get() : Focus.Get();
+	if (!Talking && Target == LastClosed.Get() && GetWorld()->GetTimeSeconds() - ClosedAt < 0.5f) return;
 	IInnInteractable* I = Cast<IInnInteractable>(Target);
 	if (!I) return;
 
@@ -228,6 +231,7 @@ void AInnCharacter::OnInteract()
 	const bool bContinues = I->Interact(this);
 	// 뼈대 모델이면 말 걸 때 인사, 이어지는 대사마다 말하기 동작
 	if (UInnMotion* M = Target->FindComponentByClass<UInnMotion>()) M->PlayOnce(bFirst ? FName("Greet") : FName("Talk"));
+	if (!bContinues) { LastClosed = Target; ClosedAt = GetWorld()->GetTimeSeconds(); }
 	Talking = bContinues ? Target : nullptr;
 }
 
@@ -235,7 +239,16 @@ void AInnCharacter::OnInteract()
 void AInnCharacter::CrouchOn() { Crouch(); }
 void AInnCharacter::CrouchOff() { UnCrouch(); }
 
-void AInnCharacter::OnGreet() { UInnMotion::GreetAround(this); }
+void AInnCharacter::OnGreet()
+{
+	UInnMotion::GreetAround(this);
+	if (AInnHUD* H = GetInnHUD()) H->Toast(FText::FromString(TEXT("고개 숙여 인사했다.")), 1.5f);
+	// 1인칭: 인사할 때 시선이 살짝 아래로
+	AddControllerPitchInput(6.f);
+}
+
+// 시험용: N = 낮/밤 바로 넘기기 (콘솔이 안 먹는 패키징판에서도)
+void AInnCharacter::SkipTime() { AInnDayNight::Skip(); }
 
 void AInnCharacter::RunOn() { GetCharacterMovement()->MaxWalkSpeed = RunSpeed; }
 void AInnCharacter::RunOff() { GetCharacterMovement()->MaxWalkSpeed = WalkSpeed; }

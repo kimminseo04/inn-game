@@ -29,6 +29,7 @@ public:
 	// 위장 상태: 평소 밤엔 "규칙을 어긴 직원"으로 붙잡힌다. 신분이 드러나면(Exposed) 친숙한 요괴들도 사냥한다.
 	static bool bExposed;
 	static void Expose(UObject* Ctx);
+	static void Skip();   // 다음 낮/밤 직전으로 시계를 넘긴다
 
 	virtual void BeginPlay() override;
 	virtual void Tick(float Dt) override;
