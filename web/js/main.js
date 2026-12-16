@@ -162,11 +162,15 @@ function updateCamera(dt) {
 
 // ------------------------------------------------------------------ 조사·대화 (다가가서 E)
 let focus = null, lastClosed = null, closedAt = 0, clock = 0;
+function available(t) {
+  return (!t.nightOnly || isNight()) && (!t.minStage || game.case.stage() >= t.minStage);
+}
+
 function findFocus() {
   const fwd = new THREE.Vector3(); camera.getWorldDirection(fwd);
   let best = null, bestScore = -3;
   for (const t of talkables) {
-    if (t.nightOnly && game.night < .5) continue;   // 밤에만 보이는 단서
+    if (!available(t)) continue;   // 밤에만 보이는 단서
     const at = t.npc ? t.npc.root.position.clone().setY(t.npc.root.position.y + 1.0) : t.pos;
     const flat = Math.hypot(at.x - player.pos.x, at.z - player.pos.z);
     if (flat > RANGE || Math.abs(at.y - (player.pos.y + 1)) > 2) continue;
@@ -182,7 +186,7 @@ function findFocus() {
 function interact() {
   if (ui.book) return;
   const t = game.talking || focus;
-  if (!t || (!game.talking && t === lastClosed && clock - closedAt < .5)) return;
+  if (!t || !available(t) || (!game.talking && t === lastClosed && clock - closedAt < .5)) return;
   ui.prompt('');
   const first = !game.talking;
   t.idx++;
@@ -345,7 +349,7 @@ function frame(now) {
   // 숨었던 곳 = 다시 시작할 곳
   if (player.crouch && game.hiddenAt(player.pos)) safe.copy(player.pos);
   if (!game.talking) { focus = findFocus(); ui.prompt(focus ? focus.name : ''); }
-  else if (Math.hypot(player.pos.x - game.talking.pos.x, player.pos.z - game.talking.pos.z) > RANGE + 1.5) { game.talking.idx = -1; game.talking = null; ui.clearSub(); }
+  else if (!available(game.talking) || Math.hypot(player.pos.x - game.talking.pos.x, player.pos.z - game.talking.pos.z) > RANGE + 1.5) { game.talking.idx = -1; game.talking = null; ui.clearSub(); }
   ui.tick(dt);
   renderer.render(scene, camera);
   frames++; fpsT += (now - (frame.prev || now)) / 1000; frame.prev = now;
