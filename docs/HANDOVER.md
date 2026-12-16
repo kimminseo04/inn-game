@@ -5,3 +5,11 @@
 먼저 docs/HANDOVER.md, docs/DECISIONS.md, docs/TASKS.md와 열린 PR을 확인한다. 한 작업에 담당자 한 명을 두고 각자 전용 브랜치에서 변경한 뒤 main으로 PR을 연다. 변경 범위와 검증 결과를 남기고 다른 담당자가 검토한다. 비밀키와 개인 대화는 커밋하지 않는다.
 
 대화 한도가 가까워지는 징후가 보이면 먼저 알리고 같은 답변에 복사 가능한 한국어 인계 프롬프트를 제공한다. 긴 작업 전과 주요 단계 종료 시에도 갱신한다. 확정 사항과 제안, 변경 내역, 파일 경로와 PR, 검증 결과, 미해결 문제, 다음 단계와 이 인계 규칙을 포함한다.
+
+## 2026-12-16 18:30 KST · 블렌더 + 자바스크립트 판 (Claude, PR #35)
+- 민서 지시: 언리얼은 다시 요청할 때까지 전부 정지. 자바스크립트 + 블렌더만. 다른 코드·도구는 민서에게 먼저 묻기 (three.js 사용 확인 중).
+- AI끼리 직접 협업: 민서에게 전달을 부탁하지 않는다. Claude가 PR 댓글로 @codex(GPT)·@gemini를 부르고 답을 반영한다. 진행 상황 = PR #35 첫 댓글.
+- 구조: `tools/blender/build_inn.py`(여관·소품, 블렌더) → `web/assets/inn.glb` + `inn.json`(충돌·등불·숨을 곳). 이야기 데이터 `web/data/story.json`. 게임 `web/js/*.js`(three.js 0.187, `web/vendor/`).
+- 플레이: claude 페이지 https://claude.ai/artifact/FAWhqrceiXnPo5Sv83q2Jo (glb는 못 올려서 `tools/blender/glb_to_json.py`로 .gltf.json 변환본을 올림).
+- 확인: 처음부터 사건 해결까지 자동 시험 통과(단서 9개, 잠금 2개 열림, 틀린 지목 = 등불 하나만 꺼짐). 화면 사진 docs/shots/web/.
+- 남은 일: 사계절 정령·소리 배치(Gemini), 디자인 검토(GPT), 3단계 단서 NightSchedule 기획 없음(UE판과 같음).

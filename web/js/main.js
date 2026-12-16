@@ -11,7 +11,9 @@ const DAY = 360, NIGHT = 240, FADE = 20;
 const LIGHTS = 8;                                       // 동시에 켜는 등불 빛 (Iris Xe 성능)
 
 const canvas = document.getElementById('view');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
+catch (e) { document.getElementById('load').textContent = '이 브라우저에서 3D 화면(WebGL)을 켤 수 없어요. 크롬이나 엣지 최신판으로 열어 주세요.'; throw e; }
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
