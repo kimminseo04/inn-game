@@ -62,14 +62,14 @@ game.hiddenAt = q => hides.some(b => b.containsPoint(q.clone().setY(q.y + .5)));
 // 잠금: 단계가 되기 전까지 길을 막는 금줄 (UE판 AInnGate)
 const ropeMat = new THREE.MeshStandardMaterial({ color: 0x80140c, roughness: .6, emissive: 0x200000 });
 const gates = story.gates.map(gd => {
-  const c = ue(gd.at[0], gd.at[1], 0), sx = gd.size[1] / 100, sz = gd.size[0] / 100;
-  const box = world.add([c.x - sx / 2, 0, c.z - sz / 2, c.x + sx / 2, 3.2, c.z + sz / 2], 'gate');
+  const c = ue(gd.at[0], gd.at[1], gd.floor || 0), sx = gd.size[1] / 100, sz = gd.size[0] / 100;
+  const box = world.add([c.x - sx / 2, c.y, c.z - sz / 2, c.x + sx / 2, c.y + 3.2, c.z + sz / 2], 'gate');
   const rope = new THREE.Mesh(new THREE.BoxGeometry(Math.max(sx, .05), .05, Math.max(sz, .05)), ropeMat);
-  rope.position.set(c.x, .95, c.z); scene.add(rope);
+  rope.position.set(c.x, c.y + .95, c.z); scene.add(rope);
   const tags = [];
   for (let i = -1; i <= 1; i += 2) {
     const t = new THREE.Mesh(new THREE.PlaneGeometry(.12, .3), new THREE.MeshStandardMaterial({ color: 0xf2e6c8, side: THREE.DoubleSide }));
-    t.position.set(c.x + (sx > sz ? i * sx / 4 : 0), .78, c.z + (sz > sx ? i * sz / 4 : 0)); scene.add(t); tags.push(t);
+    t.position.set(c.x + (sx > sz ? i * sx / 4 : 0), c.y + .78, c.z + (sz > sx ? i * sz / 4 : 0)); scene.add(t); tags.push(t);
   }
   return { ...gd, c, box, rope, tags, said: -10, open: false };
 });
@@ -215,7 +215,8 @@ function interact() {
   if (t.lure && !first) {                                  // 5단계: 가짜 목소리에 대답하면 등불 하나 (정답은 알려 주지 않음)
     t.idx = -1; ui.clearSub(); game.talking = null; lastClosed = t; closedAt = clock;
     game.case.lanterns = Math.max(0, game.case.lanterns - 1);
-    ui.toast('대답하는 순간 목소리가 낯선 웃음으로 바뀌었다. 등불 하나가 꺼졌다.', 4);
+    if (t.fall) { player.pos.set(...t.fall); player.vy = 0; }       // 7단계 종루: 1층으로 추락
+    ui.toast(t.fall ? '대답하는 순간 발밑이 꺼졌다. 1층으로 떨어졌다. 등불 하나가 꺼졌다.' : '대답하는 순간 목소리가 낯선 웃음으로 바뀌었다. 등불 하나가 꺼졌다.', 4);
     return;
   }
   if (t.idx >= t.lines.length) {
@@ -375,7 +376,7 @@ function frame(now) {
   if (!game.case.finished() && !ui.inInterlude) movePlayer(dt);
   updateCamera(dt);
   dayNight(dt);
-  for (const n of game.npcs) n.update(dt);
+  for (const n of game.npcs) { if (n.place.minStage) n.root.visible = game.case.stage() >= n.place.minStage; if (n.root.visible) n.update(dt); }
   steamPuffs(dt); updateFlood(dt);
   // 잠금
   const stage = game.case.stage();

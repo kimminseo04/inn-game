@@ -116,6 +116,18 @@
    "title": "목교 통행 규칙",
    "note": "수위가 50cm를 넘으면 목교 통행을 금한다.",
    "_from": "Gemini PR #35 6단계"
+  },
+  {
+   "id": "HandClap",
+   "title": "세 번의 박수",
+   "note": "세 번 울리면 그들의 발소리가 멈춘다.",
+   "_from": "Gemini PR #35 7단계"
+  },
+  {
+   "id": "TrueVoice",
+   "title": "진짜 목소리",
+   "note": "가짜의 울음은 진짜 종소리를 흉내 내지 못한다.",
+   "_from": "Gemini PR #35 7단계"
   }
  ],
  "contradictions": [
@@ -288,6 +300,19 @@
    ],
    "stage": 6,
    "why": "종루로 오르는 길이 아직 닫혀 있다."
+  },
+  {
+   "at": [
+    1645,
+    4880
+   ],
+   "floor": 2,
+   "size": [
+    150,
+    20
+   ],
+   "stage": 7,
+   "why": "종루 밖 수문으로 가는 문이 아직 열리지 않는다."
   }
  ],
  "start": [
@@ -692,6 +717,74 @@
     "규칙이 적힌 판자 글씨가 물에 젖어 흐릿하다."
    ],
    "_from": "Gemini PR #35 6단계"
+  },
+  {
+   "at": [
+    1700,
+    4500
+   ],
+   "floor": 1,
+   "name": "2층 문 앞 글씨",
+   "grant": "HandClap",
+   "minStage": 6,
+   "prop": false,
+   "lines": [
+    "세 번 울리면 그들의 발소리가 멈춘다.",
+    "메아리가 흩어지기 전에 문을 열어라."
+   ],
+   "_from": "Gemini PR #35 7단계"
+  },
+  {
+   "at": [
+    1550,
+    4400
+   ],
+   "floor": 1,
+   "name": "소리의 목소리",
+   "lure": true,
+   "fall": [
+    45.5,
+    0.05,
+    -16.45
+   ],
+   "minStage": 6,
+   "prop": false,
+   "lines": [
+    "언니… 나 여기 있어. 대답해 줘."
+   ],
+   "_from": "Gemini PR #35 7단계: 섞여 들리는 가짜 음성에 대답하면 1층으로 추락, 등불 -1"
+  },
+  {
+   "at": [
+    1550,
+    4650
+   ],
+   "floor": 2,
+   "name": "종 아래",
+   "grant": "TrueVoice",
+   "minStage": 6,
+   "prop": false,
+   "lines": [
+    "가짜의 울음은 진짜 종소리를 흉내 내지 못한다.",
+    "네가 기억하는 그날 밤의 목소리로 대답하라."
+   ],
+   "_from": "Gemini PR #35 7단계"
+  },
+  {
+   "at": [
+    1750,
+    4550
+   ],
+   "floor": 2,
+   "name": "소리",
+   "who": "Sori",
+   "stay": true,
+   "minStage": 7,
+   "lines": [
+    "…언니?",
+    "언니, 나 수영 못하잖아."
+   ],
+   "_from": "stages.md 7단계 재회. 대사는 stages.md 4단계 기억 문장"
   }
  ],
  "market": {

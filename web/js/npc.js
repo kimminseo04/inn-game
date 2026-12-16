@@ -11,7 +11,7 @@ export class Npc {
     this.root = gltf.scene; this.root.position.copy(pos);
     this.home = pos.clone(); this.goal = pos.clone();
     this.bath = !!place.bath;
-    this.wanders = !this.bath && this.role !== 'Stone';
+    this.wanders = !this.bath && !place.stay && this.role !== 'Stone';
     this.spirit = !NOT_SPIRIT.has(this.role);
     this.mixer = new THREE.AnimationMixer(this.root);
     this.acts = {};
