@@ -44,7 +44,7 @@ export class UI {
     if (!this.book) return;
     const c = this.g.case, talk = this.g.talking;
     $('book-title').textContent = this.accusing
-      ? `${talk ? talk.name : ''}에게 내밀 증거    ${this.selected.length} / ${c.d.required.length}` : '천등여관    /    야간 접수부';
+      ? `${talk ? talk.name : ''}에게 내밀 증거    ${this.selected.length}개 고름` : '천등여관    /    야간 접수부';
     $('book-lamps').textContent = `등불 ${c.lanterns}    M 덮기`;
     $('book-list').innerHTML = c.order.map((id, i) => {
       const cls = this.accusing ? (this.selected.includes(id) ? 'sel' : '') : (id === this.current || id === this.pinned ? 'on' : '');
@@ -64,6 +64,6 @@ export class UI {
       + '<p style="color:#e8b85c">소리의 손에 해표를 쥐여 줬다. 그제야 강물 속에서 놓친 손의 온기가 돌아왔다.</p>';
     else h += '<p>물안개가 걷혔을 때, 소리의 배는 이미 강을 건넌 뒤였다.</p>';
     h += '<p style="color:#e8b85c">R   처음부터 다시</p>';
-    e.innerHTML = h; e.hidden = false;
+    e.innerHTML = h; e.hidden = false; this.clearSub(); this.prompt(''); document.exitPointerLock?.();
   }
 }

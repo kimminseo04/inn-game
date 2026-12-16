@@ -1,0 +1,323 @@
+// 천등여관 · 자바스크립트 판. 블렌더가 만든 여관(assets/inn.glb)과 인물(assets/chars/*.glb)을 불러와 1인칭으로 돌아다닌다.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { World, ue, FLOOR_H } from './world.js';
+import { Case } from './story.js';
+import { UI } from './ui.js';
+import { loadNpcs } from './npc.js';
+
+const WALK = 2.1, RUN = 4.2, CROUCH = 1.1, EYE = 1.52, CROUCH_EYE = 1.1, RADIUS = .3, STEP = .4, RANGE = 2.6;
+const DAY = 360, NIGHT = 240, FADE = 20;
+const LIGHTS = 8;                                       // 동시에 켜는 등불 빛 (Iris Xe 성능)
+
+const canvas = document.getElementById('view');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(78, 1, .05, 120);
+camera.rotation.order = 'YXZ';
+scene.add(camera);
+const resize = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
+addEventListener('resize', resize); resize();
+
+const game = { scene, npcs: [], talking: null, night: 0, exposed: false };
+const hemi = new THREE.HemisphereLight(0xffe2c0, 0x4a2e1e, 1.1); scene.add(hemi);
+const amb = new THREE.AmbientLight(0xffffff, .3); scene.add(amb);
+scene.fog = new THREE.FogExp2(0x2a2018, .02);
+scene.background = new THREE.Color(0x120c08);
+const pool = [];
+for (let i = 0; i < LIGHTS; i++) { const l = new THREE.PointLight(0xffc794, 0, 14, 1.3); scene.add(l); pool.push(l); }
+
+// ------------------------------------------------------------------ 불러오기
+const loader = new GLTFLoader();
+const [story, inn, innGltf] = await Promise.all([
+  fetch('data/story.json').then(r => r.json()),
+  fetch('assets/inn.json').then(r => r.json()),
+  loader.loadAsync('assets/inn.glb'),
+]);
+scene.add(innGltf.scene);
+const glow = [];
+innGltf.scene.traverse(o => {
+  if (!o.isMesh) return;
+  o.matrixAutoUpdate = false; o.updateMatrix();
+  const m = o.material;
+  if (m && m.emissiveIntensity !== undefined && m.emissive && m.emissive.getHex()) glow.push({ m, base: m.emissiveIntensity, color: m.emissive.clone() });
+  if (m && m.map) { m.map.anisotropy = 4; m.map.colorSpace = THREE.SRGBColorSpace; }
+  if (m && /lantern|ember|shoji|brass/.test(m.name)) m.side = THREE.DoubleSide;
+});
+const world = new World(inn.solids);
+game.world = world; game.story = story; game.case = new Case(story);
+const lamps = inn.lamps.map(([x, y, z, b]) => ({ p: new THREE.Vector3(x, y, z), b, seed: Math.random() * 10 }));
+const hides = inn.hides.map(h => new THREE.Box3(new THREE.Vector3(...h.min), new THREE.Vector3(...h.max)));
+game.hiddenAt = q => hides.some(b => b.containsPoint(q.clone().setY(q.y + .5)));
+
+// 잠금: 단계가 되기 전까지 길을 막는 금줄 (UE판 AInnGate)
+const ropeMat = new THREE.MeshStandardMaterial({ color: 0x80140c, roughness: .6, emissive: 0x200000 });
+const gates = story.gates.map(gd => {
+  const c = ue(gd.at[0], gd.at[1], 0), sx = gd.size[1] / 100, sz = gd.size[0] / 100;
+  const box = world.add([c.x - sx / 2, 0, c.z - sz / 2, c.x + sx / 2, 3.2, c.z + sz / 2], 'gate');
+  const rope = new THREE.Mesh(new THREE.BoxGeometry(Math.max(sx, .05), .05, Math.max(sz, .05)), ropeMat);
+  rope.position.set(c.x, .95, c.z); scene.add(rope);
+  const tags = [];
+  for (let i = -1; i <= 1; i += 2) {
+    const t = new THREE.Mesh(new THREE.PlaneGeometry(.12, .3), new THREE.MeshStandardMaterial({ color: 0xf2e6c8, side: THREE.DoubleSide }));
+    t.position.set(c.x + (sx > sz ? i * sx / 4 : 0), .78, c.z + (sz > sx ? i * sz / 4 : 0)); scene.add(t); tags.push(t);
+  }
+  return { ...gd, c, box, rope, tags, said: -10, open: false };
+});
+
+// 조사 대상 (사람 + 물건)
+const ui = new UI(game);
+const talkables = story.places.map(pl => ({ ...pl, pos: ue(pl.at[0], pl.at[1], pl.floor || 0, pl.who ? 1.0 : .8), idx: -1 }));
+game.npcs = await loadNpcs(game, loader, story.places, ue);
+for (const t of talkables) if (t.who) t.npc = game.npcs.find(n => n.place.who === t.who);
+document.getElementById('load').textContent = '클릭해서 시작';
+
+// ------------------------------------------------------------------ 주인공 (1인칭)
+const start = ue(story.start[0], story.start[1], 0);
+const player = { pos: start.clone(), vy: 0, yaw: 0, pitch: 0, crouch: false, run: false, speed: 0, eye: EYE, bob: 0, ground: true, look: new THREE.Vector2() };
+game.player = player;
+const keys = new Set();
+let safe = start.clone();
+game.caught = () => {
+  player.pos.copy(safe); player.vy = 0;
+  ui.toast(game.exposed ? '……너, 여관의 것이 아니었구나.  (마지막으로 숨었던 곳에서 다시)' : '"숙소로 돌아가." 요괴가 너를 현관에 내던졌다. 아직 들키진 않았다.', 4);
+};
+
+function movePlayer(dt) {
+  const busy = game.talking || ui.book;
+  let fx = 0, fz = 0;
+  if (!busy) {
+    if (keys.has('KeyW')) fz += 1; if (keys.has('KeyS')) fz -= 1;
+    if (keys.has('KeyD')) fx += 1; if (keys.has('KeyA')) fx -= 1;
+  }
+  const want = player.crouch ? CROUCH : player.run ? RUN : WALK;
+  const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
+  let vx = (fx * cos - fz * sin), vz = (-fx * sin - fz * cos);
+  const len = Math.hypot(vx, vz); if (len > 0) { vx /= len; vz /= len; }
+  // 천천히 붙는 가속 (UE: 가속 900, 감속 1400)
+  player.vel = player.vel || new THREE.Vector2();
+  const tx = vx * want, tz = vz * want, a = Math.min(1, (len ? 9 : 14) * dt / want * 1.0);
+  player.vel.x += (tx - player.vel.x) * a; player.vel.y += (tz - player.vel.y) * a;
+  const p = player.pos, head = p.y + (player.crouch ? 1.2 : 1.75);
+  const nx = p.x + player.vel.x * dt; if (!world.blocked(nx, p.z, RADIUS, p.y, head, STEP)) p.x = nx; else player.vel.x = 0;
+  const nz = p.z + player.vel.y * dt; if (!world.blocked(p.x, nz, RADIUS, p.y, head, STEP)) p.z = nz; else player.vel.y = 0;
+  player.speed = Math.hypot(player.vel.x, player.vel.y);
+  // 중력, 계단
+  player.vy -= 9.8 * dt; let y = p.y + player.vy * dt;
+  const g = world.groundAt(p.x, p.z, RADIUS * .7, Math.max(p.y, y), STEP);
+  if (player.ground && g > p.y - .45 && g <= p.y + STEP) y = Math.max(y, g);   // 계단 내려갈 때 붙어 간다
+  if (y <= g) { y = g; player.vy = 0; player.ground = true; } else player.ground = false;
+  if (y < -20) { y = start.y; p.copy(start); }
+  p.y = y;
+}
+
+function updateCamera(dt) {
+  const k = 1 - Math.exp(-18 * dt);              // 마우스 시점 스무딩 (UE LookSmoothing)
+  const step = player.look.clone().multiplyScalar(k); player.look.sub(step);
+  player.yaw -= step.x * .0022; player.pitch = Math.max(-1.4, Math.min(1.4, player.pitch - step.y * .0022));
+  const pace = Math.min(1, player.speed / RUN);
+  player.bob = (player.bob + dt * (6 + 5 * pace) * Math.min(1, pace * 3)) % (Math.PI * 2);
+  const eye = player.crouch ? CROUCH_EYE : EYE;
+  player.eye += (eye + Math.sin(player.bob * 2) * .022 * pace - player.eye) * Math.min(1, 10 * dt);
+  camera.position.set(player.pos.x, player.pos.y + player.eye, player.pos.z);
+  if (game.talking) {
+    const t = game.talking.npc ? game.talking.npc.root.position.clone().setY(game.talking.npc.root.position.y + 1.25) : game.talking.pos;
+    const d = t.clone().sub(camera.position);
+    const wantYaw = Math.atan2(-d.x, -d.z), wantPitch = Math.atan2(d.y, Math.hypot(d.x, d.z));
+    let dy = wantYaw - player.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    player.yaw += dy * Math.min(1, 4 * dt); player.pitch += (wantPitch - player.pitch) * Math.min(1, 4 * dt);
+  }
+  camera.rotation.set(player.pitch, player.yaw, 0);
+}
+
+// ------------------------------------------------------------------ 조사·대화 (다가가서 E)
+let focus = null, lastClosed = null, closedAt = 0, clock = 0;
+function findFocus() {
+  const fwd = new THREE.Vector3(); camera.getWorldDirection(fwd);
+  let best = null, bestScore = -3;
+  for (const t of talkables) {
+    const at = t.npc ? t.npc.root.position.clone().setY(t.npc.root.position.y + 1.0) : t.pos;
+    const flat = Math.hypot(at.x - player.pos.x, at.z - player.pos.z);
+    if (flat > RANGE || Math.abs(at.y - (player.pos.y + 1)) > 2) continue;
+    const dir = at.clone().sub(camera.position).normalize();
+    const aim = fwd.dot(dir); if (aim < .6) continue;
+    const end = camera.position.clone().lerp(at, .85);
+    if (world.segmentBlocked(camera.position, end)) continue;
+    const score = 2 * aim - flat / RANGE;
+    if (score > bestScore) { bestScore = score; best = t; }
+  }
+  return best;
+}
+function interact() {
+  if (ui.book) return;
+  const t = game.talking || focus;
+  if (!t || (!game.talking && t === lastClosed && clock - closedAt < .5)) return;
+  ui.prompt('');
+  const first = !game.talking;
+  t.idx++;
+  if (t.npc) { t.npc.playOnce(first ? 'Greet' : 'Talk'); }
+  if (t.idx >= t.lines.length) {
+    t.idx = -1; ui.clearSub(); game.talking = null; lastClosed = t; closedAt = clock;
+    if (game.case.add(t.grant)) ui.toast('수첩에 적었다', 2.5);
+    return;
+  }
+  game.talking = t; ui.subtitle(t.name, t.lines[t.idx]);
+}
+
+// 수첩 조작 (UE판 InnCharacter 그대로)
+function present(slot) {
+  const c = game.case; if (!ui.book || slot >= c.order.length) return;
+  const id = c.order[slot];
+  if (ui.accusing) { const i = ui.selected.indexOf(id); i >= 0 ? ui.selected.splice(i, 1) : ui.selected.push(id); ui.draw(); return; }
+  if (id === ui.pinned) return pin();
+  ui.current = id; ui.reverse = false; ui.draw();
+}
+function pin() { if (!ui.book || ui.accusing) return; [ui.current, ui.pinned] = [ui.pinned, ui.current]; [ui.reverse, ui.pinnedReverse] = [ui.pinnedReverse, ui.reverse]; ui.draw(); }
+function turn() {
+  if (!ui.book || ui.accusing) return;
+  if (ui.current === 'Tickets') ui.reverse = !ui.reverse;
+  if (ui.current === 'Seal') ui.row = (ui.row + 1) % story.ledger.rows.length;
+  ui.draw();
+}
+function compare() {
+  const c = game.case; if (!ui.book || ui.accusing || c.finished()) return;
+  const match = (ui.pinned === 'Tickets' && ui.pinnedReverse && ui.current === 'Seal') || (ui.current === 'Tickets' && ui.reverse && ui.pinned === 'Seal');
+  if (match && story.ledger.rows[ui.row][0] === story.ledger.number && c.has('Tickets') && c.has('Seal')) {
+    ui.toast(c.add('Counterfoil') ? '먹지에 대조 기록을 남겼다.' : '이미 옮겨 적은 기록이다.'); ui.draw(); return;
+  }
+  ui.toast('새로 적을 내용이 없다.');
+}
+function offer() {
+  if (game.talking && !ui.book) return interact();       // 대화 중 Space = 다음 대사
+  const t = game.talking;
+  if (!ui.book || ui.accusing) return;
+  if (!t || !t.who || !ui.current) return ui.toast('대화 중 오른쪽에 펼친 물건을 내밀 수 있다.');
+  const line = game.case.present(t.who, ui.current);
+  if (line) { ui.toggleBook(); ui.subtitle(t.name, line); }
+  else ui.toast('상대는 아무 반응이 없다.');
+}
+function accuse() {
+  const c = game.case, t = game.talking;
+  if (!ui.book || c.finished()) return;
+  if (!t || !c.d.suspects.includes(t.who)) return ui.toast('지목할 상대와 대화 중에 사용하세요.');
+  ui.accusing = !ui.accusing; ui.selected = []; ui.draw();
+}
+function submit() {
+  if (game.talking && !ui.book) return interact();
+  const c = game.case, t = game.talking;
+  if (!ui.accusing || !t || c.finished()) return;
+  if (!ui.selected.length) return ui.toast('내밀 증거를 고르세요.');   // 필요한 개수는 알려 주지 않는다
+  const v = c.accuse(t.who, [...ui.selected]);
+  ui.toggleBook();
+  if (v === 'wrong') ui.toast('등불 하나가 꺼졌다.');
+}
+function greet() {
+  for (const n of game.npcs) if (n.root.position.distanceTo(player.pos) < 4) { n.chat = 0; n.face(player.pos.clone().sub(n.root.position), 100, 1); n.playOnce('Greet'); }
+  ui.toast('고개 숙여 인사했다.', 1.5); player.look.y += 60;
+}
+
+// ------------------------------------------------------------------ 입력
+const startEl = document.getElementById('start');
+startEl.addEventListener('click', () => { startEl.style.display = 'none'; canvas.requestPointerLock(); });
+canvas.addEventListener('click', () => canvas.requestPointerLock());
+addEventListener('mousemove', e => { if (document.pointerLockElement === canvas && !ui.book) { player.look.x += e.movementX; player.look.y += e.movementY; } });
+addEventListener('keydown', e => {
+  if (e.repeat) return;
+  keys.add(e.code);
+  const k = e.code;
+  if (k === 'ShiftLeft') player.run = true;
+  if (k === 'ControlLeft') player.crouch = true;
+  if (k === 'KeyE') interact();
+  if (k === 'KeyM') ui.toggleBook();
+  if (k === 'KeyP') pin();
+  if (k === 'KeyF') turn();
+  if (k === 'KeyC' && ui.book) compare();
+  if (k === 'Space') offer();
+  if (k === 'KeyQ') accuse();
+  if (k === 'Enter') submit();
+  if (k === 'KeyG') greet();
+  if (k === 'KeyN') skipTime();
+  if (k === 'KeyR' && game.case.finished()) location.reload();
+  if (k === 'F3') { const s = document.getElementById('stats'); s.style.display = s.style.display === 'block' ? 'none' : 'block'; }
+  if (k.startsWith('Digit')) present(+k.slice(5) - 1);
+  if (['Space', 'F3', 'ControlLeft', 'KeyW', 'KeyS'].includes(k) || e.ctrlKey) e.preventDefault();
+});
+addEventListener('keyup', e => {
+  keys.delete(e.code);
+  if (e.code === 'ShiftLeft') player.run = false;
+  if (e.code === 'ControlLeft') {
+    // 머리 위가 막혀 있으면 일어서지 않는다
+    if (!world.blocked(player.pos.x, player.pos.z, RADIUS, player.pos.y + STEP, player.pos.y + 1.75, 0)) player.crouch = false;
+    else player.wantStand = true;
+  }
+});
+
+// ------------------------------------------------------------------ 낮과 밤 (UE판 InnDayNight)
+let dayClock = 0, wasNight = false;
+function skipTime() { const cyc = DAY + NIGHT; dayClock = isNight() ? cyc - FADE : DAY - FADE; }
+const isNight = () => game.night > .5;
+const smooth = t => t * t * (3 - 2 * t);
+const lerp = (a, b, t) => a + (b - a) * t;
+const dayFog = new THREE.Color(0x2a2018), nightFog = new THREE.Color(0x0b1220);
+const warm = new THREE.Color(0xffc794), red = new THREE.Color(0xff5940);
+function dayNight(dt) {
+  const cyc = DAY + NIGHT; dayClock = (dayClock + dt) % cyc;
+  let n = 0;
+  if (dayClock > DAY - FADE && dayClock <= DAY) n = (dayClock - (DAY - FADE)) / FADE;
+  else if (dayClock > DAY && dayClock <= cyc - FADE) n = 1;
+  else if (dayClock > cyc - FADE) n = (cyc - dayClock) / FADE;
+  game.night = n = smooth(n);
+  if (isNight() !== wasNight) {
+    ui.toast(isNight() ? '밤이 되었다… 요괴들의 눈빛이 달라졌다. 들키지 마라. (Ctrl 웅크리기)' : '날이 밝았다. 여관이 다시 평온해졌다.', 4);
+    wasNight = isNight();
+  }
+  renderer.toneMappingExposure = lerp(.85, .55, n);
+  hemi.intensity = lerp(1.1, .2, n); hemi.color.setRGB(lerp(1, .45, n), lerp(.89, .6, n), lerp(.75, 1, n)); hemi.groundColor.setRGB(lerp(.29, .05, n), lerp(.18, .07, n), lerp(.12, .14, n));
+  amb.intensity = lerp(.3, .06, n);
+  scene.fog.density = lerp(.02, .06, n); scene.fog.color.copy(dayFog).lerp(nightFog, n);
+  scene.background.copy(scene.fog.color);
+  // 등불: 가까운 것부터 빛을 켠다. 밤엔 어둡고 붉게, 가끔 깜빡인다.
+  const eye = camera.position;
+  lamps.sort((a, b) => a.p.distanceToSquared(eye) - b.p.distanceToSquared(eye));
+  const t = clock;
+  for (let i = 0; i < LIGHTS; i++) {
+    const L = pool[i], lp = lamps[i]; if (!lp) { L.intensity = 0; continue; }
+    const wob = 1 - n * .5 * Math.max(0, Math.sin(t * 7 + lp.seed) * Math.sin(t * 2.3 + lp.seed * 3));
+    L.position.copy(lp.p); L.intensity = 30 * lp.b * lerp(1, .6, n) * wob;
+    L.color.copy(warm).lerp(red, n * .4);
+  }
+  for (const g of glow) { g.m.emissiveIntensity = g.base * lerp(1, .55, n); }
+}
+
+// ------------------------------------------------------------------ 루프
+const stats = document.getElementById('stats');
+let last = performance.now(), fpsT = 0, frames = 0;
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now; clock += dt;
+  if (player.wantStand && !world.blocked(player.pos.x, player.pos.z, RADIUS, player.pos.y + STEP, player.pos.y + 1.75, 0)) { player.crouch = false; player.wantStand = false; }
+  if (!game.case.finished()) movePlayer(dt);
+  updateCamera(dt);
+  dayNight(dt);
+  for (const n of game.npcs) n.update(dt);
+  // 잠금
+  const stage = game.case.stage();
+  for (const gt of gates) {
+    if (gt.open) continue;
+    if (stage >= gt.stage) { gt.open = true; gt.box.on = false; gt.rope.visible = false; gt.tags.forEach(t => t.visible = false); ui.toast('길이 열렸다.', 2); continue; }
+    if (Math.hypot(player.pos.x - gt.c.x, player.pos.z - gt.c.z) < 2.2 && Math.abs(player.pos.y - gt.c.y) < 2 && clock - gt.said > 6) { gt.said = clock; ui.toast(gt.why, 3); }
+  }
+  // 숨었던 곳 = 다시 시작할 곳
+  if (player.crouch && game.hiddenAt(player.pos)) safe.copy(player.pos);
+  if (!game.talking) { focus = findFocus(); ui.prompt(focus ? focus.name : ''); }
+  else if (Math.hypot(player.pos.x - game.talking.pos.x, player.pos.z - game.talking.pos.z) > RANGE + 1.5) { game.talking.idx = -1; game.talking = null; ui.clearSub(); }
+  ui.tick(dt);
+  renderer.render(scene, camera);
+  frames++; fpsT += (now - (frame.prev || now)) / 1000; frame.prev = now;
+  if (fpsT > .5) { stats.textContent = `${Math.round(frames / fpsT)} FPS  ${(fpsT / frames * 1000).toFixed(1)} ms  ${renderer.info.render.calls} draw`; frames = 0; fpsT = 0; }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__inn = { talkables, gates, keys, game, player, camera, renderer, ui, skipTime, interact, setClock: t => { dayClock = t; } };

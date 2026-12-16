@@ -58,10 +58,11 @@ def tatami(x, y):
     return c
 
 def wallpaper(x, y):   # 붉은 잔무늬 벽지 (GPT 피드백 2026-12-16)
-    u, v = (x * 8) % 1 - .5, (y * 8) % 1 - .5
+    u, v = (x * 12) % 1 - .5, ((y * 12) + np.floor(x * 12) * .5) % 1 - .5
     d = np.sqrt(u * u + v * v)
-    motif = np.where((np.abs(d - .3) < .04) | (np.abs(np.abs(u) - np.abs(v)) < .03) & (d < .22), 1.25, 1.)
-    return col((122, 34, 30), motif * (1 + .04 * noise(x, y, 6, 3)))
+    motif = np.where((np.abs(d - .28) < .025) | ((np.abs(np.abs(u) - np.abs(v)) < .02) & (d < .18)), 1.35, 1.)
+    stripe = np.where((x * 48) % 1 < .5, 1.0, .94)
+    return col((96, 26, 24), motif * stripe * (1 + .05 * noise(x, y, 6, 3)))
 
 def stone(x, y):
     u, v = x * 4, y * 4 + np.floor(x * 4) * .5
@@ -101,8 +102,9 @@ def srgb(*c): return tuple((v / 255) ** 2.2 for v in c)
 def make_materials():
     mat("floor", tex("t_floor", planks((150, 96, 58), 6, 1)), rough=.55, scale=.5)
     mat("panel", tex("t_panel", planks((70, 40, 26), 3, 2)), rough=.6, scale=.6)
-    mat("wallpaper", tex("t_wallpaper", wallpaper), rough=.85, scale=.5)
-    mat("plaster", tex("t_plaster", flat((214, 196, 166), .05, 3)), rough=.9, scale=.3)
+    mat("wallpaper", tex("t_wallpaper", wallpaper), rough=.85, scale=.35)
+    mat("plaster", tex("t_plaster", flat((196, 176, 146), .05, 3)), rough=.9, scale=.3)
+    mat("ceiling", tex("t_ceiling", planks((92, 58, 38), 8, 6)), rough=.7, scale=.5)
     mat("cedar", tex("t_cedar", planks((112, 62, 38), 2, 3)), rough=.5, scale=.8)
     mat("dark", tex("t_dark", planks((52, 30, 22), 2, 4)), rough=.5, scale=.8)
     mat("tatami", tex("t_tatami", tatami), rough=.85, scale=1 / 1.8)
@@ -113,12 +115,12 @@ def make_materials():
     mat("red", rgb=srgb(150, 36, 26), rough=.5)
     mat("cloth", rgb=srgb(70, 50, 80), rough=.9)
     mat("paper", rgb=srgb(238, 214, 170), rough=.9)
-    mat("lantern", rgb=srgb(255, 190, 120), rough=.8, emit=srgb(255, 170, 90), emit_s=4.)
+    mat("lantern", rgb=srgb(240, 150, 80), rough=.8, emit=srgb(255, 140, 60), emit_s=2.5)
     mat("ember", rgb=srgb(255, 110, 40), rough=.8, emit=srgb(255, 90, 30), emit_s=6.)
-    mat("water", rgb=srgb(60, 120, 115), rough=.05, alpha=.75)
-    mat("milk", rgb=srgb(220, 214, 200), rough=.1, alpha=.85)
-    mat("rose", rgb=srgb(160, 70, 80), rough=.08, alpha=.8)
-    mat("blue", rgb=srgb(60, 90, 140), rough=.08, alpha=.8)
+    mat("water", rgb=srgb(40, 92, 88), rough=.03, alpha=.55)
+    mat("milk", rgb=srgb(200, 196, 184), rough=.05, alpha=.8)
+    mat("rose", rgb=srgb(130, 70, 72), rough=.05, alpha=.6)
+    mat("blue", rgb=srgb(48, 72, 110), rough=.05, alpha=.6)
     mat("coal", rgb=srgb(25, 24, 24), rough=.9)
     mat("ceramic", rgb=srgb(68, 131, 126), rough=.3)
 
@@ -167,6 +169,18 @@ def cyl(c, r, h, m, n=12, collide=True, ry=None):
         uvs.append([(i / n, 0), ((i + 1) / n, 0), ((i + 1) / n, h), (i / n, h)])
     fs.append(tuple(2 * i + 1 for i in range(n))); uvs.append([(math.cos(2 * math.pi * i / n) * .5, math.sin(2 * math.pi * i / n) * .5) for i in range(n)])
     fs.append(tuple(2 * i for i in reversed(range(n)))); uvs.append([(0, 0)] * n)
+    GEOM.setdefault(m, []).append((vs, fs, uvs))
+
+def slope(a, b, w, h, m):
+    """a→b 로 기울어진 막대 (충돌 없음, 난간용). y-z 평면 기울기만."""
+    (x, y0, z0), (_, y1, z1) = a, b
+    vs = []
+    for yy, zz in ((y0, z0), (y1, z1)):
+        for dx, dz in ((-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)):
+            vs.append((x + dx, yy, zz + dz))
+    fs = [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)]
+    L = math.hypot(y1 - y0, z1 - z0)
+    uvs = [[(0, 0), (1, 0), (1, 1), (0, 1)]] * 2 + [[(0, 0), (0, L), (1, L), (1, 0)]] * 4
     GEOM.setdefault(m, []).append((vs, fs, uvs))
 
 def P(X, Y, z=0.):   # UE cm (X북, Y동) -> 블렌더 m
@@ -235,7 +249,7 @@ def build_rooms():
         if name not in OPEN_BELOW:
             box((cx, cy, z0 - WALL_T / 2), (2 * hx, 2 * hy, WALL_T), fm)
         if name not in OPEN_ABOVE:
-            box((cx, cy, z0 + WALL_H - .03), (2 * hx, 2 * hy, .06), "plaster")
+            box((cx, cy, z0 + WALL_H - .03), (2 * hx, 2 * hy, .06), "plaster" if name in ("Bath", "Kitchen") else "ceiling")
             across = hy >= hx
             long = 2 * hy if across else 2 * hx
             nb = max(1, int(long / 1.6))
@@ -282,8 +296,11 @@ def build_specials():
         y = 1 + (i + .5) * run
         box((0, y, top / 2), (4, run, top), "cedar")
         box((0, y, top - .01), (4, run * .96, .02), "red", False)        # 붉은 깔개
-        for s in (-1, 1):
-            box((s * 1.95, y, top + .55), (.14, run, 1.1), "dark", False)
+        if i % 4 == 0:
+            for s in (-1, 1): box((s * 1.95, y, top + .5), (.1, .1, 1.0), "dark", False)
+    for s in (-1, 1):
+        slope((s * 1.95, 1, .18 + 1.0), (s * 1.95, 7, UP + 1.0), .12, .08, "dark")
+        slope((s * 1.95, 1, .18 + .1), (s * 1.95, 7, UP + .1), .14, .3, "dark")
     # 2층 발코니 바닥 + 난간 (UE와 같음) + 5~9호실 앞 틈 메움
     z0 = UP; zf = z0 - WALL_T / 2; zr = z0 + .5
     box((0, 8.5, zf), (16, 3, WALL_T), "floor"); box((0, -8.5, zf), (16, 3, WALL_T), "floor")
@@ -330,10 +347,10 @@ def build_props():
     for X, Y, A, B, m in ((-300, -360, 380, 430, "water"), (250, -365, 270, 280, "milk"),
                           (250, 365, 270, 280, "blue"), (-300, 350, 330, 320, "rose")):
         x, y, _ = P(1900 + X, Y); w, d = B / 100, A / 100
-        box((x, y, .02), (w, d, .04), m, False)
+        box((x, y, .02), (w, d, .04), "stone", False)
         for s in (-1, 1):
             box((x + s * w / 2, y, .3), (.22, d + .22, .6), "stone"); box((x, y + s * d / 2, .3), (w, .22, .6), "stone")
-        box((x, y, .3), (w - .2, d - .2, .02), m, False)
+        box((x, y, .45), (w - .2, d - .2, .02), m, False)
     box(P(1200, 500, .9), (.5, 1.5, 1.8), "cedar")
     cyl(P(2500, 0, .75), .5, 1.5, "stone")
     box(P(1200, -200, .4), (1, 1, .8), "cedar")
