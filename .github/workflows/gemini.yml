@@ -14,6 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       HAS_KEY: ${{ secrets.GEMINI_API_KEY != '' }}
+      # 새 체크아웃 폴더를 신뢰한다 (없으면 Gemini CLI가 바로 멈춤)
+      GEMINI_CLI_TRUST_WORKSPACE: 'true'
     permissions:
       contents: read
       issues: write
