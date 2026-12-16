@@ -162,6 +162,8 @@ void AInnLayout::OnConstruction(const FTransform& Transform)
 			AddBox(FVector(-110, 1300, Zf), FVector(980, 1000, WallThickness));
 			AddBox(FVector(490,  825, Zf), FVector(220, 50, WallThickness));
 			AddBox(FVector(490, 1775, Zf), FVector(220, 50, WallThickness));
+			// 계단 구멍 서쪽 난간(벽): 옆으로 들어가 철문(2단계)을 우회하지 못하게 (Codex 리뷰)
+			AddBox(FVector(375, 1300, 60), FVector(10, 900, 120));
 			const int32 Steps = FMath::CeilToInt(Up / 18.f);
 			const double Run = 900. / Steps;
 			for (int32 I = 0; I < Steps; ++I)
