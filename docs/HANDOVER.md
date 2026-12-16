@@ -12,4 +12,6 @@
 - 구조: `tools/blender/build_inn.py`(여관·소품, 블렌더) → `web/assets/inn.glb` + `inn.json`(충돌·등불·숨을 곳). 이야기 데이터 `web/data/story.json`. 게임 `web/js/*.js`(three.js 0.187, `web/vendor/`).
 - 플레이: claude 페이지 https://claude.ai/artifact/FAWhqrceiXnPo5Sv83q2Jo (glb는 못 올려서 `tools/blender/glb_to_json.py`로 .gltf.json 변환본을 올림).
 - 확인: 처음부터 사건 해결까지 자동 시험 통과(단서 9개, 잠금 2개 열림, 틀린 지목 = 등불 하나만 꺼짐). 화면 사진 docs/shots/web/.
-- 남은 일: 사계절 정령·소리 배치(Gemini), 디자인 검토(GPT), 3단계 단서 NightSchedule 기획 없음(UE판과 같음).
+- 반영됨: 사계절 정령 4명(봄=현관, 여름=대욕장, 가을=연회장, 겨울=보일러실, 소리는 여관 밖), 3단계 단서 야간 근무표(NightSchedule, 지하 보일러실, 밤에만) → 주방 뒷문 열림 → 툇마루 + 4단계 금줄.
+- AI 부르기: GPT는 `@codex review <요청>` (일반 `@codex`는 GPT 쪽 권한 오류로 멈춤), Gemini는 `@gemini <요청>`.
+- UE판: 민서 지시로 전부 정지. UE 빌드 오류는 다시 요청받기 전까지 손대지 않는다.
