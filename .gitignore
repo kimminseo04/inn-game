@@ -8,3 +8,6 @@ Saved/
 *.opensdf
 *.sdf
 *.suo
+.godot/
+
+RawTextures/

@@ -24,7 +24,10 @@ public:
 
 	// 상호작용 대상을 찾는 거리(cm)
 	UPROPERTY(EditAnywhere, Category = "Inn")
-	float InteractRange = 180.f;
+	float InteractRange = 260.f;
+	float WalkSpeed = 210.f;
+	float RunSpeed = 420.f;
+	float MouseSensitivity = 0.5f;   // 1인칭: 3인칭보다 낮게
 
 protected:
 	virtual void BeginPlay() override;
@@ -36,6 +39,18 @@ private:
 	void Look(const FInputActionValue& Value);
 	void OnInteract();
 	void OnNotebook();
+	void RunOn();
+	void OnGreet();
+	void CrouchOn();
+	void CrouchOff();
+	void RunOff();
+	void OnAccuse();
+	void OnSubmit();
+	void OnRetry();
+	void PinItem();
+	void TurnItem();
+	void CompareItems();
+	void OfferItem();
 	void OnPresent(int32 Slot);
 	AActor* FindInteractable() const;
 
@@ -50,5 +65,13 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UInputAction>> SlotActions;
 
 	UPROPERTY() TObjectPtr<AActor> Focus;
+	UPROPERTY(EditAnywhere, Category="Inn") float EyeHeight = 64.f;       // 캡슐 중심 기준(키 약 160cm)
+	UPROPERTY(EditAnywhere, Category="Inn") float CrouchEyeHeight = 50.f;
+	float BobPhase = 0.f;
+	FVector2D LookPending = FVector2D::ZeroVector;
+	UPROPERTY(EditAnywhere, Category="Inn") float LookSmoothing = 22.f;
+	TWeakObjectPtr<AActor> LastClosed; float ClosedAt = -10.f;   // 대화를 닫은 직후 같은 E로 다시 열리지 않게
+	void SkipTime();
+	void ToggleStats();
 	UPROPERTY() TObjectPtr<AActor> Talking;
 };

@@ -23,6 +23,11 @@ struct FInnRoom
 	UPROPERTY(EditAnywhere) bool bDoorW = false;
 	// 이 방이 사건 중심인 챕터 번호 (0 = 없음)
 	UPROPERTY(EditAnywhere) int32 Chapter = 0;
+	// 위가 뚫린 방(천장 없음: 2층까지 트인 홀), 아래가 뚫린 방(바닥 없음: 발코니/계단 구멍은 따로 만든다)
+	UPROPERTY(EditAnywhere) bool bOpenAbove = false;
+	UPROPERTY(EditAnywhere) bool bOpenBelow = false;
+	// 세우지 않을 벽: 1=북 2=남 4=동 8=서 (옆 방 벽이 대신함)
+	UPROPERTY(EditAnywhere) uint8 NoWalls = 0;
 };
 
 // 여관 실내 전체를 회색 상자로 세운다. 모델이 나오면 같은 배치에 교체한다.
@@ -35,11 +40,16 @@ public:
 	AInnLayout();
 
 	UPROPERTY(EditAnywhere, Category = "Inn") TArray<FInnRoom> Rooms;
-	UPROPERTY(EditAnywhere, Category = "Inn") float WallHeight = 320.f;
+	UPROPERTY(EditAnywhere, Category = "Inn") float WallHeight = 440.f;
 	UPROPERTY(EditAnywhere, Category = "Inn") float WallThickness = 20.f;
-	UPROPERTY(EditAnywhere, Category = "Inn") float DoorWidth = 140.f;
-	UPROPERTY(EditAnywhere, Category = "Inn") float DoorHeight = 220.f;
+	UPROPERTY(EditAnywhere, Category = "Inn") float DoorWidth = 230.f;
+	UPROPERTY(EditAnywhere, Category = "Inn") float DoorHeight = 285.f;
 
+	UPROPERTY(EditAnywhere, Category = "Inn", meta=(ClampMin="1.0")) float PlanScale = 1.0f;
+	FVector PlanPoint(double X, double Y, double Z) const { return FVector(X*PlanScale,Y*PlanScale,Z); }
+
+	UPROPERTY(EditAnywhere, Category = "Inn") bool bDressInterior = true;
+	virtual void BeginPlay() override;
 	virtual void OnConstruction(const FTransform& Transform) override;
 
 private:

@@ -1,6 +1,12 @@
 # 엔진 · 개발 환경 제안 (Claude, 2026-12-15)
 
-## 확정: Unreal Engine 5 (2026-12-15)
+## 변경: Godot 4.7 (2026-12-15)
+
+- UE5 → Godot 4.7.2로 변경. 무료, 설치 약 100MB, 민서님 PC에서 바로 실행된다.
+- 게임 폴더: `game/` (project.godot, main.gd). Godot로 `game/project.godot`를 열거나 `Godot.exe --path game`.
+- 지금은 도형으로 만든 3D 여관(그레이박스). GPT·Gemini가 3D 모델·텍스처를 주면 `game/assets/`에 넣어 교체한다 (.glb 권장).
+
+## (지난 결정) Unreal Engine 5
 - **품질:** 실내 실사 조명(Lumen), 고밀도 재질(Nanite)이 기본 기능이라 "GTA 6급 사실감을 작은 방 안에서"라는 기준에 가장 빨리 닿는다.
 - **비용:** 엔진은 무료. 게임 매출이 100만 달러를 넘기 전에는 로열티가 없다. Fab의 무료 에셋으로 소품을 채울 수 있다.
 - **Steam:** Windows 빌드와 Steam 배포가 표준 경로다.

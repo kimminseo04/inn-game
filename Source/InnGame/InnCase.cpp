@@ -3,6 +3,7 @@
 void UInnCaseSubsystem::StartCase(UInnCaseData* InData)
 {
 	Data = InData;
+	bSolved = false;
 	Found.Reset();
 	Order.Reset();
 	UsedContradictions.Reset();
@@ -11,7 +12,7 @@ void UInnCaseSubsystem::StartCase(UInnCaseData* InData)
 
 bool UInnCaseSubsystem::AddClue(FName Id)
 {
-	if (Id.IsNone() || Found.Contains(Id) || !FindClue(Id)) return false;
+	if (Finished() || Id.IsNone() || Found.Contains(Id) || !FindClue(Id)) return false;
 	Found.Add(Id);
 	Order.Add(Id);
 	return true;
@@ -24,7 +25,8 @@ const FInnClue* UInnCaseSubsystem::FindClue(FName Id) const
 
 bool UInnCaseSubsystem::Present(FName TestimonyId, FName ClueId, FText& OutReaction)
 {
-	if (!Data || !Found.Contains(ClueId)) return false;
+	OutReaction = FText::GetEmpty();
+	if (Finished() || !Data || !Found.Contains(ClueId)) return false;
 	for (const FInnContradiction& C : Data->Contradictions)
 	{
 		if (C.TestimonyId == TestimonyId && C.ClueId == ClueId)
@@ -44,12 +46,20 @@ bool UInnCaseSubsystem::Present(FName TestimonyId, FName ClueId, FText& OutReact
 EInnVerdict UInnCaseSubsystem::Accuse(FName Suspect, const TArray<FName>& Evidence)
 {
 	if (!Data) return EInnVerdict::Wrong;
-	bool bOk = Suspect == Data->Culprit;
+	if (bSolved) return EInnVerdict::Correct;
+	if (Finished()) return EInnVerdict::CaseLost;
+	bool bOk = Data->Suspects.Contains(Suspect) && Suspect == Data->Culprit
+		&& Evidence.Num() == Data->RequiredClues.Num();
+	for (FName Id : Evidence) bOk &= Found.Contains(Id);
 	for (FName Need : Data->RequiredClues)
 	{
 		bOk &= Evidence.Contains(Need);
 	}
-	if (bOk) return EInnVerdict::Correct;
+	if (bOk)
+	{
+		bSolved = true;
+		return EInnVerdict::Correct;
+	}
 
 	Lanterns = FMath::Max(0, Lanterns - 1);
 	return Lanterns == 0 ? EInnVerdict::CaseLost : EInnVerdict::Wrong;

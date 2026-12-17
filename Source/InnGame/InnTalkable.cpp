@@ -8,7 +8,7 @@
 AInnTalkable::AInnTalkable()
 {
 	Range = CreateDefaultSubobject<USphereComponent>(TEXT("Range"));
-	Range->InitSphereRadius(160.f);
+	Range->InitSphereRadius(260.f);
 	Range->SetCollisionProfileName(TEXT("OverlapAllDynamic"));
 	RootComponent = Range;
 }

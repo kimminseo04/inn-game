@@ -13,6 +13,7 @@ class AInnGameMode : public AGameModeBase
 
 public:
 	AInnGameMode();
+	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
 
 	// 이 레벨에서 시작할 챕터 사건
 	UPROPERTY(EditAnywhere, Category = "Inn") TObjectPtr<UInnCaseData> StartingCase;
