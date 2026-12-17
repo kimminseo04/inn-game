@@ -11,6 +11,11 @@ const WALK = 2.1, RUN = 4.2, CROUCH = 1.1, EYE = 1.52, CROUCH_EYE = 1.1, RADIUS 
 const DAY = 360, NIGHT = 240, FADE = 20;
 const LIGHTS = 8;                                       // 동시에 켜는 등불 빛 (Iris Xe 성능)
 
+// 불러오다 멈추면 화면에 이유를 띄운다 (민서: '불러오는 중'에서 안 넘어감)
+const loadEl = document.getElementById('load');
+const showErr = m => { if (loadEl && loadEl.textContent.startsWith('불러오는')) loadEl.textContent = '불러오다 멈췄어요: ' + m; };
+addEventListener('error', e => showErr(e.message));
+addEventListener('unhandledrejection', e => showErr(String(e.reason && e.reason.message || e.reason)));
 const canvas = document.getElementById('view');
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }

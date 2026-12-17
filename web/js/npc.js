@@ -124,7 +124,9 @@ export class Npc {
 export async function loadNpcs(game, loader, places, ue) {
   const out = [];
   await Promise.all(places.filter(p => p.who).map(async pl => {
-    const gltf = await loader.loadAsync(`assets/chars/${ROLE_FILE(pl.who)}.glb`);
+    let gltf;
+    try { gltf = await loader.loadAsync(`assets/chars/${ROLE_FILE(pl.who)}.glb`); }
+    catch (e) { console.error('인물 모델을 못 불러옴', pl.who, e); return; }   // 한 명이 없어도 게임은 열린다
     const pos = ue(pl.at[0], pl.at[1], pl.floor || 0);
     const n = new Npc(game, gltf, pl, pos);
     game.scene.add(n.root); out.push(n);
