@@ -41,7 +41,7 @@ export class Npc {
     let d = want - this.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
     this.root.rotation.y += d * Math.min(1, rate * dt);
   }
-  free() { return this.wanders && this.chat <= 0 && this.once <= 0 && this.g.talking !== this; }
+  free() { return this.wanders && this.chat <= 0 && this.once <= 0 && this.g.talking?.npc !== this; }
   step(dir, v, dt) {
     const p = this.root.position, w = this.g.world;
     const nx = p.x + dir.x * v * dt, nz = p.z + dir.z * v * dt;
@@ -53,7 +53,7 @@ export class Npc {
   }
   update(dt) {
     this.mixer.update(dt * (this.cur === 'Walk' ? Math.max(.4, this.speed / 2.1) : this.cur === 'Run' ? this.speed / 4.2 : 1));
-    if (this.g.talking === this) { this.face(this.g.player.pos.clone().sub(this.root.position), 4, dt); if (this.once <= 0) this.play('Talk'); this.once -= dt; return; }
+    if (this.g.talking?.npc === this) { this.face(this.g.player.pos.clone().sub(this.root.position), 4, dt); if (this.once <= 0) this.play('Talk'); this.once -= dt; return; }
     if (this.once > 0) { this.once -= dt; return; }
     const hunting = this.spirit && this.hunt(dt);
     if (!hunting && this.wanders) this.wander(dt);
