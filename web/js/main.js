@@ -42,10 +42,14 @@ const pool = [];
 for (let i = 0; i < LIGHTS; i++) { const l = new THREE.PointLight(0xffc794, 0, 14, 1.3); scene.add(l); pool.push(l); }
 
 // ------------------------------------------------------------------ 불러오기
-const loader = new GLTFLoader();
+const manager = new THREE.LoadingManager();
+let got = 0;
+manager.onProgress = (url, n, total) => { if (loadEl && loadEl.textContent.startsWith('불러오는')) loadEl.textContent = `불러오는 중… ${n + got}/${total + 2}`; };
+manager.onError = url => showErr('파일을 못 받음 ' + url.split('/').pop());
+const loader = new GLTFLoader(manager);
 const [story, inn, innGltf] = await Promise.all([
-  fetch('data/story.json').then(r => r.json()),
-  fetch('assets/inn.json').then(r => r.json()),
+  fetch('data/story.json').then(r => { got++; return r.json(); }),
+  fetch('assets/inn.json').then(r => { got++; return r.json(); }),
   loader.loadAsync('assets/inn.glb'),
 ]);
 scene.add(innGltf.scene);
