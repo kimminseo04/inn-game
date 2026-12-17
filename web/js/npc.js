@@ -23,6 +23,9 @@ export class Npc {
     // 키가 천장(4.4m)보다 큰 모델(사계절 정령 약 4.5m)은 2.2m로 맞춘다
     const h = new THREE.Box3().setFromObject(this.root).getSize(new THREE.Vector3()).y;
     if (h > 2.4) this.root.scale.setScalar(2.2 / h);
+    // 발이 미끄러지지 않게: 키에 맞춘 걷기·뛰기 원래 속도 (rig2.py 보폭: 걷기 0.84×키 / 1.1초, 뛰기 1.21×키 / 0.7초)
+    const hh = Math.min(h, 2.2);
+    this.walkV = .84 * hh / 1.1; this.runV = 1.21 * hh / .7;
     if (this.bath) this.root.position.y -= .5;
     this.play('Idle');
   }
@@ -53,14 +56,14 @@ export class Npc {
     return true;
   }
   update(dt) {
-    this.mixer.update(dt * (this.cur === 'Walk' ? Math.max(.4, this.speed / 2.1) : this.cur === 'Run' ? this.speed / 4.2 : 1));
+    this.mixer.update(dt * (this.cur === 'Walk' ? Math.max(.35, this.speed / this.walkV) : this.cur === 'Run' ? Math.max(.6, this.speed / this.runV) : 1));
     if (this.g.talking?.npc === this) { this.face(this.g.player.pos.clone().sub(this.root.position), 4, dt); if (this.once <= 0) this.play('Talk'); this.once -= dt; return; }
     if (this.once > 0) { this.once -= dt; return; }
     const hunting = this.spirit && this.hunt(dt);
     if (!hunting && this.wanders) this.wander(dt);
     if (!hunting && this.chat > 0) return;
     const s = this.speed;
-    this.play(s < .15 ? 'Idle' : s < 3 ? 'Walk' : 'Run');
+    this.play(s < .15 ? 'Idle' : s < 2 ? 'Walk' : 'Run');
   }
   wander(dt) {
     const p = this.root.position, pl = this.g.player.pos;
