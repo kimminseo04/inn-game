@@ -122,6 +122,26 @@ def kind(nm):
         if any(w in nm for w in ws): return k
     return "block"
 
+def cabinet(B, x, y, z, w, d, h, m="cedar"):
+    """장·조리대: 몸통 + 위판 + 사방 문짝 테두리 + 놋쇠 손잡이 (밋밋한 상자 대신)."""
+    box = B["box"]
+    box((x, y, z + h / 2 - .02), (w - .02, d - .02, h - .04), m, False)
+    box((x, y, z + h - .02), (w + .03, d + .03, .04), "dark", False)            # 위판
+    box((x, y, z + .03), (w - .01, d - .01, .06), "dark", False)                # 걸레받이
+    nd = max(1, round(w / .5)), max(1, round(d / .5))
+    for ax, L, n_ in ((0, w, nd[0]), (1, d, nd[1])):
+        for side in (-1, 1):
+            for i in range(n_):
+                t = -L / 2 + (i + .5) * L / n_; pw = L / n_ - .05
+                if ax == 0: cx, cy, sz = x + t, y + side * (d / 2 - .005), (pw, .012, h - .2)
+                else: cx, cy, sz = x + side * (w / 2 - .005), y + t, (.012, pw, h - .2)
+                for e in (-1, 1):   # 문짝 테두리(위·아래·좌·우 막대)
+                    box((cx, cy, z + .1 + (h - .2) * (.5 + e * .5) - e * .015), (sz[0] if ax == 0 else .016, .016 if ax == 0 else sz[1], .03), "dark", False)
+                    if ax == 0: box((cx + e * (pw / 2 - .015), cy, z + h / 2), (.03, .016, h - .2), "dark", False)
+                    else: box((cx, cy + e * (pw / 2 - .015), z + h / 2), (.016, .03, h - .2), "dark", False)
+                hx, hy = (cx + (pw / 2 - .08) * (1 if i % 2 else -1), cy + side * .01) if ax == 0 else (cx + side * .01, cy + (pw / 2 - .08) * (1 if i % 2 else -1))
+                box((hx, hy, z + h * .6), (.025, .025, .09), "brass", False)
+
 def make(B, nm, x, y, z, w, d, h, collide):
     """이름의 낱말로 모양을 고른다. z = 바닥."""
     box, cyl, LAMPS = B["box"], B["cyl"], B["LAMPS"]
@@ -138,16 +158,20 @@ def make(B, nm, x, y, z, w, d, h, collide):
     if k == "lamp":
         if h > 1.0:
             box((x, y, z + h * .35), (.05, .05, h * .7), "dark", False); box((x, y, z + h * .82), (w * .8, d * .8, h * .3), "lantern", False)
-        else: cyl((x, y, z + h / 2), r, h, "lantern", 10, False)
+        else: B["lathe"]((x, y, z), r, h, "lantern", "lantern")
         LAMPS.append([round(x, 2), round(z + h * .8, 2), round(-y, 2), .35]); return
     if k == "round":
         m = "ceramic" if any(w_ in nm for w_ in ("병", "항아리", "단지", "독", "그릇", "찻잔")) else "iron" if any(w_ in nm for w_ in ("드럼", "솥", "냄비", "주전자", "화로")) else "stone" if "우물" in nm else "cedar"
-        cyl((x, y, z + h / 2), r, h, m, 12, False, r)
-        if m == "cedar": cyl((x, y, z + h - .02), r * .9, .03, "dark", 12, False, r * .9)
+        prof = "jar" if m == "ceramic" and h > r * 1.5 else "bowl" if h < r * .8 else "pot" if m in ("iron", "ceramic") else "bucket" if "통" in nm and h < .6 else "barrel"
+        B["lathe"]((x, y, z), r, h, m, prof)
+        if prof == "barrel":
+            for t in (.18, .82): B["lathe"]((x, y, z + h * t - .025), r * (1.01 if t else 1), .05, "iron", "bucket")
         return
     if k == "flat":
         box((x, y, z + max(h, .04) / 2), (w, d, max(h, .04)), "paper" if "수건" in nm else "cloth", False); return
     if k == "shelf":
+        if not any(w_ in nm for w_ in ("선반", "찬장", "책장", "진열", "약장")) and h > .4 and min(w, d) > .25:
+            cabinet(B, x, y, z, w, d, h, "dark" if ("궤" in nm or "서랍" in nm) else "cedar"); return
         box((x, y, z + h / 2), (w, d, h), "dark" if ("궤" in nm or "서랍" in nm) else "cedar", False)
         if any(w_ in nm for w_ in ("선반", "찬장", "책장", "진열", "약장")):
             n = max(2, int(h / .4)); m_ = max(1, int(max(w, d) / .25))
@@ -174,8 +198,10 @@ def make(B, nm, x, y, z, w, d, h, collide):
             box((bx, by, z + h / 2), sz + (h,), "paper" if i % 2 else "shoji", False)
         return
     if k == "plant":
-        cyl((x, y, z + .15), r * .7, .3, "ceramic", 10, False)
-        for i in range(3): cyl((x, y, z + .3 + (i + .5) * (h - .3) / 3), r * (1 - i * .25), (h - .3) / 3, "leaf", 10, False)
+        B["lathe"]((x, y, z), r * .7, .3, "ceramic", "pot")
+        for i in range(4):
+            a = i * 2.1; rr = r * (.9 - i * .15)
+            B["blob"]((x + math.cos(a) * r * .2, y + math.sin(a) * r * .2, z + .3 + (i + .7) * (h - .3) / 4.5), (rr * 2, rr * 2, (h - .3) / 2.5), "leaf", i + int(x * 10))
         return
     if k == "decor":
         m = "red" if any(w_ in nm for w_ in ("노렌", "휘장", "깃발", "현수막", "천")) else "brass" if any(w_ in nm for w_ in ("거울", "시계", "기압계")) else "paper"
@@ -190,14 +216,22 @@ def make(B, nm, x, y, z, w, d, h, collide):
     if k == "boxes":
         m = "coal" if "석탄" in nm else "cloth" if any(w_ in nm for w_ in ("자루", "가마니", "보따리")) else "cedar"
         box((x, y, z + h / 2), (w, d, h), m, False)
-        if m == "cedar" and h > .3: box((x, y, z + h / 2), (w * 1.01, d * 1.01, .05), "dark", False)
+        if m == "cedar" and h > .3:   # 나무 궤짝: 테두리 각목 + 가로 널판 틈
+            t = .045
+            for sx in (-1, 1):
+                for sy in (-1, 1): box((x + sx * (w / 2 - t / 2), y + sy * (d / 2 - t / 2), z + h / 2), (t + .004, t + .004, h + .004), "dark", False)
+                for zz in (t / 2, h - t / 2):
+                    box((x + sx * (w / 2 - t / 2), y, z + zz), (t + .004, d + .004, t + .004), "dark", False)
+                    box((x, y + sx * (d / 2 - t / 2), z + zz), (w + .004, t + .004, t + .004), "dark", False)
+            for k_ in range(1, 3): box((x, y, z + h * k_ / 3), (w + .006, d + .006, .012), "coal", False)
         return
     if k == "rack":
         box((x, y, z + h - .05), (w, max(d, .04), .04), "cedar", False)
         for sx in (-1, 1): box((x + sx * w / 2, y, z + h / 2), (.04, max(d, .3), h), "dark", False)
         box((x, y, z + h - .3), (w * .8, .03, .5), "paper", False); return
     if k == "bell":
-        cyl((x, y, z + h / 2), r, h, "brass", 14, False); return
+        B["lathe"]((x, y, z), r, h, "brass", "bell"); return
     if k == "mach":
         box((x, y, z + h / 2), (w, d, h), "iron", False); return
+    if h > .4 and min(w, d) > .25: cabinet(B, x, y, z, w, d, h); return
     box((x, y, z + h / 2), (w, d, h), "cedar", False)

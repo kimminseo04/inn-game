@@ -2,6 +2,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { World, ue, FLOOR_H } from './world.js';
 import { Case } from './story.js';
 import { UI } from './ui.js';
@@ -35,7 +39,16 @@ scene.add(camera);
 // 반사: 물과 젖은 나무에 주변 빛이 비친다 (Gemini 검토)
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
 scene.environmentIntensity = .35;
-const resize = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
+// 구석·틈이 어두워지는 그림자(앰비언트 오클루전): 물건이 바닥에 붙어 보이고 입체감이 산다. 느리면 저절로 끈다.
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const ao = new GTAOPass(scene, camera, innerWidth, innerHeight);
+ao.updateGtaoMaterial({ radius: .6, distanceExponent: 1.5, thickness: 1, scale: 1.2, samples: 12 });
+ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
+ao.blendIntensity = 1;
+composer.addPass(ao); composer.addPass(new OutputPass());
+let useAO = true, slow = 0;
+const resize = () => { renderer.setSize(innerWidth, innerHeight, false); composer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
 addEventListener('resize', resize); resize();
 
 const game = { scene, npcs: [], talking: null, night: 0, exposed: false };
@@ -443,10 +456,12 @@ function frame(now) {
   if (!game.talking) { focus = findFocus(); ui.prompt(focus ? focus.name : ''); }
   else if (!available(game.talking) || Math.hypot(player.pos.x - game.talking.pos.x, player.pos.z - game.talking.pos.z) > RANGE + 1.5) { game.talking.idx = -1; game.talking = null; ui.clearSub(); }
   ui.tick(dt);
-  renderer.render(scene, camera);
+  if (useAO) composer.render(); else renderer.render(scene, camera);
+  slow = dt > .045 ? slow + dt : Math.max(0, slow - dt);
+  if (useAO && slow > 3 && !window.__keepAO) { useAO = false; ui.toast('그림자 효과를 줄였어요 (속도)', 2); }
   frames++; fpsT += (now - (frame.prev || now)) / 1000; frame.prev = now;
   if (fpsT > .5) { stats.textContent = `${Math.round(frames / fpsT)} FPS  ${(fpsT / frames * 1000).toFixed(1)} ms  ${renderer.info.render.calls} draw`; frames = 0; fpsT = 0; }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__inn = { flood, talkables, gates, keys, game, player, camera, renderer, ui, skipTime, interact, setClock: t => { dayClock = t; } };
+window.__inn = { setAO: v => { useAO = v; }, flood, talkables, gates, keys, game, player, camera, renderer, ui, skipTime, interact, setClock: t => { dayClock = t; } };

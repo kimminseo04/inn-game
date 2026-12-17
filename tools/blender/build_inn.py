@@ -13,9 +13,9 @@ UP = WALL_H + WALL_T                      # 한 층 높이 4.6m
 rng = random.Random(1042)
 
 # ---------------------------------------------------------------- 재질 (그림 파일 없이 코드로 만든 무늬)
-def tex(name, fn, size=512):
-    y, x = np.mgrid[0:size, 0:size] / size
-    rgb = np.clip(fn(x, y), 0, 1)
+NORMALS = {}   # 그림 이름 -> 요철(노멀) 지도
+def save_img(name, rgb):
+    size = rgb.shape[0]
     img = bpy.data.images.new(name, size, size)
     a = np.ones((size, size, 4), np.float32); a[..., :3] = rgb
     img.pixels.foreach_set(a[::-1].ravel())
@@ -24,11 +24,25 @@ def tex(name, fn, size=512):
     img.filepath = path; img.reload(); img.pack()
     return img
 
+def tex(name, fn, size=1024, bump=2.5):
+    """무늬 그림 + 그 밝기를 높이로 본 요철 지도 (나뭇결 홈, 돌 틈, 종이 결이 빛에 살아난다)."""
+    y, x = np.mgrid[0:size, 0:size] / size
+    rgb = np.clip(fn(x, y), 0, 1)
+    img = save_img(name, rgb)
+    h = rgb @ np.array([.3, .59, .11])
+    gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * size / 512 * bump   # 이어지는 무늬라 가장자리도 둘러 잰다
+    gy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * size / 512 * bump
+    n = np.stack([-gx, gy, np.ones_like(h)], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    NORMALS[name] = save_img(name + "_n", n * .5 + .5)
+    NORMALS[name].colorspace_settings.name = "Non-Color"
+    return img
+
 def noise(x, y, f, seed):
     r = np.random.RandomState(seed)
     out = np.zeros_like(x)
     for k in range(4):
         fx, fy, ph = r.uniform(.5, 1.5, 3) * f * (2 ** k)
+        fx, fy = max(1, round(fx)), max(1, round(fy))          # 정수 주파수 = 그림 이음매가 안 보인다
         out += np.sin(x * fx * 6.283 + np.sin(y * fy * 6.283 + ph) * 2 + ph) / (2 ** k)
     return out * .5
 
@@ -44,6 +58,15 @@ def planks(c, rows=4, seed=1):
         seam = np.where((y * rows) % 1 < .03, .55, 1.)
         joint = np.where(((x + row * .37) % 1) < .006, .6, 1.)
         return col(c, shade * grain * seam * joint)
+    return f
+
+def grain(c, seed=1):   # 가구·기둥 나무: 이음매 없는 결 (판자 줄무늬 대신)
+    def f(x, y):
+        w = noise(x * .5, y * 2, 2, seed) * 2.5
+        rings = .5 + .5 * np.sin((y * 14 + w) * 6.283)
+        fine = .04 * np.sin((y * 120 + noise(x, y, 6, seed + 1) * 4) * 6.283)
+        knot = np.exp(-(((x * 3) % 1 - .5) ** 2 + ((y * 2) % 1 - .5) ** 2) * 300) * -.25
+        return col(c, .86 + .16 * rings + fine + knot)
     return f
 
 def flat(c, n=.06, seed=2):
@@ -69,13 +92,50 @@ def stone(x, y):
     seam = np.where((u % 1 < .03) | (v % 1 < .03), .55, 1.)
     r = np.random.RandomState(9).uniform(.8, 1.1, 256)
     tile = r[((np.floor(u) * 13 + np.floor(v) * 7) % 256).astype(int)]
-    return col((112, 112, 104), seam * tile * (1 + .08 * noise(x, y, 5, 9)))
+    bulge = np.sin(np.pi * (u % 1)) * np.sin(np.pi * (v % 1)) ** .5   # 돌마다 가운데가 볼록
+    return col((112, 112, 104), seam * tile * (.86 + .16 * bulge) * (1 + .08 * noise(x, y, 5, 9)))
 
 def shoji(x, y):
     grid = np.where((x * 6 % 1 < .05) | (y * 4 % 1 < .05), .35, 1.)
     c = col((236, 226, 200), np.ones_like(x) * (1 + .03 * noise(x, y, 8, 4)))
     c[grid < 1] = np.array([86, 52, 30]) / 255
     return c
+
+def metal(c, seed=11, ham=.08):    # 두드린 쇠·놋쇠: 얼룩과 잔 흠집
+    def f(x, y):
+        v = 1 + ham * noise(x, y, 6, seed) + .04 * noise(x * 3, y * 3, 12, seed + 1)
+        scratch = np.where(np.abs(np.sin((x * 37 + y * 5) * 6.283)) > .995, 1.15, 1.)
+        return col(c, v * scratch)
+    return f
+
+def lacquer(c, seed=12):       # 옻칠: 매끈하지만 붓결이 살짝
+    return lambda x, y: col(c, 1 + .05 * noise(x, y * 6, 3, seed) + .03 * noise(x, y, 9, seed + 1))
+
+def weave(c, n=48, seed=13):   # 천: 날실·씨실
+    def f(x, y):
+        wx = .5 + .5 * np.sin(x * n * 6.283); wy = .5 + .5 * np.sin(y * n * 6.283)
+        over = np.where((np.floor(x * n) + np.floor(y * n)) % 2 == 0, wx, wy)
+        return col(c, (.82 + .22 * over) * (1 + .06 * noise(x, y, 5, seed)))
+    return f
+
+def fiber(c, seed=14):         # 한지·종이: 섬유 결
+    def f(x, y):
+        v = 1 + .05 * noise(x, y, 6, seed) + .035 * np.sin((x * 90 + noise(x, y, 3, seed + 2) * 6) * 6.283)
+        return col(c, v)
+    return f
+
+def glaze(c, seed=15):         # 도자기 유약: 흐름과 점
+    def f(x, y):
+        drip = .1 * noise(x * 2, y * .5, 3, seed)
+        dots = np.where(noise(x, y, 40, seed + 3) > .7, .8, 1.)
+        return col(c, (1 + drip) * dots)
+    return f
+
+def leafy(c, seed=16):
+    def f(x, y):
+        vein = np.where(np.abs(np.sin((x * 8 + noise(x, y, 2, seed) * 2) * 6.283)) < .06, 1.25, 1.)
+        return col(c, vein * (1 + .15 * noise(x, y, 6, seed)))
+    return f
 
 MATS = {}
 def mat(name, img=None, rgb=(1, 1, 1), rough=.7, metal=0., emit=None, emit_s=0., alpha=1., scale=1.):
@@ -86,6 +146,10 @@ def mat(name, img=None, rgb=(1, 1, 1), rough=.7, metal=0., emit=None, emit_s=0.,
     if img:
         t = n.new("ShaderNodeTexImage"); t.image = img
         m.node_tree.links.new(t.outputs["Color"], b.inputs["Base Color"])
+        if img.name in NORMALS:
+            tn = n.new("ShaderNodeTexImage"); tn.image = NORMALS[img.name]
+            nm = n.new("ShaderNodeNormalMap"); nm.inputs["Strength"].default_value = 1.
+            m.node_tree.links.new(tn.outputs["Color"], nm.inputs["Color"]); m.node_tree.links.new(nm.outputs["Normal"], b.inputs["Normal"])
     else:
         b.inputs["Base Color"].default_value = (*rgb, 1)
     if emit:
@@ -100,30 +164,30 @@ def mat(name, img=None, rgb=(1, 1, 1), rough=.7, metal=0., emit=None, emit_s=0.,
 def srgb(*c): return tuple((v / 255) ** 2.2 for v in c)
 
 def make_materials():
-    mat("floor", tex("t_floor", planks((150, 96, 58), 6, 1)), rough=.55, scale=.5)
+    mat("floor", tex("t_floor", planks((150, 96, 58), 6, 1), 1024, 3.), rough=.5, scale=.5)
     mat("panel", tex("t_panel", planks((70, 40, 26), 3, 2)), rough=.6, scale=.6)
     mat("wallpaper", tex("t_wallpaper", wallpaper), rough=.85, scale=.35)
     mat("plaster", tex("t_plaster", flat((196, 176, 146), .05, 3)), rough=.9, scale=.3)
     mat("ceiling", tex("t_ceiling", planks((92, 58, 38), 8, 6)), rough=.7, scale=.5)
-    mat("cedar", tex("t_cedar", planks((112, 62, 38), 2, 3)), rough=.6, scale=.8)
-    mat("dark", tex("t_dark", planks((52, 30, 22), 2, 4)), rough=.5, scale=.8)
+    mat("cedar", tex("t_cedar", grain((112, 62, 38), 3), 1024, 2.), rough=.55, scale=.8)
+    mat("dark", tex("t_dark", grain((52, 30, 22), 4), 1024, 2.), rough=.45, scale=.8)
     mat("tatami", tex("t_tatami", tatami), rough=.85, scale=1 / 1.8)
-    mat("stone", tex("t_stone", stone), rough=.8, scale=.4)
+    mat("stone", tex("t_stone", stone, 1024, 4.), rough=.85, scale=.4)
     mat("shoji", tex("t_shoji", shoji), rough=.9, emit=srgb(255, 214, 160), emit_s=.15, scale=1.)
-    mat("brass", rgb=srgb(193, 140, 70), rough=.35, metal=1.)
-    mat("iron", rgb=srgb(48, 46, 44), rough=.55, metal=1.)
-    mat("red", rgb=srgb(150, 36, 26), rough=.5)
-    mat("cloth", rgb=srgb(70, 50, 80), rough=.9)
-    mat("paper", rgb=srgb(238, 214, 170), rough=.9)
+    mat("brass", tex("t_brass", metal((193, 140, 70), 11, .1), 512, 1.5), rough=.35, metal=1., scale=1.)
+    mat("iron", tex("t_iron", metal((62, 58, 54), 17, .18), 512, 3.), rough=.6, metal=1., scale=1.)
+    mat("red", tex("t_red", lacquer((150, 36, 26)), 512, 1.), rough=.35, scale=1.)
+    mat("cloth", tex("t_cloth", weave((70, 50, 80)), 512, 4.), rough=.95, scale=2.)
+    mat("paper", tex("t_paper", fiber((238, 214, 170)), 512, 2.), rough=.9, scale=1.)
     mat("lantern", rgb=srgb(240, 150, 80), rough=.8, emit=srgb(255, 140, 60), emit_s=1.2)
     mat("ember", rgb=srgb(255, 110, 40), rough=.8, emit=srgb(255, 90, 30), emit_s=6.)
     mat("water", rgb=srgb(40, 92, 88), rough=.03, alpha=.8)
     mat("milk", rgb=srgb(200, 196, 184), rough=.05, alpha=.8)
     mat("rose", rgb=srgb(130, 70, 72), rough=.05, alpha=.6)
     mat("blue", rgb=srgb(48, 72, 110), rough=.05, alpha=.6)
-    mat("coal", rgb=srgb(25, 24, 24), rough=.9)
-    mat("ceramic", rgb=srgb(68, 131, 126), rough=.3)
-    mat("leaf", rgb=srgb(70, 96, 52), rough=.8)
+    mat("coal", tex("t_coal", metal((36, 34, 33), 18, .35), 512, 5.), rough=.95, scale=2.)
+    mat("ceramic", tex("t_ceramic", glaze((68, 131, 126)), 512, 1.), rough=.25, scale=1.)
+    mat("leaf", tex("t_leaf", leafy((70, 96, 52)), 512, 2.), rough=.7, scale=1.5)
 
 # ---------------------------------------------------------------- 상자 모으기
 GEOM = {}            # 재질 -> [(verts, faces, uvs)]
@@ -174,6 +238,50 @@ def cyl(c, r, h, m, n=12, collide=True, ry=None):
     fs.append(tuple(2 * i for i in reversed(range(n)))); uvs.append([(0, 0)] * n)
     GEOM.setdefault(m, []).append((vs, fs, uvs))
 
+PROFILES = {   # (반지름 비율, 높이 비율) 아래→위. 도는 모양(항아리·등·종)
+    "jar":     [(0, 0), (.55, 0), (.8, .12), (1, .45), (.85, .78), (.45, .9), (.5, 1), (0, 1)],
+    "pot":     [(0, 0), (.75, 0), (1, .35), (.95, .8), (1, .92), (.9, 1), (0, 1)],
+    "barrel":  [(0, 0), (.86, 0), (1, .5), (.86, 1), (0, 1)],
+    "bucket":  [(0, 0), (.8, 0), (1, .95), (.96, 1), (0, 1)],
+    "lantern": [(0, 0), (.62, 0), (.62, .04), (.92, .22), (1, .5), (.92, .78), (.62, .96), (.62, 1), (0, 1)],
+    "bell":    [(0, 0), (1, 0), (.92, .08), (.7, .35), (.62, .7), (.5, .9), (.2, 1), (0, 1)],
+    "bowl":    [(0, 0), (.6, 0), (.9, .5), (1, 1), (.9, 1), (.55, .35), (0, .3)],
+}
+def lathe(c, r, h, m, prof="jar", n=20, ry=None):
+    """옆면이 매끈한 회전체 (각진 원기둥 대신). c = 바닥 가운데."""
+    x, y, z = c; ry = ry or r; P = PROFILES[prof]
+    vs, fs, uvs = [], [], []
+    for pr, pz in P:
+        for i in range(n):
+            a = 2 * math.pi * i / n
+            vs.append((x + r * pr * math.cos(a), y + ry * pr * math.sin(a), z + h * pz))
+    L = 0.
+    for k in range(len(P) - 1):
+        seg = math.hypot((P[k + 1][0] - P[k][0]) * r, (P[k + 1][1] - P[k][1]) * h)
+        for i in range(n):
+            j = (i + 1) % n
+            a0, a1, b0, b1 = k * n + i, k * n + j, (k + 1) * n + i, (k + 1) * n + j
+            if P[k][0] == 0 and P[k + 1][0] == 0: continue
+            fs.append((a0, a1, b1, b0)); uvs.append([(i / n * 2, L), ((i + 1) / n * 2, L), ((i + 1) / n * 2, L + seg), (i / n * 2, L + seg)])
+        L += seg
+    GEOM.setdefault((m, "smooth"), []).append((vs, fs, uvs))
+
+def blob(c, s, m, seed=0, n=10):
+    """울퉁불퉁한 덩어리 (잎 뭉치·돌). 매끈하게 그린다."""
+    x, y, z = c; r = random.Random(seed)
+    vs, fs, uvs = [], [], []
+    for i in range(n + 1):
+        th = math.pi * i / n
+        for j in range(2 * n):
+            ph = 2 * math.pi * j / (2 * n); k = 1 + .18 * math.sin(3 * ph + seed) * math.sin(2 * th + seed * .7) + r.uniform(-.06, .06)
+            vs.append((x + s[0] / 2 * k * math.sin(th) * math.cos(ph), y + s[1] / 2 * k * math.sin(th) * math.sin(ph), z + s[2] / 2 * k * math.cos(th)))
+    for i in range(n):
+        for j in range(2 * n):
+            jj = (j + 1) % (2 * n)
+            fs.append((i * 2 * n + j, (i + 1) * 2 * n + j, (i + 1) * 2 * n + jj, i * 2 * n + jj))
+            uvs.append([(j / n, i / n), (j / n, (i + 1) / n), ((j + 1) / n, (i + 1) / n), ((j + 1) / n, i / n)])
+    GEOM.setdefault((m, "smooth"), []).append((vs, fs, uvs))
+
 def slope(a, b, w, h, m):
     """a→b 로 기울어진 막대 (충돌 없음, 난간용). y-z 평면 기울기만."""
     (x, y0, z0), (_, y1, z1) = a, b
@@ -189,10 +297,22 @@ def slope(a, b, w, h, m):
 def P(X, Y, z=0.):   # UE cm (X북, Y동) -> 블렌더 m
     return (Y / 100, X / 100, z)
 
+_DRESS = None
+def prop(name, c, w, d, h):
+    """dress.py 모양 규칙으로 소품 하나 (이름으로 모양: 궤짝·장·솥·식탁…). 충돌은 부른 쪽에서."""
+    global _DRESS
+    if _DRESS is None:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("dress", os.path.join(ROOT, "tools", "blender", "dress.py"))
+        _DRESS = importlib.util.module_from_spec(spec); spec.loader.exec_module(_DRESS)
+    _DRESS.make({"box": box, "cyl": cyl, "lathe": lathe, "blob": blob, "solid": solid, "LAMPS": LAMPS}, name, c[0], c[1], c[2] if len(c) > 2 else 0, w, d, h, False)
+
 def lamp(c, drop=1.05, bright=1., big=False, k=1.):
     x, y, z = c
     box((x, y, z + drop / 2), (.03, .03, drop), "dark", False)
-    cyl((x, y, z), (.24 if not big else .45) * k, (.6 if not big else 1.1) * k, "lantern", 12, big)   # 큰 등은 2층 복도에서 몸이 뚫지 않게 충돌
+    R_, H_ = (.24 if not big else .45) * k, (.6 if not big else 1.1) * k
+    if big: solid((x, y, z), (2 * R_, 2 * R_, H_))   # 큰 등은 2층 복도에서 몸이 뚫지 않게 충돌
+    lathe((x, y, z - H_ / 2), R_, H_, "lantern", "lantern", 20)
     for s in (-1, 1):
         cyl((x, y, z + s * (.3 if not big else .56) * k), (.17 if not big else .32) * k, .05, "brass", 12, False)
     LAMPS.append([round(x, 2), round(z - .1, 2), round(-y, 2), bright])
@@ -380,10 +500,10 @@ def build_props():
     for i in range(3): cyl(P(-650 + i * 80, -900, .45), .35, .9, "ceramic", 12)
     # 주방: 아궁이, 도마 식탁, 식재료 상자, 솥, 약재 찬장(숨을 곳)
     box(P(-400, 1650, .5), (2, 1.2, 1), "stone"); cyl(P(-400, 1650, 1.05), .4, .2, "ember", 12, False)
-    box(P(0, 1200, .4), (1.5, .8, .8), "cedar")
-    for i in range(3): box(P(-450, 1000 + i * 90, .4), (.8, .8, .8), "cedar")
-    cyl(P(200, 1650, .35), .5, .7, "iron", 14)
-    box(P(-500, 1300, .75), (.4, 1.2, 1.5), "dark"); hide(P(-500, 1300, .75), (.4, 1.2, 1.5), "약재 찬장 뒤")
+    solid(P(0, 1200, .4), (1.5, .8, .8)); prop("도마 식탁", P(0, 1200), 1.5, .8, .8)
+    for i in range(3): solid(P(-450, 1000 + i * 90, .4), (.8, .8, .8)); prop("식재료 상자", P(-450, 1000 + i * 90), .8, .8, .8)
+    solid(P(200, 1650, .35), (1, 1, .7)); prop("가마솥", P(200, 1650), 1, 1, .7)
+    solid(P(-500, 1300, .75), (.4, 1.2, 1.5)); prop("약재 보관장", P(-500, 1300), .4, 1.2, 1.5); hide(P(-500, 1300, .75), (.4, 1.2, 1.5), "약재 찬장 뒤")
     LAMPS.append([*[round(v, 2) for v in (P(-400, 1650)[0], 1.2, -P(-400, 1650)[1])], 1.5])
     # 5~9호실: 다다미 침상, 찻상, 미닫이 옷장(숨을 곳), 족자, 종이 등불 (방 = 동서 6m x 남북 4m, 문은 동쪽)
     for X in (800, 400, 0, -400, -800):
@@ -660,11 +780,13 @@ def zfight_report():
     print("ZFIGHT", n)
     for e in ex: print("ZF", e)
 
+NO_BEVEL = {"floor", "wallpaper", "plaster", "ceiling", "tatami", "water", "milk", "rose", "blue", "panel"}
 def finish():
     zfight_report()
     coll = bpy.context.scene.collection
-    for m, parts in GEOM.items():
-        me = bpy.data.meshes.new("inn_" + m)
+    for key, parts in GEOM.items():
+        m, smooth = (key[0], True) if isinstance(key, tuple) else (key, False)
+        me = bpy.data.meshes.new("inn_" + m + ("_s" if smooth else ""))
         bm = bmesh.new(); uvl = bm.loops.layers.uv.new("UVMap")
         for vs, fs, uvs in parts:
             bv = [bm.verts.new(v) for v in vs]
@@ -672,10 +794,15 @@ def finish():
                 try: face = bm.faces.new([bv[i] for i in f])
                 except ValueError: continue
                 for loop, t in zip(face.loops, uv): loop[uvl].uv = t
+                face.smooth = smooth
+        if smooth: bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        if m not in NO_BEVEL and not smooth:   # 모서리를 1cm 깎아 빛이 걸리게 (상자 같은 칼날 모서리 없애기)
+            bmesh.ops.bevel(bm, geom=list(bm.edges), offset=.01, offset_type="OFFSET", segments=1, profile=.5,
+                            affect="EDGES", clamp_overlap=True)
         bm.to_mesh(me); bm.free()
         me.materials.append(MATS[m][0])
-        ob = bpy.data.objects.new("inn_" + m, me); coll.objects.link(ob)
+        ob = bpy.data.objects.new(me.name, me); coll.objects.link(ob)
     os.makedirs(OUT, exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "inn.glb"), export_format="GLB",
                               export_image_format="JPEG", export_lights=False, export_cameras=False)
@@ -709,7 +836,7 @@ def dress():
     import importlib.util
     spec = importlib.util.spec_from_file_location("dress", os.path.join(ROOT, "tools", "blender", "dress.py"))
     d = importlib.util.module_from_spec(spec); spec.loader.exec_module(d)
-    d.run({"box": box, "cyl": cyl, "solid": solid, "SOLIDS": SOLIDS, "LAMPS": LAMPS, "UP": UP, "ROOT": ROOT,
+    d.run({"box": box, "cyl": cyl, "lathe": lathe, "blob": blob, "solid": solid, "SOLIDS": SOLIDS, "LAMPS": LAMPS, "UP": UP, "ROOT": ROOT,
            "SPACES": SPACES, "NO_CENTER": NO_CENTER, "EXTRA_KEEP": EXTRA_KEEP})
 
 make_materials(); build_rooms(); build_specials(); build_props(); build_clue_props(); dress(); finish()
