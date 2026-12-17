@@ -62,6 +62,8 @@ def run(B):
                     bb = (x - w / 2, y - d / 2, x + w / 2, y + d / 2, z - h, z)
                     if any(k[0] < bb[2] and k[2] > bb[0] and k[1] < bb[3] and k[3] > bb[1] and k[4] < bb[5] and k[5] > bb[4] for k in placed): continue
                     if solids_hit(*bb, zf=zf): continue
+                    # GPT 검토: 천장 소품도 단서·관문·계단 보호 구역(같은 층) 위에는 달지 않는다 (시야 가림)
+                    if any(k[0] < bb[2] and k[2] > bb[0] and k[1] < bb[3] and k[3] > bb[1] and k[4] < zf + ch and k[5] > zf for k in keep): continue
                     make(B, nm, x, y, z - h, w, d, h, False); placed.append(bb); done += 1; continue
                 side = rnd.choice("NSEW")
                 ww, dd = (w, d) if side in "NS" else (d, w)
@@ -77,7 +79,8 @@ def run(B):
                     for push in (0, .08, .16, .24):
                         xx, yy = x + nx * push, y + ny * push
                         bb = (xx - ww / 2, yy - dd / 2, xx + ww / 2, yy + dd / 2, zf + .01, zf + h)
-                        if free(*bb, zf) and wall_behind(xx - nx * (dd / 2), yy - ny * (dd / 2), nx, ny, (ww if side in "NS" else dd) / 2, zf):
+                        if free(*bb, zf) and wall_behind(xx - nx * (ww / 2), yy - ny * (dd / 2),   # GPT 검토: 동·서벽은 x 폭(ww)으로 뒤를 본다
+                                                         nx, ny, (ww if side in "NS" else dd) / 2, zf):
                             ok = True; x, y = xx, yy; break
                     if not ok: continue
                 else:   # center: 가운데 1.8m 십자 길은 비움
