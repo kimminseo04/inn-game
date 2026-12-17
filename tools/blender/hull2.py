@@ -21,12 +21,14 @@ def load(path):
     alpha = a[..., 3] > 127
     if alpha.all(): alpha = (a[..., :3].min(-1) < 235)
     alpha = nd.binary_opening(alpha, np.ones((5, 1), bool))   # 그림 옆 가는 가로 안내선 지우기
+    raw = nd.binary_erosion(alpha, iterations=4)                                          # 그림이 실제로 있는 곳 (팔과 몸 사이 흰 틈은 제외)
     alpha = nd.binary_closing(nd.binary_fill_holes(alpha), iterations=2)
     lab, n = nd.label(alpha)
     if n > 1: alpha = lab == (np.argmax(nd.sum(alpha, lab, range(1, n + 1))) + 1)
     ys, xs = np.nonzero(alpha)
     y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
-    return np.asarray(im.convert('RGB'))[y0:y1, x0:x1].astype(np.float32) / 255, alpha[y0:y1, x0:x1]
+    rgb = np.asarray(im.convert('RGB')).astype(np.float32) / 255
+    return np.dstack([rgb, raw])[y0:y1, x0:x1], alpha[y0:y1, x0:x1]
 
 def segs(row):
     d = np.diff(np.concatenate([[0], row.astype(np.int8), [0]]))
@@ -44,7 +46,11 @@ def rounded(F, S):
             for x0, x1 in sx:
                 cx, rx = (x0 + x1) / 2, (x1 - x0) / 2
                 r2 = ry if x0 <= X / 2 <= x1 else min(ry, max(rx, 2.5))
-                occ[z] |= ((xs - cx) / max(rx, .5)) ** 2 + ((ys - cy) / max(r2, .5)) ** 2 <= 1.
+                dy = np.abs(ys - cy) / max(r2, .5)
+                if z > .8 * Z and x0 <= X / 2 <= x1:   # 머리: 앞쪽(얼굴)은 좁게, 옆머리는 귀 쪽(가운데 깊이)에 오게
+                    dy = np.where(ys < cy, dy ** 1.25, dy ** 2)
+                else: dy = dy ** 2
+                occ[z] |= ((xs - cx) / max(rx, .5)) ** 2 + dy <= 1.
     lab, n = nd.label(occ)
     if n > 1: occ = lab == (np.argmax(nd.sum(occ, lab, range(1, n + 1))) + 1)
     return occ
@@ -94,7 +100,7 @@ def bake(verts, norms, tris, uvs, views, h, hw, hs):
         pos[yy, xx] = L @ verts[t]; nn = L @ norms[t]; nrm[yy, xx] = nn / np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-6)
         have[yy, xx] = True
     acc = np.zeros((T, T, 3), np.float32); wsum = np.zeros((T, T), np.float32)
-    P = pos[have]; N = nrm[have]
+    P = pos[have]; N = nrm[have]; samples = []
     for img, mask, dirv, proj in views:
         Hi, Wi = mask.shape
         u, v, dep = proj(P)                       # 0~1, 0~1, 깊이(작을수록 그 그림 쪽)
@@ -104,8 +110,20 @@ def bake(verts, norms, tris, uvs, views, h, hw, hs):
         zb = raster(np.stack([uu * Wi, (1 - vv) * Hi], 1), dd, tris, Wi, Hi)
         zb = nd.minimum_filter(zb, 3)
         vis = dep <= zb[py, px] + 2.5 * h / RES
-        w = np.clip(N @ dirv, 0, 1) ** 8 * vis * mask[py, px] * (1.6 if dirv[1] else 1.)   # 날카롭게 섞어 겹친 얼굴(이중상) 방지, 앞·뒤 그림 우선
-        c = img[py, px]
+        # 머리(키 80% 위)는 옆 그림을 쓰지 않는다: 옆얼굴이 볼에 겹쳐 얼굴이 둘로 보이는 것 방지 (옆머리는 앞·뒤 그림 가장자리로)
+        head = np.clip((P[:, 2] / h - .77) / .05, 0, 1)
+        if dirv[1]: w = np.clip(N @ dirv, 0, 1) ** (8 - 6 * head) * 1.6
+        else:   # 머리 옆: 얼굴이 있는 앞쪽 절반은 앞 그림, 뒤쪽 절반(귀 뒤·머리카락)은 옆 그림
+            hy = P[P[:, 2] > .8 * h, 1]; yc = (hy.min() + hy.max()) / 2 if len(hy) else 0.
+            back = np.clip((P[:, 1] - yc) / (.03 * h) + .5, 0, 1)
+            dark = np.clip((.42 - img[py, px, :3].max(1)) / .12, 0, 1) * np.clip(1 - np.abs(N[:, 1]) / .35, 0, 1)   # 볼(비스듬한 면)은 앞 그림 그대로   # 옆 그림에서 머리카락(어두운 곳)은 앞쪽 절반에도 씀
+            w = np.clip(N @ dirv, 0, 1) ** 8 * (1 - head + head * np.maximum(back, dark))
+        nowhite = 1 - head * (img[py, px, :3].min(1) > .88)          # 머리 쪽: 머리카락 사이로 보이는 흰 바탕은 쓰지 않음
+        w = w * vis * img[py, px, 3] * nowhite   # 날카롭게 섞어 겹친 얼굴(이중상) 방지, 앞·뒤 그림 우선
+        c = img[py, px, :3]
+        sv = vis * img[py, px, 3] * (c.min(1) < .88)
+        samples.append((w, c, sv, head))
+    for w, c, _, _ in samples:
         a = acc[have]; a += c * w[:, None]; acc[have] = a
         ws = wsum[have]; ws += w; wsum[have] = ws
     ok = wsum > 1e-4
@@ -129,7 +147,7 @@ def build(name, tdir, out):
     S = nd.gaussian_filter(np.pad(S, 8).astype(float), (6, .5))[8:-8, 8:-8] > .5
     occ = np.pad(rounded(F, S), 4)
     d = nd.distance_transform_edt(occ) - nd.distance_transform_edt(~occ)
-    d = nd.gaussian_filter(d, (2.6, 1.7, 1.7))        # 위아래로 더 부드럽게: 층층 줄무늬 없앰
+    d = nd.gaussian_filter(d, (4.0, 1.7, 1.7))        # 위아래로 더 부드럽게: 층층 줄무늬 없앰
     v, f, _, _ = measure.marching_cubes(d, .3)
     z, x, y = (v[:, 0] - 4) * vox, (v[:, 1] - 4 - fw / 2) * vox, (v[:, 2] - 4 - sw / 2) * vox
     verts = np.stack([x, y, z], 1)
@@ -144,7 +162,7 @@ def build(name, tdir, out):
     ob = parts[0]; me = ob.data; bpy.context.view_layer.objects.active = ob; ob.select_set(True)
     dm = ob.modifiers.new('d', 'DECIMATE'); dm.ratio = min(1., TRIS / max(1, len(f)))
     bpy.ops.object.modifier_apply(modifier='d')
-    sm = ob.modifiers.new('s', 'SMOOTH'); sm.factor = .5; sm.iterations = 4
+    sm = ob.modifiers.new('s', 'SMOOTH'); sm.factor = .5; sm.iterations = 12
     bpy.ops.object.modifier_apply(modifier='s')
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
     bpy.ops.mesh.quads_convert_to_tris()
