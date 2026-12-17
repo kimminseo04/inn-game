@@ -1,0 +1,40 @@
+name: Turnaround studies
+on:
+  push:
+    branches: [gpt/turnaround-12-review]
+    paths: ['docs/art/turnaround/**', '.github/workflows/turnaround-studies.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6 Pillow==11.3.0
+      - working-directory: docs/art/turnaround
+        run: |
+          python build_studies.py
+          python - <<'PY'
+          from build_studies import ROOT, HEIGHT
+          import json
+          assert len(json.loads((ROOT/'studies/frames.json').read_text())) == 12
+          for name,h in HEIGHT.items():
+              lines=(ROOT/'studies'/f'{name}.obj').read_text().splitlines()
+              z=[float(l.split()[-1]) for l in lines if l.startswith('v ')]
+              assert min(z)==0 and abs(max(z)-h)<1e-5
+              for l in lines:
+                  if l.startswith('f '):
+                      q=list(map(int,l.split()[1:]))
+                      assert len(set(q))==4 and min(q)>=1 and max(q)<=len(z)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: inn-turnaround-12
+          path: docs/art/turnaround/
+          if-no-files-found: error
