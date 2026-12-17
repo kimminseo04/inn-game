@@ -135,6 +135,7 @@ def solid(c, s):
     SOLIDS.append([round(x - sx / 2, 3), round(z - sz / 2, 3), round(-(y + sy / 2), 3),
                    round(x + sx / 2, 3), round(z + sz / 2, 3), round(-(y - sy / 2), 3)])
 
+VIS = []   # 보이는 상자 (겹친 면 깜빡임 검사)
 def box(c, s, m, collide=True):
     """c=중심(x동,y북,z위 m), s=크기. 무늬는 월드 좌표로 붙여서 상자끼리 이어진다."""
     x, y, z = c; sx, sy, sz = [max(v, .001) for v in s]
@@ -156,6 +157,7 @@ def box(c, s, m, collide=True):
         uv_axes = (a, b) if ax == 2 else ((0 if ax == 1 else 1), 2)
         uvs.append([(q[uv_axes[0]] * k, q[uv_axes[1]] * k) for q in quad])
     GEOM.setdefault(m, []).append((vs, fs, uvs))
+    VIS.append((lo, hi, m))
 
 def cyl(c, r, h, m, n=12, collide=True, ry=None):
     x, y, z = c; ry = ry or r
@@ -359,8 +361,9 @@ def build_props():
         x, y, _ = P(1900 + X, Y); w, d = B / 100, A / 100
         box((x, y, .02), (w, d, .04), "stone", False)
         for s in (-1, 1):
-            box((x + s * w / 2, y, .3), (.22, d + .22, .6), "stone"); box((x, y + s * d / 2, .3), (w, .22, .6), "stone")
-        box((x, y, .45), (w - .2, d - .2, .02), m, False)
+            # 턱 .36m: 넘어 들어가고 다시 넘어 나올 수 있게 (민서: 탕에 들어가면 못 나옴)
+            box((x + s * w / 2, y, .18), (.22, d + .22, .36), "stone"); box((x, y + s * d / 2, .18), (w, .22, .36), "stone")
+        box((x, y, .3), (w - .2, d - .2, .02), m, False)
     box(P(1200, 500, .9), (.5, 1.5, 1.8), "cedar")
     cyl(P(2500, 0, .75), .5, 1.5, "stone")
     box(P(1200, -200, .4), (1, 1, .8), "cedar")
@@ -635,7 +638,30 @@ def build_clue_props():
         else:
             part((0, -12, -2), (32, 22, 8), "cloth"); part((0, 12, -2), (32, 22, 8), "red")
 
+def zfight_report():
+    """다른 재질 두 상자가 같은 평면·같은 방향 면을 겹쳐 가지면 화면에서 깜빡인다 (민서: 벽 그래픽 깨짐)."""
+    n = 0; ex = []
+    by = {}
+    for i, (lo, hi, m) in enumerate(VIS):
+        for ax in range(3):
+            for d, p in ((-1, lo[ax]), (1, hi[ax])):
+                by.setdefault((ax, d, round(p, 2)), []).append(i)
+    for (ax, d, p), ids in by.items():
+        if len(ids) < 2: continue
+        a, b = [k for k in range(3) if k != ax]
+        for ii in range(len(ids)):
+            for jj in range(ii + 1, len(ids)):
+                A, B = VIS[ids[ii]], VIS[ids[jj]]
+                if A[2] == B[2]: continue
+                oa = min(A[1][a], B[1][a]) - max(A[0][a], B[0][a]); ob = min(A[1][b], B[1][b]) - max(A[0][b], B[0][b])
+                if oa > .01 and ob > .01:
+                    n += 1
+                    if len(ex) < 40: ex.append((ax, d, p, A[2], B[2], round(oa * ob, 2), [round(v, 2) for v in A[0]]))
+    print("ZFIGHT", n)
+    for e in ex: print("ZF", e)
+
 def finish():
+    zfight_report()
     coll = bpy.context.scene.collection
     for m, parts in GEOM.items():
         me = bpy.data.meshes.new("inn_" + m)

@@ -7,6 +7,11 @@ import { Case } from './story.js';
 import { UI } from './ui.js';
 import { loadNpcs } from './npc.js';
 
+const NPC_R = .32;                                      // 인물 몸 반지름 (주인공과 부딪힘)
+// 가려는 자리가 인물 몸과 겹치면 막는다. 이미 겹쳐 있으면 멀어지는 쪽은 허용
+const npcAt = (x, z, from, y) => game.npcs.some(n => { if (!n.root.visible) return false; const q = n.root.position;
+  if (Math.abs(q.y - y) > 1.5) return false; const d = Math.hypot(x - q.x, z - q.z);
+  return d < RADIUS + NPC_R && d < Math.hypot(from.x - q.x, from.z - q.z); });
 const WALK = 2.1, RUN = 4.2, CROUCH = 1.1, EYE = 1.52, CROUCH_EYE = 1.1, RADIUS = .3, STEP = .4, RANGE = 2.6;
 const DAY = 360, NIGHT = 240, FADE = 20;
 const LIGHTS = 8;                                       // 동시에 켜는 등불 빛 (Iris Xe 성능)
@@ -80,6 +85,10 @@ innGltf.scene.traverse(o => {
   if (m && m.emissiveIntensity !== undefined && m.emissive && m.emissive.getHex()) glow.push({ m, base: m.emissiveIntensity, color: m.emissive.clone() });
   if (m && m.map) { m.map.anisotropy = 4; m.map.colorSpace = THREE.SRGBColorSpace; }
   if (m && /lantern|ember|shoji|brass/.test(m.name)) m.side = THREE.DoubleSide;
+  // 같은 자리에 겹친 면 깜빡임(벽 깨짐) 방지: 벽·바닥 위에 붙은 재질일수록 앞으로 당겨 그린다
+  const RANK = { floor: 0, wallpaper: 0, ceiling: 0, panel: 1, plaster: 1, tatami: 1, stone: 1, cedar: 2, dark: 3 };
+  const r = m ? (RANK[m.name.replace(/\.\d+$/, '')] ?? 4) : 0;
+  if (r > 0) { m.polygonOffset = true; m.polygonOffsetFactor = -r * .5; m.polygonOffsetUnits = -r * 2; }
 });
 const world = new World(inn.solids);
 game.world = world; game.story = story; game.case = new Case(story);
@@ -178,8 +187,18 @@ function movePlayer(dt) {
   const tx = vx * want, tz = vz * want, a = Math.min(1, (len ? 9 : 14) * dt / want * 1.0);
   player.vel.x += (tx - player.vel.x) * a; player.vel.y += (tz - player.vel.y) * a;
   const p = player.pos, head = p.y + (player.crouch ? 1.2 : 1.75);
-  const nx = p.x + player.vel.x * dt; if (!world.blocked(nx, p.z, RADIUS, p.y, head, STEP)) p.x = nx; else player.vel.x = 0;
-  const nz = p.z + player.vel.y * dt; if (!world.blocked(p.x, nz, RADIUS, p.y, head, STEP)) p.z = nz; else player.vel.y = 0;
+  const nx = p.x + player.vel.x * dt; if (!world.blocked(nx, p.z, RADIUS, p.y, head, STEP) && !npcAt(nx, p.z, p, p.y)) p.x = nx; else player.vel.x = 0;
+  const nz = p.z + player.vel.y * dt; if (!world.blocked(p.x, nz, RADIUS, p.y, head, STEP) && !npcAt(p.x, nz, p, p.y)) p.z = nz; else player.vel.y = 0;
+  // 인물과 겹쳐 있으면(잡혀서 옮겨졌거나 인물이 다가와서) 바깥으로 밀어낸다 (민서: 캐릭터 안에 갇힘)
+  for (const n of game.npcs) {
+    if (!n.root.visible) continue;
+    const q = n.root.position, dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz), min = RADIUS + NPC_R;
+    if (d < min && Math.abs(q.y - p.y) < 1.5) {
+      const ux = d > 1e-3 ? dx / d : 1, uz = d > 1e-3 ? dz / d : 0, push = Math.min(min - d, 3 * dt + .02);
+      if (!world.blocked(p.x + ux * push, p.z + uz * push, RADIUS, p.y, head, STEP)) { p.x += ux * push; p.z += uz * push; }
+      else if (!world.blocked(q.x - ux * push, q.z - uz * push, NPC_R, q.y, q.y + 1.4, STEP)) { q.x -= ux * push; q.z -= uz * push; }
+    }
+  }
   player.speed = Math.hypot(player.vel.x, player.vel.y);
   // 중력, 계단
   player.vy -= 9.8 * dt; let y = p.y + player.vy * dt;

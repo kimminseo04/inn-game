@@ -45,8 +45,9 @@ export class Npc {
   step(dir, v, dt) {
     const p = this.root.position, w = this.g.world;
     const nx = p.x + dir.x * v * dt, nz = p.z + dir.z * v * dt;
-    if (!w.blocked(nx, p.z, .25, p.y, p.y + 1.4, .4)) p.x = nx;
-    if (!w.blocked(p.x, nz, .25, p.y, p.y + 1.4, .4)) p.z = nz;
+    const pl = this.g.player.pos, near = (x, z) => Math.abs(pl.y - p.y) < 1.5 && Math.hypot(x - pl.x, z - pl.z) < .62 && Math.hypot(x - pl.x, z - pl.z) < Math.hypot(p.x - pl.x, p.z - pl.z);
+    if (!w.blocked(nx, p.z, .25, p.y, p.y + 1.4, .4) && !near(nx, p.z)) p.x = nx;
+    if (!w.blocked(p.x, nz, .25, p.y, p.y + 1.4, .4) && !near(p.x, nz)) p.z = nz;
     const gr = w.groundAt(p.x, p.z, .2, p.y, .4);
     if (gr > -1e9 && !this.bath) p.y = gr;
     return true;
