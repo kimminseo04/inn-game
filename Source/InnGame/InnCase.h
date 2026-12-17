@@ -66,6 +66,8 @@ public:
 	const UInnCaseData* Case() const { return Data; }
 	int32 LanternsLeft() const { return Lanterns; }
 
+	bool bSolved = false;
+	bool Finished() const { return Data && (bSolved || Lanterns <= 0); }
 private:
 	UPROPERTY() TObjectPtr<UInnCaseData> Data;
 	TSet<FName> Found;

@@ -1,4 +1,6 @@
 #include "InnCharacter.h"
+#include "Engine/World.h"
+#include "Kismet/GameplayStatics.h"
 #include "InnHUD.h"
 #include "InnInteractable.h"
 #include "Camera/CameraComponent.h"
@@ -11,6 +13,9 @@
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 #include "InnCase.h"
+#include "InnMotion.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "InnLedger.h"
 #include "InnTalkable.h"
 
 AInnCharacter::AInnCharacter()
@@ -20,19 +25,26 @@ AInnCharacter::AInnCharacter()
 
 	bUseControllerRotationYaw = false;
 	GetCharacterMovement()->bOrientRotationToMovement = true;
-	GetCharacterMovement()->MaxWalkSpeed = 250.f; // 실내라 천천히 걷는다
+	GetCharacterMovement()->MaxWalkSpeed = 340.f;
+	GetCharacterMovement()->MaxAcceleration = 1250.f;
+	GetCharacterMovement()->BrakingDecelerationWalking = 1450.f;
+	GetCharacterMovement()->RotationRate = FRotator(0,540,0);
 
 	// 좁은 방: 카메라가 벽에 닿으면 앞으로 당겨진다.
 	Boom = CreateDefaultSubobject<USpringArmComponent>(TEXT("Boom"));
 	Boom->SetupAttachment(RootComponent);
-	Boom->TargetArmLength = 260.f;
-	Boom->SocketOffset = FVector(0.f, 40.f, 60.f);
+	Boom->TargetArmLength = 370.f;
+	Boom->bEnableCameraLag = true;
+	Boom->CameraLagSpeed = 11.f;
+	Boom->CameraLagMaxDistance = 32.f;
+	Boom->SocketOffset = FVector(0.f, 0.f, 90.f);
 	Boom->bUsePawnControlRotation = true;
 	Boom->bDoCollisionTest = true;
 	Boom->ProbeSize = 16.f;
 
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(Boom);
+	Camera->SetFieldOfView(86.f);
 }
 
 AInnHUD* AInnCharacter::GetInnHUD() const
@@ -44,12 +56,21 @@ AInnHUD* AInnCharacter::GetInnHUD() const
 void AInnCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+	if (!GetMesh()->GetSkeletalMeshAsset())
+		NewObject<UInnMotion>(this)->RegisterComponent();
 }
 
 // 빙의(Possess) 때 불린다. 이때는 Controller와 InputComponent가 준비돼 있다.
 void AInnCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 {
 	Super::SetupPlayerInputComponent(Input);
+	Input->BindKey(EKeys::P, IE_Pressed, this, &AInnCharacter::PinItem);
+	Input->BindKey(EKeys::F, IE_Pressed, this, &AInnCharacter::TurnItem);
+	Input->BindKey(EKeys::C, IE_Pressed, this, &AInnCharacter::CompareItems);
+	Input->BindKey(EKeys::SpaceBar, IE_Pressed, this, &AInnCharacter::OfferItem);
+	Input->BindKey(EKeys::Q, IE_Pressed, this, &AInnCharacter::OnAccuse);
+	Input->BindKey(EKeys::Enter, IE_Pressed, this, &AInnCharacter::OnSubmit);
+	Input->BindKey(EKeys::R, IE_Pressed, this, &AInnCharacter::OnRetry);
 
 	// 입력 에셋 없이 코드로 키를 정한다. 나중에 게임패드·터치를 여기 추가한다.
 	Mapping = NewObject<UInputMappingContext>(this);
@@ -107,7 +128,7 @@ void AInnCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 
 void AInnCharacter::Move(const FInputActionValue& Value)
 {
-	if (Talking) return; // 대화 중에는 멈춘다
+	if (Talking || (GetInnHUD() && GetInnHUD()->IsNotebookOpen())) return; // 대화 중에는 멈춘다
 	const FVector2D V = Value.Get<FVector2D>();
 	const FRotator Yaw(0.f, GetControlRotation().Yaw, 0.f);
 	AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::X), V.Y);
@@ -116,6 +137,7 @@ void AInnCharacter::Move(const FInputActionValue& Value)
 
 void AInnCharacter::Look(const FInputActionValue& Value)
 {
+	if (GetInnHUD() && GetInnHUD()->IsNotebookOpen()) return;
 	const FVector2D V = Value.Get<FVector2D>();
 	AddControllerYawInput(V.X);
 	AddControllerPitchInput(-V.Y);
@@ -126,7 +148,7 @@ AActor* AInnCharacter::FindInteractable() const
 	TArray<AActor*> Near;
 	GetOverlappingActors(Near);
 	AActor* Best = nullptr;
-	float BestScore = -1.f;
+	float BestScore = -3.f;
 	const FVector Fwd = GetActorForwardVector();
 	for (AActor* A : Near)
 	{
@@ -134,6 +156,12 @@ AActor* AInnCharacter::FindInteractable() const
 		const FVector To = A->GetActorLocation() - GetActorLocation();
 		const float Dist = To.Size2D();
 		if (Dist > InteractRange) continue;
+		FHitResult Hit;
+		FCollisionQueryParams Query;
+		Query.AddIgnoredActor(this);
+		Query.AddIgnoredActor(A);
+		if (GetWorld()->LineTraceSingleByChannel(Hit, GetActorLocation()+FVector(0,0,42),
+			A->GetActorLocation()+FVector(0,0,35), ECC_Visibility, Query)) continue;
 		// 앞에 있고 가까운 대상을 고른다.
 		const float Score = FVector::DotProduct(Fwd, To.GetSafeNormal2D()) - Dist / InteractRange;
 		if (Score > BestScore) { BestScore = Score; Best = A; }
@@ -144,6 +172,8 @@ AActor* AInnCharacter::FindInteractable() const
 void AInnCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	const float Pace = FMath::Clamp(static_cast<float>(GetVelocity().Size2D()) / 340.f, 0.f, 1.f);
+	Boom->TargetArmLength = FMath::FInterpTo(Boom->TargetArmLength, Talking ? 275.f : 370.f + 75.f*Pace, DeltaSeconds, 4.f);
 	if (Talking) return;
 
 	Focus = FindInteractable();
@@ -156,6 +186,7 @@ void AInnCharacter::Tick(float DeltaSeconds)
 
 void AInnCharacter::OnInteract()
 {
+	if (GetInnHUD() && GetInnHUD()->IsNotebookOpen()) return;
 	AActor* Target = Talking ? Talking.Get() : Focus.Get();
 	IInnInteractable* I = Cast<IInnInteractable>(Target);
 	if (!I) return;
@@ -170,22 +201,115 @@ void AInnCharacter::OnNotebook()
 	if (AInnHUD* HUD = GetInnHUD()) HUD->ToggleNotebook();
 }
 
-// 증언 중 수첩에서 단서를 내민다. 틀리면 "반응 없음"만 보여주고 정답은 절대 알려주지 않는다.
+void AInnCharacter::PinItem()
+{
+	auto* H = GetInnHUD();
+	if (!H || !H->IsNotebookOpen() || H->bAccusing) return;
+	Swap(H->Current, H->Pinned);
+	Swap(H->bReverse, H->bPinnedReverse);
+}
+
+void AInnCharacter::TurnItem()
+{
+	auto* H = GetInnHUD();
+	if (!H || !H->IsNotebookOpen() || H->bAccusing) return;
+	if (H->Current == "Tickets") H->bReverse = !H->bReverse;
+	if (H->Current == "Seal") H->Row = (H->Row + 1) % InnLedger::Count;
+}
+
+void AInnCharacter::CompareItems()
+{
+	auto* H = GetInnHUD();
+	auto* S = GetGameInstance()->GetSubsystem<UInnCaseSubsystem>();
+	if (!H || !H->IsNotebookOpen() || H->bAccusing || !S || S->Finished()) return;
+	const bool bMatch = (H->Pinned == "Tickets" && H->bPinnedReverse && H->Current == "Seal")
+		|| (H->Current == "Tickets" && H->bReverse && H->Pinned == "Seal");
+	if (bMatch && InnLedger::Rows[H->Row].Number == InnLedger::Number && S->HasClue("Tickets") && S->HasClue("Seal") && S->FindClue("Counterfoil"))
+	{
+		H->Toast(FText::FromString(S->AddClue("Counterfoil") ? TEXT("먹지에 대조 기록을 남겼다.") : TEXT("이미 옮겨 적은 기록이다.")));
+		return;
+	}
+	H->Toast(FText::FromString(TEXT("새로 적을 내용이 없다.")));
+}
 void AInnCharacter::OnPresent(int32 Slot)
 {
 	AInnHUD* HUD = GetInnHUD();
-	const AInnTalkable* T = Cast<AInnTalkable>(Talking);
 	UInnCaseSubsystem* CaseSys = GetGameInstance()->GetSubsystem<UInnCaseSubsystem>();
-	if (!HUD || !HUD->IsNotebookOpen() || !T || T->GetTestimonyId().IsNone() || !CaseSys) return;
+	if (!HUD || !HUD->IsNotebookOpen() || !CaseSys) return;
 	if (!CaseSys->FoundOrder().IsValidIndex(Slot)) return;
 
-	FText Reaction;
-	if (CaseSys->Present(T->GetTestimonyId(), CaseSys->FoundOrder()[Slot], Reaction))
+	if (HUD->bAccusing)
 	{
+		const FName Id = CaseSys->FoundOrder()[Slot];
+		if (!HUD->Selected.Remove(Id)) HUD->Selected.Add(Id);
+		return;
+	}
+	const FName Pick = CaseSys->FoundOrder()[Slot];
+	if (Pick == HUD->Pinned) { PinItem(); return; }
+	HUD->Current = Pick;
+	HUD->bReverse = false;
+}
+
+void AInnCharacter::OfferItem()
+{
+	auto* HUD = GetInnHUD();
+	auto* CaseSys = GetGameInstance()->GetSubsystem<UInnCaseSubsystem>();
+	const auto* T = Cast<AInnTalkable>(Talking.Get());
+	if (!HUD || !HUD->IsNotebookOpen() || HUD->bAccusing || !CaseSys) return;
+	if (!T || T->TestimonyId.IsNone() || HUD->Current.IsNone())
+	{
+		HUD->Toast(FText::FromString(TEXT("대화 중 오른쪽에 펼친 물건을 내밀 수 있다.")));
+		return;
+	}
+	FText Reaction;
+	if (CaseSys->Present(T->GetTestimonyId(), HUD->Current, Reaction))
+	{
+		HUD->ToggleNotebook();
 		HUD->ShowSubtitle(T->SpeakerName, Reaction);
 	}
 	else
 	{
 		HUD->Toast(NSLOCTEXT("Inn", "NoReaction", "상대는 아무 반응이 없다."));
 	}
+}
+
+
+void AInnCharacter::OnAccuse()
+{
+	auto* H = GetInnHUD();
+	auto* S = GetGameInstance()->GetSubsystem<UInnCaseSubsystem>();
+	auto* T = Cast<AInnTalkable>(Talking.Get());
+	if (!H || !H->IsNotebookOpen() || !S || !S->Case() || S->Finished()) return;
+	if (!T || !S->Case()->Suspects.Contains(T->TestimonyId))
+	{
+		H->Toast(FText::FromString(TEXT("지목할 상대와 대화 중에 사용하세요.")));
+		return;
+	}
+	H->bAccusing = !H->bAccusing;
+	H->Selected.Reset();
+}
+
+void AInnCharacter::OnSubmit()
+{
+	auto* H = GetInnHUD();
+	auto* S = GetGameInstance()->GetSubsystem<UInnCaseSubsystem>();
+	auto* T = Cast<AInnTalkable>(Talking.Get());
+	if (!H || !H->bAccusing || !T || !S || !S->Case() || S->Finished()) return;
+	// 필요한 증거 개수는 알려주지 않는다(힌트 금지). 개수가 틀려도 일반 오답으로 판정한다.
+	if (H->Selected.Num() == 0)
+	{
+		H->Toast(FText::FromString(TEXT("내밀 증거를 고르세요.")));
+		return;
+	}
+	const auto Verdict = S->Accuse(T->TestimonyId, H->Selected);
+	H->ToggleNotebook();
+	if (Verdict == EInnVerdict::Wrong)
+		H->Toast(FText::FromString(TEXT("등불 하나가 꺼졌다.")));
+}
+
+void AInnCharacter::OnRetry()
+{
+	auto* S = GetGameInstance()->GetSubsystem<UInnCaseSubsystem>();
+	if (S && S->Finished())
+		UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this, true)));
 }
