@@ -1,0 +1,35 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #f3e6cc;
+  font-family: "Noto Serif KR", "Nanum Myeongjo", "Malgun Gothic", "Apple SD Gothic Neo", serif; }
+#view { display: block; width: 100vw; height: 100vh; }
+#hud { position: fixed; inset: 0; pointer-events: none; }
+#aim { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: rgba(255,240,210,.6); }
+#prompt { position: absolute; left: 50%; top: 56%; transform: translateX(-50%); font-size: 20px; text-shadow: 0 1px 4px #000; }
+#sub { position: absolute; left: 10%; right: 10%; bottom: 5%; padding: 18px 26px; background: rgba(12,8,6,.72);
+  border-top: 1px solid rgba(220,170,90,.5); font-size: 21px; line-height: 1.6; display: none; }
+#sub b { display: block; color: #e8b85c; font-size: 17px; margin-bottom: 4px; }
+#sub i { position: absolute; right: 18px; bottom: 10px; font-style: normal; font-size: 14px; opacity: .6; }
+#toast { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); max-width: 70%; text-align: center;
+  font-size: 19px; text-shadow: 0 1px 6px #000; transition: opacity .4s; opacity: 0; }
+#top { position: absolute; left: 0; right: 0; top: 4%; text-align: center; color: #e8b85c; font-size: 17px; text-shadow: 0 1px 4px #000; }
+#stats { position: absolute; right: 10px; top: 8px; font: 13px monospace; color: #9f9; display: none; }
+#book { position: absolute; left: 6%; right: 6%; top: 9%; bottom: 9%; background: rgba(30,20,14,.93); border: 1px solid #8a6a3a;
+  display: flex; flex-direction: column; padding: 18px 26px; font-size: 17px; }
+#book header { display: flex; justify-content: space-between; color: #e8b85c; font-size: 19px; margin-bottom: 12px; }
+#book-body { flex: 1; display: grid; grid-template-columns: 26% 1fr 1fr; gap: 18px; min-height: 0; }
+#book-list { margin: 0; padding: 0; list-style: none; overflow: auto; }
+#book-list li { padding: 6px 4px; color: #b9a684; }
+#book-list li.on { color: #fff; } #book-list li.sel { color: #ffcf6b; }
+#book section { background: #ead7b0; color: #3a271e; padding: 16px; border-radius: 2px; position: relative; }
+#book section h3 { margin: 0 0 10px; font-size: 19px; } #book section p { margin: 6px 0; line-height: 1.5; }
+#book section .hint { position: absolute; left: 16px; bottom: 10px; color: #9f2e1a; font-size: 14px; }
+#book section table { border-collapse: collapse; width: 100%; } #book td { padding: 4px 8px; }
+#book tr.ruler { background: rgba(159,46,26,.25); }
+#book footer { margin-top: 12px; color: #e8b85c; font-size: 15px; line-height: 1.7; }
+#end { position: absolute; inset: 0; background: rgba(0,0,0,.82); display: flex; flex-direction: column; justify-content: center;
+  align-items: center; gap: 16px; font-size: 22px; text-align: center; padding: 0 12%; }
+#end h2 { color: #e8b85c; font-weight: normal; font-size: 34px; margin: 0; }
+#start { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: radial-gradient(#2a1a10, #000); cursor: pointer; }
+#start h1 { font-weight: normal; font-size: 64px; letter-spacing: 12px; color: #f0c674; margin: 0 0 20px; }
+#start p { margin: 6px; } #start .keys { font-size: 15px; opacity: .7; }
+#book[hidden], #end[hidden] { display: none; }
