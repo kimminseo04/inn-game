@@ -190,7 +190,7 @@ def P(X, Y, z=0.):   # UE cm (X북, Y동) -> 블렌더 m
 def lamp(c, drop=1.05, bright=1., big=False, k=1.):
     x, y, z = c
     box((x, y, z + drop / 2), (.03, .03, drop), "dark", False)
-    cyl((x, y, z), (.24 if not big else .45) * k, (.6 if not big else 1.1) * k, "lantern", 12, False)
+    cyl((x, y, z), (.24 if not big else .45) * k, (.6 if not big else 1.1) * k, "lantern", 12, big)   # 큰 등은 2층 복도에서 몸이 뚫지 않게 충돌
     for s in (-1, 1):
         cyl((x, y, z + s * (.3 if not big else .56) * k), (.17 if not big else .32) * k, .05, "brass", 12, False)
     LAMPS.append([round(x, 2), round(z - .1, 2), round(-y, 2), bright])
@@ -298,7 +298,7 @@ def build_specials():
         box((0, y, top / 2), (4, run, top), "cedar")
         box((0, y, top - .01), (4, run * .96, .02), "red", False)        # 붉은 깔개
         if i % 4 == 0:
-            for s in (-1, 1): box((s * 1.95, y, top + .5), (.1, .1, 1.0), "dark", False)
+            for s in (-1, 1): box((s * 1.95, y, top + .5), (.1, .1, 1.0), "dark")
     for s in (-1, 1):
         slope((s * 1.95, 1, .18 + 1.0), (s * 1.95, 7, UP + 1.0), .12, .08, "dark")
         slope((s * 1.95, 1, .18 + .1), (s * 1.95, 7, UP + .1), .14, .3, "dark")
@@ -340,7 +340,7 @@ def build_props():
     # 로비(Hall): 안내 카운터, 등불 스탠드, 명록 탁자, 향로, 병풍(숨을 곳)
     box(P(-350, 520, .55), (3, 1, 1.1), "cedar"); box(P(-350, 520, 1.12), (3.1, 1.1, .05), "dark", False)
     for X, Y in ((-700, -700), (-700, 700), (700, -700), (700, 700)):
-        x, y, _ = P(X, Y); box((x, y, .9), (.07, .07, 1.8), "dark", False); box((x, y, .2), (.48, .48, .06), "dark")
+        x, y, _ = P(X, Y); box((x, y, .9), (.07, .07, 1.8), "dark"); box((x, y, .2), (.48, .48, .06), "dark")
         cyl((x, y, 1.74), .22, .48, "lantern", 10, False); LAMPS.append([round(x, 2), 1.74, round(-y, 2), .7])
     box(P(-600, -200, .35), (1.2, .6, .7), "cedar")
     cyl(P(-500, 0, .25), .22, .5, "brass", 12)   # GPT: 향로 축소
@@ -479,7 +479,7 @@ def build_flooded_village():
     box((32.36, 12.0, .9), (.02, 2.4, .12), "coal", False)
     # 무너진 집 두 채 (저지대 안)
     for x in (38.2, 40.6):
-        box((x, 13.3, .5), (1.4, .9, 1.4), "dark", False); box((x, 13.3, 1.3), (1.6, 1.1, .1), "cedar", False)
+        box((x, 13.3, .5), (1.4, .9, 1.4), "dark"); box((x, 13.3, 1.3), (1.6, 1.1, .1), "cedar", False)
     # 선착장 안내판 (둑길 끝)
     box((41.0, 17.05, .7), (.08, .08, 1.3), "cedar", False); box((41.0, 17.0, 1.2), (.8, .04, .5), "paper", False)
     LAMPS.append([34.6, 2.2, -12.0, .45]); LAMPS.append([39.4, 2.2, -16.4, .5])
@@ -542,8 +542,8 @@ def build_return_ferry(f2):
     box((54.1, Y1 + .05, (f2 + 2.2 + top) / 2), (2.0, .1, H - 2.2), "panel")
     # 제어실 소품: 수문 톱니바퀴, 메인 레버(동쪽), 보조 빗장(서쪽, 소리 자리)
     cyl((54.1, Y0 + .3, f2 + 2.0), .9, .15, "iron", 16, False, .9)
-    box((56.8, 18.5, f2 + .5), (.12, .12, 1.0), "iron", False); box((56.8, 18.35, f2 + 1.05), (.06, .4, .06), "cedar", False)
-    box((51.5, 19.2, f2 + 1.0), (.8, .12, .12), "iron", False); box((51.5, 19.3, f2 + 1.0), (.2, .1, .6), "iron", False)
+    box((56.8, 18.5, f2 + .5), (.12, .12, 1.0), "iron"); box((56.8, 18.35, f2 + 1.05), (.06, .4, .06), "cedar", False)
+    box((51.5, 19.2, f2 + 1.0), (.8, .12, .12), "iron"); box((51.5, 19.3, f2 + 1.0), (.2, .1, .6), "iron")
     # 마른 길: 북쪽으로 15m, 50칸 계단으로 땅까지
     n, run = 50, .3; rise = (f2 - .05) / n
     for i in range(n):
@@ -556,7 +556,7 @@ def build_return_ferry(f2):
     for c, sz in (((51.6, Y1 + L + 2.0), (.08, 4.0)), ((56.6, Y1 + L + 2.0), (.08, 4.0)), ((54.1, Y1 + L + 4.0), (5.0, .08))):
         box((c[0], c[1], .55), sz + (1.0,), "dark")
     box((54.1, Y1 + L + 8.0, -.3), (16.0, 12.0, .02), "water", False)
-    box((54.1, Y1 + L + 3.0, .3), (1.4, 1.6, .4), "cedar", False); box((54.1, Y1 + L + 3.0, .58), (.5, .4, .3), "dark", False)
+    box((54.1, Y1 + L + 3.0, .3), (1.4, 1.6, .4), "cedar"); box((54.1, Y1 + L + 3.0, .58), (.5, .4, .3), "dark")
     LAMPS.append([54.1, round(f2 + 3.0, 2), -16.45, .6]); LAMPS.append([54.1, 5.0, -(Y1 + L / 2), .5]); LAMPS.append([54.1, 2.0, -(Y1 + L + 2.0), .6])
 
 
@@ -572,7 +572,7 @@ def build_stage_props(f2):
     box((25.3, -8.45, .1), (.2, .2, .2), "brass", False)
     # 3 목소리 장터: 가판대 천막(1.5x1.5), 빈 유리병(구석), 청동 저울(구석)
     for dx in (-.7, .7):
-        for dy in (-.7, .7): box((36.3 + dx, 4.6 + dy, 1.05), (.06, .06, 2.1), "cedar", False)
+        for dy in (-.7, .7): box((36.3 + dx, 4.6 + dy, 1.05), (.06, .06, 2.1), "cedar")
     box((36.3, 4.6, 2.12), (1.5, 1.5, .06), "red", False); box((36.3, 4.6, .4), (1.2, .6, .8), "cedar")
     for i, (x, y) in enumerate(((37.2, .6), (36.95, .55), (37.25, .85))): cyl((x, y, .25 - .05 * i), .1, .5 - .1 * i, "water", 10, False)
     box((32.0, .6, .1), (.3, .2, .2), "brass", False); box((32.0, .6, .45), (.04, .04, .5), "brass", False); box((32.0, .6, .7), (.4, .03, .03), "brass", False)
@@ -581,7 +581,7 @@ def build_stage_props(f2):
     box((33.0, 16.7, -.05), (.5, .5, .5), "cedar"); box((33.45, 16.75, -.15), (.4, .4, .3), "cedar")
     box((32.45, 14.0, 1.6), (.3, .3, .6), "lantern", False); LAMPS.append([32.6, 1.6, -14.0, .4])
     # 5 종루: 청동 종(이미 있음), 타종대(구석), 낡은 방석(구석)
-    box((48.0, 13.9, f2 + .4), (.4, .4, .8), "cedar", False); box((47.6, 13.9, f2 + .8), (.8, .08, .08), "cedar", False)
+    box((48.0, 13.9, f2 + .4), (.4, .4, .8), "cedar"); box((47.6, 13.9, f2 + .8), (.8, .08, .08), "cedar", False)
     cyl((44.4, 14.0, f2 + .04), .3, .08, "cloth", 12, False)
     # 6 제어실: 철제 책상(가운데, 단서 책상 위 철판), 벽걸이 기압계(벽), 윤활유 통(구석)
     box((54.1, 16.0, f2 + .78), (1.2, .7, .05), "iron", False)

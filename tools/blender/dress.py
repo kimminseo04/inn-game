@@ -127,7 +127,7 @@ def make(B, nm, x, y, z, w, d, h, collide):
     box, cyl, LAMPS = B["box"], B["cyl"], B["LAMPS"]
     k = kind(nm); r = min(w, d) / 2
     if k == "skip": return
-    if collide and k not in ("decor", "flat", "window", "clothhang") and not (k == "lamp" and h < 1.0): B["solid"]((x, y, z + h / 2), (w, d, h))
+    if collide and k not in ("flat", "clothhang"): B["solid"]((x, y, z + h / 2), (w, d, h))   # 벽 창문·액자·벽등도 몸이 겹치지 않게 충돌
     if k == "stone":
         box((x, y, z + h / 2), (w, d, h), "stone", False); return
     if k == "window":
