@@ -47,6 +47,25 @@ let got = 0;
 manager.onProgress = (url, n, total) => { if (loadEl && loadEl.textContent.startsWith('불러오는')) loadEl.textContent = `불러오는 중… ${n + got}/${total + 2}`; };
 manager.onError = url => showErr('파일을 못 받음 ' + url.split('/').pop());
 const loader = new GLTFLoader(manager);
+// 미리보기(아티팩트) 화면은 data: 주소 읽기를 막는다 → .gltf.json은 직접 풀어서 GLB로 바꿔 읽는다
+const rawLoad = loader.loadAsync.bind(loader);
+loader.loadAsync = async url => {
+  if (!url.endsWith('.gltf.json')) return rawLoad(url);
+  manager.itemStart(url);
+  try {
+    const j = await (await fetch(url)).json();
+    const b64 = j.buffers[0].uri.split(',')[1], bin = atob(b64);
+    const data = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) data[i] = bin.charCodeAt(i);
+    j.buffers = [{ byteLength: data.length }];
+    const enc = new TextEncoder().encode(JSON.stringify(j));
+    const jl = (enc.length + 3) & ~3, bl = (data.length + 3) & ~3;
+    const glb = new Uint8Array(12 + 8 + jl + 8 + bl), v = new DataView(glb.buffer);
+    v.setUint32(0, 0x46546C67, true); v.setUint32(4, 2, true); v.setUint32(8, glb.length, true);
+    v.setUint32(12, jl, true); v.setUint32(16, 0x4E4F534A, true); glb.fill(32, 20, 20 + jl); glb.set(enc, 20);
+    v.setUint32(20 + jl, bl, true); v.setUint32(24 + jl, 0x004E4942, true); glb.set(data, 28 + jl);
+    return await loader.parseAsync(glb.buffer, '');
+  } finally { manager.itemEnd(url); }
+};
 const [story, inn, innGltf] = await Promise.all([
   fetch('data/story.json').then(r => { got++; return r.json(); }),
   fetch('assets/inn.json').then(r => { got++; return r.json(); }),
