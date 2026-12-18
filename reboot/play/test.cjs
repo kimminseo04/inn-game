@@ -104,3 +104,37 @@ for(let i=0;i<200;i++){
 assert(caught)
 console.log('PASS: guard sees over low furniture but must go around to catch')
 `)
+// One continuous run with real map geometry, static actors and no rendering.
+level=0;night=false;world=null
+scene.remove=()=>{}
+Dummy.prototype.traverse=()=>{}
+eval(story+"\nconst wood='',dark='',gold='',paper='',red='',lit='',round={};"+code('wall','function lamp')+code('prop','let guard')+code('dressInn','// Independent movable')+`
+build()
+function visit(id){
+ const target=targets.find(t=>t.id===id)
+ assert(target,id)
+ const queue=[[P.x,P.z]],seen=new Set()
+ for(const [x,z] of queue){
+  const key=x+','+z
+  if(seen.has(key)||blocked(x,z)||targets.some(t=>t.group&&Math.hypot(x-t.x,z-t.z)<.54))continue
+  seen.add(key);P.set(x,1.55,z)
+  if(dist(target.x,target.z)<2.55&&visible(target.x,target.z,target.group?.1:.72)){
+   assert(objective());act(id);return
+  }
+  queue.push([x+.25,z],[x-.25,z],[x,z+.25],[x,z-.25])
+ }
+ assert.fail('No path to '+id)
+}
+assert.match(objective(),/접수대/)
+for(const id of ['연','무','찻상','단','연','두 찻잔','봉인병','봉인지','칠 호실'])visit(id)
+pick(1);pick(1);assert.match(objective(),/물독/)
+for(const id of ['물독','주방 물길','깨진 병','매표소','수레길','거래 장부','골목패'])visit(id)
+pick(0)
+for(const id of ['기둥의 흠집','조수종','종루','소리'])visit(id)
+pick(0);pick(0);pick(1);visit('수문')
+visit('귀환선');assert(!ending);visit('소리');assert.match(objective(),/서쪽/)
+visit('서쪽 손잡이');assert.match(objective(),/귀환선/)
+visit('귀환선');pick(1);assert(!ending)
+visit('귀환선');pick(0);assert(ending)
+console.log('PASS: connected six-map route, notebook and optional boarding')
+`)

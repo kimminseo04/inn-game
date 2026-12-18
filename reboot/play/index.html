@@ -85,7 +85,7 @@ function act(id){
  case '소리':if(level===5){msg=take('소리가 높은 쪽 손잡이를 당겨 붙잡았다.');sound(660);break}
  return rhythm()
  case '서쪽 손잡이':if(has('소리')){msg=take('두 쇠사슬이 함께 팽팽해졌다. 수문이 열린다.');sound(196)}else msg='놓으면 다시 내려온다.';break
- case '귀환선':if(has('서쪽 손잡이'))return panel('042　·　두 사람','찢긴 해표의 양쪽을 포개니 배에 오르는 발판이 펼쳐진다.',[['소리의 손을 잡는다',()=>{ending=true;panel('소리야','배가 안개를 벗어난다. 내 손을 잡은 동생이 두 번 짧게, 한 번 길게 손을 두드린다.\n두 사람의 이름이 여관 명부에서 지워졌다.',[['다시 시작',()=>location.reload()]])}]]);break
+ case '귀환선':msg=has('소리')?'소리가 반대편 쇠사슬을 붙잡고 있다. 서쪽 손잡이가 아직 내려와 있다.':'발판이 물에 잠겼다. 소리와 함께 수문을 열 방법을 찾아야 한다.';if(has('서쪽 손잡이'))return panel('042　·　두 사람','찢긴 해표의 양쪽을 포개니 배에 오르는 발판이 펼쳐진다.',[['소리의 손을 잡는다',()=>{ending=true;panel('소리야','배가 안개를 벗어난다. 내 손을 잡은 동생이 두 번 짧게, 한 번 길게 손을 두드린다.\n두 사람의 이름이 여관 명부에서 지워졌다.',[['다시 시작',()=>location.reload()]])}],['잠시 기다린다',close]]);break
  default:
  if([has('물독'),all('깨진 병','매표소'),false,night&&has('기둥의 흠집'),has('손장단')][level])return go()
  msg='길이 닫혀 있다.'
@@ -99,6 +99,25 @@ function rhythm(pattern=''){
  else panel('침묵','소리가 고개를 젓는다.')
  return}
  panel('말 없는 아이',pattern.replaceAll('S','톡  ').replaceAll('L','토옥  ')||'손바닥을 내민다.',[['짧게',()=>{sound(750,.13);rhythm(pattern+'S')}],['길게',()=>{sound(480);rhythm(pattern+'L')}],['그만',close]])
+}
+
+function objective(){
+ const has=k=>notes.has(k)
+ if(!level){
+  if(night)return has('물독')?'윤을 피해 주방 물길로 나가자.':'달빛이 닿은 물독을 조사하자.'
+  if(!has('연'))return '접수대의 연에게 당번 일을 묻자.'
+  if(!tea)return '주방에서 무를 만나자.'
+  if(tea===1)return '화덕 옆 찻상에서 국화차를 들자.'
+  if(tea===2)return '꽃비 손님 단에게 차를 건네자.'
+  if(!unlocked)return '연에게 돌아가 칠 호실의 빗장을 열자.'
+  const missing=['두 찻잔','봉인병','봉인지'].filter(k=>!has(k))
+  return missing.length?'칠 호실에서 더 살펴볼 것　'+missing.join(' · '):'칠 호실 문에서 증언과 기록을 대조하자.'
+ }
+ if(level===1)return !has('깨진 병')?'나루의 깨진 병을 살펴보자.':!has('매표소')?'매표소에서 하선 기록을 찾자.':'수레길을 따라가자.'
+ if(level===2)return has('거래 장부')?'장부의 인도처와 골목패를 대조하자.':'거래 장부에서 042를 찾자.'
+ if(level===3)return !has('기둥의 흠집')?'기둥에 남은 흠집을 살펴보자.':night?'불빛을 따라 종루로 가자.':'조수종을 울려 보자.'
+ if(level===4)return has('손장단')?'소리와 수문으로 가자.':'기둥에서 떠올린 장단을 소리에게 들려주자.'
+ return !has('소리')?'소리와 함께 수문을 살펴보자.':!has('서쪽 손잡이')?'서쪽 손잡이를 당기자.':'귀환선에서 소리의 손을 잡자.'
 }
 const mats=new Map(),cube=new T.BoxGeometry(),round=new T.CylinderGeometry(1,1,1,24)
 function mesh(x,y,z,w,h,d,color,geo=cube){
@@ -537,7 +556,7 @@ onkeydown=e=>{
  keys[e.code]=true
  if(e.code==='KeyE'&&near){let id=near.id;act(id);if(id==='연'&&!night&&notes.has('연과 단'))exchange=5}
  if(e.code==='KeyG'&&near?.group)panel(near.id,night?'가면이 천천히 돌아온다.':({연:'오늘도 무사히.',단:'꽃잎이 어깨에 붙었어요.',윤:'등은 제가 밝힐게요.',무:'식기 전에 들어.'})[near.id]||'살짝 고개를 끄덕인다.')
- if(e.code==='KeyJ')panel('당번 수첩',[...notes].map(([k,v])=>k+'　'+v).join('\n\n')||'아직 아무것도 적혀 있지 않다.')
+ if(e.code==='KeyJ')panel('당번 수첩','다음 할 일　'+objective()+'\n\n'+([...notes].map(([k,v])=>k+'　'+v).join('\n\n')||'아직 아무것도 적혀 있지 않다.'))
  if(e.code==='Escape')panel('잠시 멈춤','', [['계속',close],['처음부터',()=>location.reload()]])
 }
 onkeyup=e=>keys[e.code]=false
