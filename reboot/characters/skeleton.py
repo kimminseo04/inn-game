@@ -102,7 +102,7 @@ def animate(obj,idx,scale):
         low=ease((t-72)/20)*ease((120-t)/18)
         walk=ease((t-120)/10)*ease((192-t)/10)
         cycle=(t-130)/26
-        shift=sin(cycle*2*pi)
+        shift=cos(cycle*2*pi)
         alert=ease((t-66)/16)*ease((132-t)/15)
         rise=1.6+low*24+walk*(2.6+1.6*cos(4*pi*cycle))
         back=low*12+3*bow
@@ -128,7 +128,7 @@ def animate(obj,idx,scale):
             key('Shin'+L,2*half*180/pi)
             key('Foot'+L,-(thigh+2*half)*180/pi+lift*1.2)
             key('Toe'+L,-lift*.9)
-            sign=s*shift*walk
+            sign=-s*shift*walk
             reach=bow*(1 if s==-1 else .15)
             key('Clavicle'+L,0,-s*reach*8,s*(breath*.7+reach*7))
             key('UpperArm'+L,-5+sign*21-25*reach-14*low, -s*6,s*(4-low*10-reach*3-(5 if idx==4 else 0)))
@@ -138,4 +138,4 @@ def animate(obj,idx,scale):
                 for j in range(3):
                     curl=(10+i*2+alert*24+walk*5)*(1-.78*reach)
                     key(n+str(j+1)+L,(-4 if i==0 else 0),0,s*curl*[.8,1.25,.68][j])
-    obj.animation_data.action.name=obj.name+' • Welcome_Search_Stride'
+    obj.animation_data.action.name=obj.name+'_Welcome_Search_Stride'
