@@ -30,7 +30,7 @@ function panel(title,msg,choices=[['계속',close]]){
 }
 const places=['천등여관','마지막 나루','목소리 장터','수몰 마을','종루','귀환 수문']
 const notes=new Map()
-let oil=3,ending=false,unlocked=false
+let tea=0,serveTime=0,oil=3,ending=false,unlocked=false
 function act(id){
  const has=k=>notes.has(k),all=(...ks)=>ks.every(has)
  function take(text){notes.set(id,text);return text}
@@ -49,10 +49,22 @@ function act(id){
  else msg=take('“그 당번패… 새로 온 일손이구나. 주방의 무가 내준 차를 꽃비 손님께 전해 드려.”')
  if(has('단')&&!unlocked){unlocked=true;build()}
  break
- case '무':msg=night?'찬물만 끓고 있다.':has('연')?take('“단에게 이 차를 전해. 첫 종이 울릴 때 칠 호실에 한 주전자를 들였지. 한 번에 두 잔을 따랐어.”'):'“일손은 접수처에서 받아.”';break
+ case '찻상':
+ if(tea===1||tea===2){
+ tea=3-tea
+ sound(745,.32)
+ msg=tea===2?'찻잔을 두 손으로 받쳤다. 따뜻한 김이 오른다.':'찻잔을 다시 상 위에 내려놓았다.'
+ }else msg=tea===3?'잔 받침에 둥근 자국이 남아 있다.':'비어 있는 찻상이다.'
+ break
+ case '무':
+ if(has('연')&&!tea)tea=1
+ if(tea===3){msg=night?'장작불이 꺼졌다.':'“꽃비 손님이 찻잔을 다 비우셨군.”';break}
+ msg=night?'찬물만 끓고 있다.':has('연')?take('“화덕 옆 찻상에 차를 뒀어. 단에게 전해. 첫 종이 울릴 때 칠 호실에 한 주전자를 들였지. 한 번에 두 잔을 따랐어.”'):'“일손은 접수처에서 받아.”';break
  case '단':if(night){msg='단의 손가락 사이에서 꽃잎이 검게 물든다.';break}
  if(has('연과 단')){msg='“문은 열리지 않았어. 하지만 물소리가 잠시 멎었지.”';break}
- msg=has('무')?take('“고마워요. 두 번째 종 이후론 아무도 들어가지 않았어요.”\n꽃잎 아래 찢긴 해표 반쪽. 04…  동행 두 명.'): '“차가 늦네요.”';break
+ if(tea===3){msg='“국화 향이 아직 남아 있네요.”';break}
+ if(tea===2){tea=3;serveTime=1.3}
+ msg=tea===3?take('“고마워요. 두 번째 종 이후론 아무도 들어가지 않았어요.”\n꽃잎 아래 찢긴 해표 반쪽. 04…  동행 두 명.'): '“차가 늦네요.”';break
  case '윤':msg=night?'“거기 누구냐.”':'“해가 지면 열쇠 없는 방은 아무도 지켜주지 않아.”';break
  case '칠 호실':if(!unlocked){msg='빗장이 걸려 있다.';break}
  if(night){msg='빈 방에 이슬이 맺혔다.';break}
@@ -110,6 +122,7 @@ function sign(label,x,y,z){
 }
 function prop(id,x,z,type='book'){
  targets.push({id,x,z})
+ if(type==='tray'){wall(x,z,.86,.56,.75,wood);mesh(x,.77,z,.96,.06,.63,dark);return}
  if(type==='door'){sign(id,x,2.28,z);for(let s of [-1,1])mesh(x+s,1.23,z,.15,2.5,.17,wood);return}
  if(type==='screen'){wall(x,z,2,.18,1.9,paper);for(let i=-3;i<=3;i++)mesh(x+i*.32,1,z+.11,.04,2,.05,wood);for(let j=0;j<3;j++)for(let i=0;i<16;i++){
  let a=i*.3927,b=i*.085+j*1.74
@@ -136,13 +149,21 @@ function prop(id,x,z,type='book'){
  for(let i=0;i<5;i++)mesh(x+i*.05,.88,z,.013,.01,.27,dark)
 }
 let guard,gate,moon
+const shadeMap=document.createElement('canvas')
+shadeMap.width=shadeMap.height=128
+const brush=shadeMap.getContext('2d'),radial=brush.createRadialGradient(64,64,0,64,64,64)
+radial.addColorStop(0,'rgba(12,5,7,.8)');radial.addColorStop(.48,'rgba(10,6,9,.37)');radial.addColorStop(1,'rgba(10,6,9,0)')
+brush.fillStyle=radial;brush.fillRect(0,0,128,128)
+const footShade=new T.MeshBasicMaterial({map:new T.CanvasTexture(shadeMap),transparent:true,depthWrite:false})
 function npc(id,key,x,z){
  let group=new T.Group();world.add(group);group.position.set(x,0,z)
+ const blob=new T.Mesh(new T.PlaneGeometry(1.12,.8),footShade)
+ blob.rotation.x=-Math.PI/2;blob.position.y=.028;group.add(blob)
  const target={id,x,z,group,key};targets.push(target)
  if(id==='윤'){guard=target;if(night){let glow=new T.PointLight(0xff7129,7,5);glow.position.set(0,1.5,.45);group.add(glow)}}
  const attach=()=>{if(group.parent!==world){let now=targets.find(t=>t.key===key);if(now&&!now.group.children.includes(actors[key]))now.group.add(actors[key]);return;}group.remove(fallback);group.add(actors[key]);actors[key].rotation.y=0}
  let fallback=mesh(x,1.25,z,.25,.7,.25,red,round);group.attach(fallback)
- if(!(id==='윤'&&night))sign(id,x,2.18,z)
+ if(!night) {sign(id,x,2.18,z);target.label=world.children.at(-1);target.label.scale.set(.34,.5,1);target.label.visible=false}
  if(actors[key])attach()
  else loader.load(base+key+'.glb',g=>{actors[key]=g.scene;let m=mix[key]=new T.AnimationMixer(g.scene);m.clipAction(g.animations[0]).play();attach()},undefined,()=>{$('small').textContent='인물 로드 실패 · 등롱으로 대체'})
 }
@@ -261,7 +282,7 @@ function dressInn(){
  mesh(-6.53,.756,1,.026,.87,.026,'#96ccd1',round)
 }
 function build(){
- if(world){scene.remove(world);world.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o===moon)o.geometry.dispose();if(o.material?.map&&o.geometry?.type==='PlaneGeometry'){o.material.map.dispose();o.material.dispose();o.geometry.dispose()}})}
+ if(world){scene.remove(world);world.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o===moon)o.geometry.dispose();if(o.material!==footShade&&o.material?.map&&o.geometry?.type==='PlaneGeometry'){o.material.map.dispose();o.material.dispose();o.geometry.dispose()}})}
  world=new T.Group();scene.add(world);targets=[];solid=[];guard=gate=water=null;alarm=chase=0;dir=1;near=null
  P.set(0,1.55,7);yaw=0;pitch=-.07
  let inn=!level
@@ -306,6 +327,8 @@ function build(){
  mesh(x,y+len*.5,-8.61,.088,.088,.05,lit).rotation.z=.785
  }
  for(let s of [-1,1])mesh(1.4*s,.026,0,.04,.01,17,gold)
+ prop('찻상',-4.38,-2.87,'tray')
+ prop('다탁',5,4.9,'tray')
  npc('연','Yeon',-2,3);wall(-2,3.8,2,.52,.85)
  npc('무','Mu',-6,-5);npc('단','Dan',5,4);npc('윤','Yun',0,-4)
  prop('물독',-6,-7,'pot');prop('병풍',-3,-2,'screen');prop('빨래 바구니',3,1,'pot')
@@ -388,6 +411,82 @@ function patrol(g,dt,moving,crouch,run){
  g.group.position.set(g.x,0,g.z);g.group.rotation.y=g.heading||0
  return !!(chase&&d<.9&&los&&!hidden)
 }
+
+// Independent movable props are never baked into the static batches.
+const cup=new T.Group(),carry=new T.Group(),sleeves=new T.Group()
+scene.add(cam,cup);cam.add(carry);carry.add(sleeves)
+function piece(root,shape,color,x,y,z){
+ const obj=new T.Mesh(shape,new T.MeshStandardMaterial({color,roughness:.39}))
+ root.add(obj);obj.position.set(x,y,z);return obj
+}
+piece(cup,new T.CylinderGeometry(.109,.083,.012,32),paper,0,.006,0)
+piece(cup,new T.CylinderGeometry(.074,.042,.096,32),'#93b9ac',0,.065,0)
+piece(cup,new T.CylinderGeometry(.072,.072,.005,32),gold,0,.115,0)
+piece(cup,new T.CylinderGeometry(.066,.066,.006,32),'#843b13',0,.118,0)
+for(let side of [-1,1]){
+ const arm=piece(sleeves,new T.CylinderGeometry(.052,.089,.36,16),'#294656',side*.155,-.117,.15)
+ arm.rotation.z=side*.54;arm.rotation.x=-.9
+ let palm=piece(sleeves,new T.SphereGeometry(.05,16,12),'#eab48f',side*.094,-.025,.028)
+ palm.scale.set(.74,.59,1.24)
+ for(let i=0;i<4;i++){
+ let finger=piece(sleeves,new T.CapsuleGeometry(.009,.043,4,8),'#eab48f',side*.066,-.016,.038-i*.021)
+ finger.rotation.z=1.5
+ }
+ piece(sleeves,new T.CapsuleGeometry(.013,.04,4,8),'#f0bf9f',side*.087,.008,.043).rotation.x=1.08
+}
+const steam=[]
+for(let i=0;i<8;i++){
+ let puff=piece(cup,new T.SphereGeometry(.016,8,6),0xffffff,0,0,0)
+ puff.material.transparent=true;puff.material.depthWrite=false;steam.push(puff)
+}
+function moveTea(dt){
+ let held=tea===2||serveTime>0
+ if(held&&cup.parent!==carry)carry.add(cup)
+ if(!held&&cup.parent!==scene)scene.add(cup)
+ sleeves.visible=held
+ cup.visible=level===0&&tea>0&&!hidden
+ sleeves.visible=held&&cup.visible
+ let f=1-serveTime/1.3
+ carry.position.set(.07*(1-f),-.239+.07*Math.sin(f*Math.PI)+.005*Math.sin(clock*3),-.454-.29*f)
+ if(tea===2)carry.position.set(.07,-.239+.005*Math.sin(clock*3),-.454)
+ if(held)cup.position.set(0,0,0)
+ else if(tea===1)cup.position.set(-4.38,.8,-2.87)
+ else cup.position.set(5,.8,4.9)
+ steam.forEach((p,i)=>{let t=(clock*.63+i/8)%1;p.position.set(.025*Math.sin(i+t*6),.13+t*.175,.021*Math.cos(i+t));p.material.opacity=.13*(1-t);p.scale.setScalar(.55+t)})
+ serveTime=Math.max(0,serveTime-dt)
+}
+const rounds={Mu:[-6,-5,-4.45,-5],Yeon:[-2,3,-1.45,3],Dan:[5,4,6.36,2],Yun:[0,-4,0,3.5]}
+function routine(t,dt){
+ let path=rounds[t.key];if(!path||level||night||hidden)return
+ let [a,b,c,d]=path
+ t.walk=false
+ let busy=dist(t.x,t.z)<2.6||exchange>0||serveTime>0
+ if(busy)return
+ let back=t.back||(t.key==='Dan'&&tea===3)
+ let dx=(back?a:c)-t.x,dz=(back?b:d)-t.z,n=Math.hypot(dx,dz)
+ if(n<.04){if((t.wait=(t.wait||0)+dt)>3.5){t.wait=0;t.back=!t.back}return}
+ let k=Math.min(1,.85*dt/n),x=t.x+dx*k,z=t.z+dz*k
+ if(blocked(x,z,.23)||dist(x,z)<.8){t.back=!t.back;return}
+ t.walk=true;t.x=x;t.z=z;t.group.position.set(x,0,z);t.group.rotation.y=Math.atan2(dx,dz)
+}
+let beat=0,drop=0
+function atPoint(x,z,freq,volume,duration){
+ if(!audio||audio.state!=='running')return
+ let t=audio.currentTime,o=audio.createOscillator(),v=audio.createGain(),pan=audio.createStereoPanner()
+ let d=dist(x,z)
+ pan.pan.value=T.MathUtils.clamp(((x-P.x)*Math.cos(yaw)-(z-P.z)*Math.sin(yaw))/(d||1),-1,1)
+ o.frequency.value=freq;o.frequency.exponentialRampToValueAtTime(freq*.56,t+duration)
+ v.gain.value=volume/(1+.15*d*d);v.gain.exponentialRampToValueAtTime(.00001,t+duration)
+ o.connect(v).connect(pan).connect(audio.destination);o.start(t);o.stop(t+duration)
+}
+function atmosphere(dt){
+ if(!night||level)return
+ if((beat-=dt)<=0){beat=alarm?.29:.58;atPoint(guard.x,guard.z,alarm?105:82,.32,.22)}
+ if((drop-=dt)<=0){drop=1.08+Math.random()*1.9;atPoint(-6,-7,850,.18,.45)}
+ let l=guard.group.children.find(o=>o.isPointLight)
+ if(l)l.intensity=(alarm?12:6.5)+Math.sin(clock*8)*.5+Math.cos(clock*13)*.29
+}
+
 let exchange=0,last=0,step=0,dir=1,chase=0
 function update(dt){
  exchange=Math.max(0,exchange-dt);clock+=dt;grace-=dt
@@ -411,20 +510,23 @@ function update(dt){
  }
  near=null;let best=9
  for(let t of targets){
+ if(t.group){routine(t,dt);if(t.label){t.label.visible=dist(t.x,t.z)<3.8&&visible(t.x,t.z);t.label.position.set(t.x,t.key==='Yun'?2.22:2.02,t.z);t.label.quaternion.copy(cam.quaternion)}}
+ if(t.id==='다탁')continue
  let d=dist(t.x,t.z)
- if(!night&&exchange>0&&(t.id==="연"||t.id==="단"))t.group.rotation.y=t.id==="연"?1.43:-1.71
+ if(t.walk&&!night){}else if(!night&&exchange>0&&(t.id==="연"||t.id==="단"))t.group.rotation.y=t.id==="연"?1.43:-1.71
  else if(t.group&&!(night&&t===guard))t.group.rotation.y=Math.atan2(P.x-t.x,P.z-t.z)
  let dot=((P.x-t.x)*Math.sin(yaw)+(P.z-t.z)*Math.cos(yaw))/(d||1)
  if(hidden?hidden===t.id:d<2.55&&(dot>.68||d<.75)&&d<best&&visible(t.x,t.z,t.group ? .1 : .72)){near=t;best=d}
  }
- for(let [key,m] of Object.entries(mix))m.setTime(key==='Yun'&&night&&!level?5.58+clock%1.16:(exchange>0&&key===(exchange>2.5?'Yeon':'Dan'))?1+(5-exchange)%2.5:near?.key===key?1+clock%1.9:.45+.43*Math.sin(clock*2))
- $('aside').textContent=places[level]+'　/　'+(night?'밤':'낮')+'　'+('◆'.repeat(oil)||'◇')
- $('#focus').textContent=near?'E　'+(hidden?'나오기':near.id):'◇'
+ for(let [key,m] of Object.entries(mix))m.setTime((key==='Yun'&&night&&!level)||targets.some(t=>t.key===key&&t.walk)?5.58+clock%1.16:(exchange>0&&key===(exchange>2.5?'Yeon':'Dan'))?1+(5-exchange)%2.5:near?.key===key?1+clock%1.9:.45+.43*Math.sin(clock*2))
+ atmosphere(dt)
+ $('aside').textContent=places[level]+'　/　'+(night?'밤':'낮')+'　'+('◆'.repeat(oil)||'◇')+(tea===2?'　·　국화차':'')
+ $('#focus').textContent=near?'E　'+(hidden?'나오기':near.id==='단'&&tea===2?'차 건네기':near.id==='찻상'&&tea===1?'차 들기':near.id==='찻상'&&tea===2?'차 내려놓기':near.id):'◇'
  $('#veil').style.boxShadow=alarm?'inset 0 0 120px #c12519':hidden?'inset 0 0 260px 120px black':'none'
 }
-function frame(ms){let dt=Math.min(.05,(ms-last)/1000);last=ms;if(ui.hidden)update(dt);r.render(scene,cam);requestAnimationFrame(frame)}
+function frame(ms){let dt=Math.min(.05,(ms-last)/1000);last=ms;moveTea(ui.hidden?dt:0);if(ui.hidden&&!serveTime)update(dt);else if(serveTime&&mix.Dan)mix.Dan.setTime(1.15+(1.3-serveTime)*.84);r.render(scene,cam);requestAnimationFrame(frame)}
 onkeydown=e=>{
- if(e.repeat)return
+ if(e.repeat||serveTime&&ui.hidden)return
  if(!ui.hidden){if(!ending&&['Escape','Enter','KeyE'].includes(e.code)&&$('section div').children.length===1)$('button').click();return}
  keys[e.code]=true
  if(e.code==='KeyE'&&near){let id=near.id;act(id);if(id==='연'&&!night&&notes.has('연과 단'))exchange=5}

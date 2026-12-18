@@ -1,6 +1,6 @@
 const places=['천등여관','마지막 나루','목소리 장터','수몰 마을','종루','귀환 수문']
 const notes=new Map()
-let oil=3,ending=false,unlocked=false
+let tea=0,serveTime=0,oil=3,ending=false,unlocked=false
 function act(id){
  const has=k=>notes.has(k),all=(...ks)=>ks.every(has)
  function take(text){notes.set(id,text);return text}
@@ -19,10 +19,22 @@ function act(id){
  else msg=take('“그 당번패… 새로 온 일손이구나. 주방의 무가 내준 차를 꽃비 손님께 전해 드려.”')
  if(has('단')&&!unlocked){unlocked=true;build()}
  break
- case '무':msg=night?'찬물만 끓고 있다.':has('연')?take('“단에게 이 차를 전해. 첫 종이 울릴 때 칠 호실에 한 주전자를 들였지. 한 번에 두 잔을 따랐어.”'):'“일손은 접수처에서 받아.”';break
+ case '찻상':
+ if(tea===1||tea===2){
+ tea=3-tea
+ sound(745,.32)
+ msg=tea===2?'찻잔을 두 손으로 받쳤다. 따뜻한 김이 오른다.':'찻잔을 다시 상 위에 내려놓았다.'
+ }else msg=tea===3?'잔 받침에 둥근 자국이 남아 있다.':'비어 있는 찻상이다.'
+ break
+ case '무':
+ if(has('연')&&!tea)tea=1
+ if(tea===3){msg=night?'장작불이 꺼졌다.':'“꽃비 손님이 찻잔을 다 비우셨군.”';break}
+ msg=night?'찬물만 끓고 있다.':has('연')?take('“화덕 옆 찻상에 차를 뒀어. 단에게 전해. 첫 종이 울릴 때 칠 호실에 한 주전자를 들였지. 한 번에 두 잔을 따랐어.”'):'“일손은 접수처에서 받아.”';break
  case '단':if(night){msg='단의 손가락 사이에서 꽃잎이 검게 물든다.';break}
  if(has('연과 단')){msg='“문은 열리지 않았어. 하지만 물소리가 잠시 멎었지.”';break}
- msg=has('무')?take('“고마워요. 두 번째 종 이후론 아무도 들어가지 않았어요.”\n꽃잎 아래 찢긴 해표 반쪽. 04…  동행 두 명.'): '“차가 늦네요.”';break
+ if(tea===3){msg='“국화 향이 아직 남아 있네요.”';break}
+ if(tea===2){tea=3;serveTime=1.3}
+ msg=tea===3?take('“고마워요. 두 번째 종 이후론 아무도 들어가지 않았어요.”\n꽃잎 아래 찢긴 해표 반쪽. 04…  동행 두 명.'): '“차가 늦네요.”';break
  case '윤':msg=night?'“거기 누구냐.”':'“해가 지면 열쇠 없는 방은 아무도 지켜주지 않아.”';break
  case '칠 호실':if(!unlocked){msg='빗장이 걸려 있다.';break}
  if(night){msg='빈 방에 이슬이 맺혔다.';break}

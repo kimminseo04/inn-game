@@ -12,7 +12,11 @@ function sound(){}
 eval(story+`
 act('주방 물길');assert.equal(level,0)
 act('단');assert(!notes.has('단'))
-for(const k of ['연','무','단','연'])act(k)
+act('찻상');assert.equal(tea,0)
+act('연');act('무');act('단');assert(!notes.has('단'))
+act('찻상');assert.equal(tea,2);act('찻상');assert.equal(tea,1)
+act('찻상');act('단');assert.equal(tea,3);act('단');act('무');act('찻상');assert.equal(tea,3)
+act('연')
 assert(unlocked)
 act('칠 호실');assert(!night)
 for(const k of ['봉인지','두 찻잔','봉인병','칠 호실'])act(k)
@@ -40,7 +44,7 @@ function mesh(){return new Dummy()}
 function finishRoom(){} function light(){} function sign(){} function lamp(){}
 function npc(id,key,x,z){targets.push({id,x,z,group:true})}
 function code(a,b){return source.slice(source.indexOf('function '+a+'('),source.indexOf(b,source.indexOf('function '+a+'(')))}
-eval("const wood='',dark='',gold='',paper='',red='',lit='',round={},places=[];"+code('wall','function lamp')+code('prop','let guard')+code('dressInn','function build')+code('build','let exchange=')+code('blocked','let exchange=')+
+eval("const wood='',dark='',gold='',paper='',red='',lit='',round={},places=[];"+code('wall','function lamp')+code('prop','let guard')+code('dressInn','function build')+code('build','// Independent movable')+code('blocked','// Independent movable')+
 `for(level=0;level<6;level++){
  for(unlocked of [false,true]){
  world=null;build()
@@ -58,7 +62,7 @@ eval("const wood='',dark='',gold='',paper='',red='',lit='',round={},places=[];"+
 console.log('PASS: walkable approach and locked room isolation')`)
 
 grace=0
-eval(code('blocked','let exchange=')+`
+eval(code('blocked','// Independent movable')+`
 solid=[[0,0,1,.12]]
 let g={x:0,z:-2,heading:0,group:new Dummy()}
 P.set(0,0,2);alarm=chase=0;dir=1;hidden=false
