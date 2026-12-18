@@ -106,7 +106,7 @@ function mesh(x,y,z,w,h,d,color,geo=cube){
  const o=new T.Mesh(geo,mats.get(color));o.scale.set(w,h,d);o.position.set(x,y,z);world.add(o);return o
 }
 const wood='#522922',dark='#251b21',gold='#bc8746',paper='#e7c492',red='#ac3924',lit='!#ffb451'
-function wall(x,z,w,d,h=3.7,c=wood){solid.push([x,z,w/2,d/2]);return mesh(x,h/2,z,w,h,d,c)}
+function wall(x,z,w,d,h=3.7,c=wood){solid.push([x,z,w/2,d/2,h]);return mesh(x,h/2,z,w,h,d,c)}
 function lamp(x,y,z){
  mesh(x,y,z,.205,.54,.205,lit,round)
  for(let i=-4;i<=4;i++)mesh(x,y+i*.068,z,.21,Math.abs(i)==4?.055:.008,.21,dark,round)
@@ -353,10 +353,10 @@ function build(){
  }
  finishRoom()
 }
-function blocked(x,z,pad=.24){return Math.abs(x)>7.9||Math.abs(z)>8.5||solid.some(([a,b,w,d])=>Math.abs(x-a)<w+pad&&Math.abs(z-b)<d+pad)}
+function blocked(x,z,pad=.24,height=0){return Math.abs(x)>7.9||Math.abs(z)>8.5||solid.some(([a,b,w,d,h=4])=>h>=height&&Math.abs(x-a)<w+pad&&Math.abs(z-b)<d+pad)}
 function visible(x,z,stop=.05){
  let n=dist(x,z)
- for(let i=.1;i<n-stop;i+=.08)if(blocked(P.x+(x-P.x)*i/n,P.z+(z-P.z)*i/n,0))return false
+ for(let i=.1;i<n-stop;i+=.08)if(blocked(P.x+(x-P.x)*i/n,P.z+(z-P.z)*i/n,0,Math.min(P.y,1.23)))return false
  return true
 }
 function corridor(x,z,a,b){
@@ -409,7 +409,7 @@ function patrol(g,dt,moving,crouch,run){
  g.x+=dx*k;g.z+=dz*k
  }
  g.group.position.set(g.x,0,g.z);g.group.rotation.y=g.heading||0
- return !!(chase&&d<.9&&los&&!hidden)
+ return !!(chase&&d<.9&&los&&!hidden&&corridor(g.x,g.z,P.x,P.z))
 }
 
 // Independent movable props are never baked into the static batches.
@@ -439,17 +439,23 @@ for(let i=0;i<8;i++){
  let puff=piece(cup,new T.SphereGeometry(.016,8,6),0xffffff,0,0,0)
  puff.material.transparent=true;puff.material.depthWrite=false;steam.push(puff)
 }
+function teaArc(a,b,t){
+ const k=t*t*(3-2*t)
+ return [a.x+(b.x-a.x)*k,a.y+(b.y-a.y)*k+.095*Math.sin(Math.PI*t),a.z+(b.z-a.z)*k]
+}
+const handoff=new T.Vector3(),tablePoint=new T.Vector3(5,.8,4.9)
 function moveTea(dt){
- let held=tea===2||serveTime>0
+ let f=1-serveTime/1.3, held=tea===2||serveTime>0&&f<.42
  if(held&&cup.parent!==carry)carry.add(cup)
- if(!held&&cup.parent!==scene)scene.add(cup)
+ if(!held&&cup.parent!==scene){cup.getWorldPosition(handoff);scene.add(cup)}
  sleeves.visible=held
  cup.visible=level===0&&tea>0&&!hidden
  sleeves.visible=held&&cup.visible
- let f=1-serveTime/1.3
  carry.position.set(.07*(1-f),-.239+.07*Math.sin(f*Math.PI)+.005*Math.sin(clock*3),-.454-.29*f)
  if(tea===2)carry.position.set(.07,-.239+.005*Math.sin(clock*3),-.454)
+ cup.rotation.x=held?-pitch:0
  if(held)cup.position.set(0,0,0)
+ else if(serveTime>0)cup.position.set(...teaArc(handoff,tablePoint,(f-.42)/.58))
  else if(tea===1)cup.position.set(-4.38,.8,-2.87)
  else cup.position.set(5,.8,4.9)
  steam.forEach((p,i)=>{let t=(clock*.63+i/8)%1;p.position.set(.025*Math.sin(i+t*6),.13+t*.175,.021*Math.cos(i+t));p.material.opacity=.13*(1-t);p.scale.setScalar(.55+t)})
@@ -462,7 +468,7 @@ function routine(t,dt){
  t.walk=false
  let busy=dist(t.x,t.z)<2.6||exchange>0||serveTime>0
  if(busy)return
- let back=t.back||(t.key==='Dan'&&tea===3)
+ let back=t.back||(t.key==='Dan'&&tea>=1)
  let dx=(back?a:c)-t.x,dz=(back?b:d)-t.z,n=Math.hypot(dx,dz)
  if(n<.04){if((t.wait=(t.wait||0)+dt)>3.5){t.wait=0;t.back=!t.back}return}
  let k=Math.min(1,.85*dt/n),x=t.x+dx*k,z=t.z+dz*k
@@ -538,7 +544,7 @@ onkeyup=e=>keys[e.code]=false
 onblur=()=>{if(ui.hidden)panel('잠시 멈춤','')}
 onpointerdown=e=>drag=ui.hidden
 onpointerup=()=>drag=false
-onpointermove=e=>{if(drag&&ui.hidden){yaw-=e.movementX*.004;pitch-=e.movementY*.004}}
+onpointermove=e=>{if(drag&&ui.hidden&&!serveTime){yaw-=e.movementX*.004;pitch-=e.movementY*.004}}
 build()
 panel('천등여관','눈을 뜨자 낯선 당번패가 손에 쥐어져 있었다.\n접수대에서 누군가 나를 부른다.\n\nWASD 이동　드래그 시점　E 조사　J 수첩', [['눈을 뜬다',close]])
 requestAnimationFrame(frame)

@@ -79,3 +79,28 @@ solid=[[0,-1,1,.12]];P.set(.2,0,1);patrol(g,.02,false,false,false)
 assert.equal(g.last.z,0)
 console.log('PASS: occlusion, corner routing, hiding and last known position')
 `)
+eval(code('blocked','// Independent movable')+code('teaArc','const handoff')+`
+solid=[[5,4.9,.48,.31,.75]]
+P.set(5,1.55,6.5)
+assert(visible(5,4,.1)&&blocked(5,4.9))
+solid[0][4]=1.91;assert(!visible(5,4,.1))
+let a={x:5.07,y:1.25,z:5.92},b={x:5,y:.8,z:4.9}
+assert.deepStrictEqual(teaArc(a,b,0),[a.x,a.y,a.z])
+assert.deepStrictEqual(teaArc(a,b,1),[5,.8,4.9])
+for(let i=0;i<=60;i++)assert(teaArc(a,b,i/60)[1]>=.8)
+console.log('PASS: counter sightlines and handoff landing')
+`)
+eval(code('blocked','// Independent movable')+`
+solid=[[0,0,1,.12,.75]]
+let g={x:0,z:-.4,heading:0,group:new Dummy()}
+hidden=false;grace=0;dir=1;alarm=chase=0
+P.set(0,1.55,.4)
+assert(!patrol(g,.02,true,false,false));assert(chase>0)
+let caught=false
+for(let i=0;i<200;i++){
+ if(patrol(g,.02,true,false,false)){caught=true;break}
+ assert(!blocked(g.x,g.z,.18))
+}
+assert(caught)
+console.log('PASS: guard sees over low furniture but must go around to catch')
+`)
