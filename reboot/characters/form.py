@@ -16,7 +16,8 @@ def mat(code):
     p=tree.nodes.get('Principled BSDF')
     p.inputs['Base Color'].default_value=c
     mode=code[6:]
-    p.inputs['Roughness'].default_value={'m':.28,'g':.19,'h':.32,'s':.5,'w':.15}.get(mode,.67)
+    p.inputs['Roughness'].default_value={'m':.28,'g':.19,'h':.52,'s':.5,'w':.15}.get(mode,.67)
+    if mode=='h':p.inputs['Specular IOR Level'].default_value=.235
     if mode=='m':p.inputs['Metallic'].default_value=.79
     if mode=='e':
         p.inputs['Emission Color'].default_value=c
