@@ -9,7 +9,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 sc=bpy.context.scene
 sc.render.engine='CYCLES'
 sc.render.fps=24;sc.frame_end=193
-sc.cycles.samples=6
+sc.cycles.samples=9
 sc.cycles.max_bounces=4
 sc.cycles.use_denoising=True
 sc.world=bpy.data.worlds.new('Mist')
@@ -104,16 +104,29 @@ cam.location=(0,-4.3,1.71)
 cam.data.lens=86
 cam.data.dof.focus_distance=4.31
 cam.data.dof.aperture_fstop=2.65
-sc.render.resolution_x=1560
-sc.render.resolution_y=780
+sc.render.resolution_x=1800
+sc.render.resolution_y=900
 for group in range(2):
     for j,r in enumerate(rigs):
         r.location.x=(j-group*3-1)*.535 if j//3==group else 12+j
         r.location.z=1.62-CAST[j][2]*1.565
         r.location.y=0
-        r.rotation_euler.z=.16*(1-j%3)
+        r.rotation_euler.z= [.57,-.16,-.45,.39,-.16,-.58][j]
     aim(cam,(0,0,1.66))
     render('Masks'+str(group+1))
+# Tight three-quarter portrait to check the binding, fibre detail and sleeve.
+for j,r in enumerate(rigs):
+    r.location=(0 if not j else 12+j,0,0)
+rigs[0].rotation_euler.z=.66
+sc.frame_set(23)
+cam.location=(0,-2.08,1.565);cam.data.lens=83
+cam.data.dof.focus_distance=2.02;cam.data.dof.aperture_fstop=3.9
+sc.render.resolution_x=1200;sc.render.resolution_y=1350
+sc.cycles.samples=20
+aim(cam,(0,0,1.305))
+render('Guest')
+sc.cycles.samples=7
+cam.data.dof.aperture_fstop=2.65
 sc.render.resolution_x=1600
 sc.render.resolution_y=840
 for r in rigs:
