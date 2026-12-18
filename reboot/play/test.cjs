@@ -37,10 +37,10 @@ class Dummy{constructor(){this.position={set(){}};this.rotation={}} add(){}}
 const T=new Proxy({},{get:()=>Dummy}),scene=new Dummy()
 let world,targets,solid,guard,gate,water,moon,alarm,chase,dir,near,yaw,pitch,sky,amb,unlocked
 function mesh(){return new Dummy()}
-function light(){} function sign(){} function lamp(){}
+function finishRoom(){} function light(){} function sign(){} function lamp(){}
 function npc(id,key,x,z){targets.push({id,x,z,group:true})}
 function code(a,b){return source.slice(source.indexOf('function '+a+'('),source.indexOf(b,source.indexOf('function '+a+'(')))}
-eval("const wood='',dark='',gold='',paper='',red='',lit='',round={},places=[];"+code('wall','function lamp')+code('prop','let guard')+code('build','let exchange=')+code('blocked','let exchange=')+
+eval("const wood='',dark='',gold='',paper='',red='',lit='',round={},places=[];"+code('wall','function lamp')+code('prop','let guard')+code('dressInn','function build')+code('build','let exchange=')+code('blocked','let exchange=')+
 `for(level=0;level<6;level++){
  for(unlocked of [false,true]){
  world=null;build()

@@ -3,7 +3,7 @@
 body{margin:0;background:#060f17;color:#ffefd3;font:16px/1.8 'Malgun Gothic',sans-serif;overflow:hidden}canvas,section,#veil{position:fixed;inset:0}#veil{pointer-events:none;background:radial-gradient(ellipse,transparent 46%,#020912aa)}aside,footer,#focus{position:fixed;text-shadow:0 2px 5px black;pointer-events:none}aside{left:4%;top:5%;letter-spacing:.2em}footer{bottom:4%;width:100%;text-align:center;font-size:13px}#focus{top:49%;text-align:center;width:100%}section{background:linear-gradient(90deg,#040e18ee,#06101999,transparent);display:flex;justify-content:center;flex-direction:column;padding:8vw}section[hidden]{display:none}h1{font:normal  clamp(32px,5vw,76px) serif;letter-spacing:.22em;margin:16px 0}b{color:#fbc37d;letter-spacing:.3em}p{white-space:pre-line;max-width:min(630px,72vw);max-height:46vh;overflow:auto;word-break:keep-all}button{cursor:pointer;color:#ffe4b6;background:#16202add;border:1px solid #bd915f;padding:12px 24px;margin:4px;font-size:15px}button:hover{background:#744129}small{position:fixed;right:3%;top:4%}
 </style>
 <div id="veil"></div><aside></aside><footer>WASD 이동　 마우스 드래그 / 방향키 시점　 E 조사　 G 인사　 Ctrl 은신　 Shift 달리기　 J 수첩　 Esc 정지</footer><div id="focus">◇</div><small></small>
-<section><b>四 二　·　물길에 남은 이름</b><h1>천등여관</h1><p>여관의 문을 여는 중입니다. 화면이 바뀌지 않으면 인터넷 연결과 WebGL 2 지원을 확인해 주세요.</p><div></div></section>
+<section><b>〇 四 二　·　물길에 남은 이름</b><h1>천등여관</h1><p>여관의 문을 여는 중입니다. 화면이 바뀌지 않으면 인터넷 연결과 WebGL 2 지원을 확인해 주세요.</p><div></div></section>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type=module>
 import * as T from 'three'
@@ -13,6 +13,7 @@ const $=s=>document.querySelector(s),ui=$('section'),r=new T.WebGLRenderer({anti
 document.body.prepend(r.domElement)
 r.setPixelRatio(Math.min(devicePixelRatio,1.6))
 r.toneMapping=T.ACESFilmicToneMapping
+r.toneMappingExposure=1.18
 onresize=()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();r.setSize(innerWidth,innerHeight)}
 onresize()
 const loader=new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/'))
@@ -110,10 +111,25 @@ function sign(label,x,y,z){
 function prop(id,x,z,type='book'){
  targets.push({id,x,z})
  if(type==='door'){sign(id,x,2.28,z);for(let s of [-1,1])mesh(x+s,1.23,z,.15,2.5,.17,wood);return}
- if(type==='screen'){wall(x,z,2,.18,1.9,paper);for(let i=-3;i<=3;i++)mesh(x+i*.32,1,z+.11,.04,2,.05,wood);for(let i=0;i<15;i++)mesh(x+.6*Math.sin(i*3),.45+i*.07,z+.14,.1,.1,.025,red).rotation.z=i;return}
+ if(type==='screen'){wall(x,z,2,.18,1.9,paper);for(let i=-3;i<=3;i++)mesh(x+i*.32,1,z+.11,.04,2,.05,wood);for(let j=0;j<3;j++)for(let i=0;i<16;i++){
+ let a=i*.3927,b=i*.085+j*1.74
+ let u=x-.86+i*.105,v=.32+j*.41+Math.sin(b)*.29
+ mesh(u,v,z+.144,.124,.022,.014,wood).rotation.z=.24*Math.cos(b)
+ if((i+j)%4===1)for(let k=0;k<5;k++){
+ let q=k*1.2566;mesh(u+.055*Math.cos(q),v+.055*Math.sin(q),z+.16,.067,.066,.012,j===1?'#c4574e':red).rotation.z=q
+ }
+ };return}
  wall(x,z,1.12,.78,.74,dark);mesh(x,.76,z,1.22,.08,.88,wood)
  if(type==='cup'){for(let s of [-1,1]){mesh(x+.23*s,.87,z,.11,.15,.11,paper,round);mesh(x+.23*s,.948,z,.095,.008,.095,wood,round)}return}
  if(type==='bottle'){for(let [h,a,b] of [[1,.19,.39],[1.23,.085,.12],[1.3,.106,.05]])mesh(x,h,z,a,b,a,h>1.25?red:'#449990',round);mesh(x,1,z+.19,.09,.3,.02,paper);return}
+ if(id==='빨래 바구니'){
+ for(let i=0;i<13;i++)mesh(x,.81+i*.035,z,.32+i*.008,.033,.32+i*.008,i%2?gold:'#97623f',round)
+ for(let i=0;i<18;i++){let a=i*Math.PI/9
+ let o=mesh(x+.374*Math.sin(a),1.035,z+.374*Math.cos(a),.023,.48,.023,wood)
+ o.rotation.z=-.19*Math.sin(a);o.rotation.x=.19*Math.cos(a)}
+ for(let i=0;i<3;i++)mesh(x-.18+i*.16,1.25,z,.11,.52,.11,i===1?'#486878':paper,round).rotation.x=1.57
+ return
+ }
  if(type==='pot'){mesh(x,1,z,.39,.54,.39,id==='물독'?'#335464':gold,round);mesh(x,1.28,z,.34,.02,.34,dark,round);return}
  if(type==='bell'){mesh(x,1.15,z,.22,.61,.22,gold,round);mesh(x,.9,z,.28,.08,.28,gold,round);return}
  mesh(x,.84,z,.59,.07,.4,paper);mesh(x-.16,.88,z,.07,.02,.42,red)
@@ -130,8 +146,122 @@ function npc(id,key,x,z){
  if(actors[key])attach()
  else loader.load(base+key+'.glb',g=>{actors[key]=g.scene;let m=mix[key]=new T.AnimationMixer(g.scene);m.clipAction(g.animations[0]).play();attach()},undefined,()=>{$('small').textContent='인물 로드 실패 · 등롱으로 대체'})
 }
+// Keep the interactive meshes independent. Only static boards, fittings and lanterns share draw calls.
+function consolidate(){
+ const groups=new Map()
+ for(let o of world.children){
+  if(!o.isMesh||o===gate||o===water||!(o.geometry===cube||o.geometry===round))continue
+  let key=o.geometry.id+'|'+o.material.id
+  if(!groups.has(key))groups.set(key,[])
+  groups.get(key).push(o)
+ }
+ for(let parts of groups.values()){
+  if(parts.length<3)continue
+  let batch=new T.InstancedMesh(parts[0].geometry,parts[0].material,parts.length)
+  parts.forEach((o,i)=>{o.updateMatrix();batch.setMatrixAt(i,o.matrix);world.remove(o)})
+  batch.instanceMatrix.needsUpdate=true;world.add(batch)
+ }
+}
+const grain=document.createElement('canvas')
+grain.width=512;grain.height=512
+const pen=grain.getContext('2d')
+pen.fillStyle='#f5efe6';pen.fillRect(0,0,512,512)
+for(let j=0;j<800;j++){
+ pen.strokeStyle='rgba(40,14,6,'+(.045+.045*Math.sin(j*7))+')'
+ pen.beginPath()
+ for(let i=0;i<=512;i+=8)pen.lineTo(j*.64+Math.sin(i*.024+j*.021)*3+Math.cos(i*.061+j*.047),i)
+ pen.stroke()
+}
+const boards=new T.CanvasTexture(grain)
+boards.wrapS=boards.wrapT=T.RepeatWrapping;boards.colorSpace=T.SRGBColorSpace
+boards.anisotropy=Math.min(4,r.capabilities.getMaxAnisotropy())
+function finishRoom(){
+ for(let c of [wood,'#64382b','#4b2a25','#762b20']){
+ let m=mats.get(c);if(m){m.map=boards;m.roughness=.37;m.needsUpdate=true}
+ }
+ if(mats.has(gold)){mats.get(gold).metalness=.55;mats.get(gold).roughness=.33}
+ if(mats.has(paper)){mats.get(paper).emissive.set(night?0x0e0906:0x6a4924)}
+ consolidate()
+}
+function dressInn(){
+ // Cross beams, bracket sets, paper transoms and brass inlay.
+ const jade='#215156',ink='#182b34',lacquer='#762b20'
+ for(const side of [-1,1]){
+  for(let z=-8;z<=8;z+=4){
+   const x=side*3.65
+   wall(x,z,.31,.31,3.55,lacquer)
+   for(let [y,w,h,c] of [[.13,.51,.26,ink],[.31,.39,.12,gold],[2.7,.34,.06,gold],[2.87,.49,.16,jade],[3.04,.72,.17,lacquer],[3.18,.97,.11,gold],[3.32,1.32,.19,jade]])
+     mesh(x,y,z,w,h,w*.86,c)
+   for(let a of [-1,1])mesh(x+a*.5,3.06,z,.12,.98,.13,wood).rotation.z=-a*.88
+  }
+  for(let x of [3.65,6.25])mesh(x*side,3.51,0,.29,.33,18,jade)
+  for(let j=-16;j<=16;j++){
+   mesh(side*1.31,.032,j*.5,.075,.008,.075,gold).rotation.y=.785
+   mesh(side*5.66,3.69,j*.52,4.1,.1,.07,wood)
+  }
+  for(let y of [.2,1.05,2.95,3.34])mesh(side*7.84,y,0,.18,.09,17.9,lacquer)
+  for(let z of [-8.8,8.8]){
+   for(let i=0;i<16;i++)mesh((.23+i*.46)*side,1.78,z,.065,3.6,.085,dark)
+   for(let y of [.23,.98,2.85,3.21])mesh(side*3.85,y,z,7.7,.067,.12,jade)
+  }
+ }
+ for(let i=-8;i<=8;i++)mesh(i*.41,3.7,0,.069,.09,18,wood)
+ for(let z=-8;z<=8;z+=4){
+  mesh(0,3.44,z,7.4,.22,.26,lacquer)
+  mesh(0,3.34,z,7.1,.032,.28,gold)
+  for(let j=-8;j<=8;j++)mesh(j*.35,3.44,z+.138,.09,.09,.018,gold).rotation.z=.785
+ }
+ // Reception counter, room keys, registry, ink stone and bell.
+ mesh(-2,.88,3.8,2.22,.1,.78,wood)
+ for(let j=-4;j<=4;j++){
+  let x=-2+j*.21
+  mesh(x,.48,4.07,.18,.64,.042,jade)
+  mesh(x,.48,4.1,.075,.075,.02,gold).rotation.z=.785
+ }
+ for(let y of [.14,.81])mesh(-2,y,4.1,2,.027,.028,gold)
+ for(let i of [-1,1])mesh(-2+.16*i,.962,3.85,.32,.05,.38,paper).rotation.z=i*.12
+ mesh(-2.68,.972,3.84,.15,.076,.15,dark,round)
+ mesh(-2.68,1.07,3.84,.093,.14,.093,gold,round)
+ mesh(-2.68,1.16,3.84,.032,.06,.032,red,round)
+ for(let j=0;j<5;j++){
+  let x=-1.6+.11*j
+  mesh(x,1.05,3.59,.09,.24,.036,gold)
+  mesh(x,1.07,3.62,.03,.07,.01,red)
+ }
+ // Framed sliding panels and lattice over the threshold.
+ for(let x of [3,7]){
+  mesh(x,1.42,-2.89,1.82,2.45,.044,night?ink:paper)
+  for(let k=-4;k<=4;k++)mesh(x+k*.206,1.42,-2.842,.034,2.54,.04,dark)
+  for(let k=0;k<=6;k++)mesh(x,.19+k*.41,-2.84,1.88,.034,.04,dark)
+ }
+ mesh(5,2.67,-2.89,6.2,.19,.28,jade)
+ if(!unlocked){
+  mesh(5,1.18,-2.86,.04,2.36,.04,wood)
+  for(let x of [4.84,5.16])mesh(x,1.08,-2.84,.05,.24,.067,gold)
+ }
+ // The kitchen hearth and hanging copper utensils.
+ wall(-5.4,-4,2.55,.65,.83,ink)
+ mesh(-5.4,.86,-4,2.7,.08,.71,wood)
+ for(let j=0;j<3;j++){
+  let x=-6.36+j*.87
+  mesh(x,.92,-4,.28,.04,.28,lit,round)
+  mesh(x,1.06,-4,.255,.27,.255,dark,round)
+  mesh(x,1.21,-4,.27,.045,.27,gold,round)
+  mesh(x,1.26,-4,.045,.075,.045,dark,round)
+  mesh(x,2.94,-4,.014,1.34,.014,gold)
+  mesh(x,2.28,-4,.22,.04,.22,gold,round).rotation.x=1.57
+ }
+ // Hot spring beyond the kitchen, slatted ledge and bamboo spout.
+ wall(-6.2,1,2.55,3,.29,ink)
+ mesh(-6.2,.31,1,2.36,.025,2.84,'#387476')
+ for(let x of [-7.43,-4.97])mesh(x,.36,1,.14,.13,3,wood)
+ for(let z of [-.47,2.47])mesh(-6.2,.36,z,2.58,.13,.15,wood)
+ mesh(-7.22,.81,1,.085,1.03,.085,jade,round)
+ mesh(-6.92,1.27,1,.08,.83,.08,jade,round).rotation.z=1.8
+ mesh(-6.53,.756,1,.026,.87,.026,'#96ccd1',round)
+}
 function build(){
- if(world){scene.remove(world);world.traverse(o=>{if(o.material?.map&&o.geometry?.type==='PlaneGeometry'){o.material.map.dispose();o.material.dispose();o.geometry.dispose()}})}
+ if(world){scene.remove(world);world.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o===moon)o.geometry.dispose();if(o.material?.map&&o.geometry?.type==='PlaneGeometry'){o.material.map.dispose();o.material.dispose();o.geometry.dispose()}})}
  world=new T.Group();scene.add(world);targets=[];solid=[];guard=gate=water=null;alarm=chase=0;dir=1;near=null
  P.set(0,1.55,7);yaw=0;pitch=-.07
  let inn=!level
@@ -162,9 +292,19 @@ function build(){
  for(let z of [-5,2,7])light(s*5,2.4,z,0xff8d43,night?9:15)
  for(let z of [-7,-3,1,5])lamp(s*2.5,2.86,z)
  }
- light(0,2,0,0xffbc70,11);sign(places[level],3,2.8,-8)
+ light(0,2,0,0xffbc70,8);light(0,2.4,-6,0x6abcdc,night?14:8);light(-6,1.45,1,0x51c5bd,level?1:6);sign(places[level],3,2.8,-8)
  if(inn){
+ dressInn()
  mesh(0,.012,0,3,.02,17,'#6a1e20')
+ for(let i=0;i<64;i++){
+ let a=i*.09817477;mesh(.972*Math.sin(a),1.88+.972*Math.cos(a),-8.67,.102,.048,.038,gold).rotation.z=-a
+ mesh(.86*Math.sin(a),1.88+.86*Math.cos(a),-8.68,.087,.014,.033,gold).rotation.z=-a
+ }
+ for(let i=-4;i<=4;i++){
+ let x=i*.167, y=1.88+.07*i, len=1.2-.18*Math.abs(i)
+ mesh(x,y,-8.62,.041,len,.04,i%2?red:gold)
+ mesh(x,y+len*.5,-8.61,.088,.088,.05,lit).rotation.z=.785
+ }
  for(let s of [-1,1])mesh(1.4*s,.026,0,.04,.01,17,gold)
  npc('연','Yeon',-2,3);wall(-2,3.8,2,.52,.85)
  npc('무','Mu',-6,-5);npc('단','Dan',5,4);npc('윤','Yun',0,-4)
@@ -188,6 +328,7 @@ function build(){
  if(level===1||level===5)for(let i=0;i<4;i++)mesh(-4,.17+i*.14,-11,2+i*.3,.14,5+i*.64,wood)
  if(level===4){mesh(0,2.5,-3,.88,1.6,.88,gold,round);mesh(0,1.76,-3,1,.18,1,gold,round)}
  }
+ finishRoom()
 }
 function blocked(x,z,pad=.24){return Math.abs(x)>7.9||Math.abs(z)>8.5||solid.some(([a,b,w,d])=>Math.abs(x-a)<w+pad&&Math.abs(z-b)<d+pad)}
 function visible(x,z,stop=.05){
