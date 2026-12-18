@@ -1,0 +1,290 @@
+[
+  {
+    "id": "Guest",
+    "bones": 56,
+    "limited": 54,
+    "joints": 56,
+    "seconds": 8.041666666666666,
+    "channels": 168,
+    "vertices": 24604,
+    "max_ankle_drift_mm": 0.054,
+    "min_shoe_z_mm": 0.776,
+    "max_lowest_shoe_z_mm": 0.776,
+    "knee_flex_deg": [
+      22.27,
+      90.63
+    ],
+    "glb_sha256": "fc463a5df8c96b3a2a44fc60bb5558c52bcdddc5f09e264389f806e269728f74",
+    "blend_sha256": "efb88d9da6d03f8b87fa8a32565a58856f801798510f249c84f06e98caf6a1c0"
+  },
+  {
+    "id": "Sori",
+    "bones": 56,
+    "limited": 54,
+    "joints": 56,
+    "seconds": 8.041666666666666,
+    "channels": 168,
+    "vertices": 25432,
+    "max_ankle_drift_mm": 0.051,
+    "min_shoe_z_mm": 0.728,
+    "max_lowest_shoe_z_mm": 0.728,
+    "knee_flex_deg": [
+      22.27,
+      90.63
+    ],
+    "glb_sha256": "e970f92071794b444ea7adf725f44dca65f18c6357f4dd7cf9fc846bd22ff992",
+    "blend_sha256": "5d530f9a737bdd9b9ffa474c7cd2c560914c2896a9e523541d8e87caa1e96357"
+  },
+  {
+    "id": "Yeon",
+    "bones": 56,
+    "limited": 54,
+    "joints": 56,
+    "seconds": 8.041666666666666,
+    "channels": 168,
+    "vertices": 24810,
+    "max_ankle_drift_mm": 0.057,
+    "min_shoe_z_mm": 0.816,
+    "max_lowest_shoe_z_mm": 0.816,
+    "knee_flex_deg": [
+      22.27,
+      90.63
+    ],
+    "glb_sha256": "94d4964061d30099fc85032075d24e31461eb33e1d58cda1a35a89d2069423f0",
+    "blend_sha256": "a9e0aa8f2a492e009f21cbeb07ef9b5a06371b691cc04a23f233e0bea22183da"
+  },
+  {
+    "id": "Yun",
+    "bones": 56,
+    "limited": 54,
+    "joints": 56,
+    "seconds": 8.041666666666666,
+    "channels": 168,
+    "vertices": 26286,
+    "max_ankle_drift_mm": 0.063,
+    "min_shoe_z_mm": 0.896,
+    "max_lowest_shoe_z_mm": 0.896,
+    "knee_flex_deg": [
+      22.27,
+      90.63
+    ],
+    "glb_sha256": "e10eda87aeb3c7e9c5eb8ea37309a229063537d38ae1f9d7912779c59f843161",
+    "blend_sha256": "effc248e9cfa7471ec12755650bbcd759c7cf1a52e8a638b339b6f34a5a6af4e"
+  },
+  {
+    "id": "Mu",
+    "bones": 56,
+    "limited": 54,
+    "joints": 56,
+    "seconds": 8.041666666666666,
+    "channels": 168,
+    "vertices": 24241,
+    "max_ankle_drift_mm": 0.059,
+    "min_shoe_z_mm": 0.84,
+    "max_lowest_shoe_z_mm": 0.84,
+    "knee_flex_deg": [
+      22.27,
+      90.63
+    ],
+    "glb_sha256": "81f5b4b2681cb1dc3156fb68a0dac2abe309617ee0c5b2221759626c51c798a4",
+    "blend_sha256": "1b0689175f07bad0068a0573d5b5044310d6d830d061676841b4197f0efa3a91"
+  },
+  {
+    "id": "Dan",
+    "bones": 56,
+    "limited": 54,
+    "joints": 56,
+    "seconds": 8.041666666666666,
+    "channels": 168,
+    "vertices": 37405,
+    "max_ankle_drift_mm": 0.057,
+    "min_shoe_z_mm": 0.808,
+    "max_lowest_shoe_z_mm": 0.808,
+    "knee_flex_deg": [
+      22.27,
+      90.63
+    ],
+    "glb_sha256": "b631f4db8618a43ef35e2b7caf559310d2b7a79053f632213c7d87f9931a673e",
+    "blend_sha256": "63631b9c3c66f9bc4feab3adfae09d0db0252b54d558f714726dd98fe18a52c7"
+  },
+  {
+    "id": "Ferryman",
+    "bones": 56,
+    "limited": 54,
+    "joints": 56,
+    "seconds": 8.041666666666666,
+    "channels": 168,
+    "vertices": 22450,
+    "max_ankle_drift_mm": 0.058,
+    "min_shoe_z_mm": 0.832,
+    "max_lowest_shoe_z_mm": 0.832,
+    "knee_flex_deg": [
+      22.27,
+      90.63
+    ],
+    "glb_sha256": "64f76c6fdab76a1addd3423c40e36a4d85b5b1968d0d73c7d7082dfe0a57a715",
+    "blend_sha256": "63194fc56e35d80d1b40bec2d1a3114e8f94cc0527d0059b6ef346a4beff8226"
+  },
+  {
+    "id": "Peddler",
+    "bones": 56,
+    "limited": 54,
+    "joints": 56,
+    "seconds": 8.041666666666666,
+    "channels": 168,
+    "vertices": 25030,
+    "max_ankle_drift_mm": 0.055,
+    "min_shoe_z_mm": 0.784,
+    "max_lowest_shoe_z_mm": 0.784,
+    "knee_flex_deg": [
+      22.27,
+      90.63
+    ],
+    "glb_sha256": "48a99470f476811ed432d7e6148fbaa642b34280dd254a6eba19051d3a3d67a3",
+    "blend_sha256": "00407875dc14e0ca0b0b332bf8151694d1334f97a241d9d421de55d930eee526"
+  },
+  {
+    "id": "Otter",
+    "bones": 56,
+    "limited": 54,
+    "joints": 56,
+    "seconds": 8.041666666666666,
+    "channels": 168,
+    "vertices": 22970,
+    "max_ankle_drift_mm": 0.047,
+    "min_shoe_z_mm": 0.664,
+    "max_lowest_shoe_z_mm": 0.664,
+    "knee_flex_deg": [
+      22.27,
+      90.63
+    ],
+    "glb_sha256": "1b3eec9bad9a760368b877566be21f3c4946b876fd279c2fac94dd799a59d0d3",
+    "blend_sha256": "6522665e20b644f3a2df47aa7768c410b9f4ef01fc172f984e6c8245f55b95bc"
+  },
+  {
+    "id": "Spring",
+    "bones": 56,
+    "limited": 54,
+    "joints": 56,
+    "seconds": 8.041666666666666,
+    "channels": 168,
+    "vertices": 28953,
+    "max_ankle_drift_mm": 0.056,
+    "min_shoe_z_mm": 0.8,
+    "max_lowest_shoe_z_mm": 0.8,
+    "knee_flex_deg": [
+      22.27,
+      90.63
+    ],
+    "glb_sha256": "7087f32db7fc11e2f59109ebf2a48551b93ed415b32f4f2e0e700352727220b9",
+    "blend_sha256": "54b79b6eaedc1417ea815827d3a23331578d96794fea5cd8ff54400b1c9d0450"
+  },
+  {
+    "id": "Lodger",
+    "bones": 56,
+    "limited": 54,
+    "joints": 56,
+    "seconds": 8.041666666666666,
+    "channels": 168,
+    "vertices": 23664,
+    "max_ankle_drift_mm": 0.058,
+    "min_shoe_z_mm": 0.832,
+    "max_lowest_shoe_z_mm": 0.832,
+    "knee_flex_deg": [
+      22.27,
+      90.63
+    ],
+    "glb_sha256": "313e1914efae6c1aa8fcb529470f71833ae62f4354a20d27aba6a283a624c161",
+    "blend_sha256": "b6546b0ec16e9c220c9c29b930f3a091ef5e4308fff47ed9d6c8006f2f7bc3c6"
+  },
+  {
+    "id": "Vendor",
+    "bones": 56,
+    "limited": 54,
+    "joints": 56,
+    "seconds": 8.041666666666666,
+    "channels": 168,
+    "vertices": 27074,
+    "max_ankle_drift_mm": 0.054,
+    "min_shoe_z_mm": 0.768,
+    "max_lowest_shoe_z_mm": 0.768,
+    "knee_flex_deg": [
+      22.27,
+      90.63
+    ],
+    "glb_sha256": "d52b02fd82f70d1f3fdb4d4e1a82af4b6c985f64e89a137ae6d6583d6204bc1e",
+    "blend_sha256": "9d7ceec429e6c306a4035c58080b4a2bc676684c0e8b8f38a2d1aea72c00adc4"
+  },
+  {
+    "id": "Villager",
+    "bones": 56,
+    "limited": 54,
+    "joints": 56,
+    "seconds": 8.041666666666666,
+    "channels": 168,
+    "vertices": 22414,
+    "max_ankle_drift_mm": 0.056,
+    "min_shoe_z_mm": 0.8,
+    "max_lowest_shoe_z_mm": 0.8,
+    "knee_flex_deg": [
+      22.27,
+      90.63
+    ],
+    "glb_sha256": "d6212c01bebf2cb6637af23b03e3e267127e5b01da7ecc73e25ec52badf58411",
+    "blend_sha256": "97b50f0daba342186d8cb3016685ce30fedfec8a3a22edfe4c4e9425ead098c0"
+  },
+  {
+    "id": "Watch",
+    "bones": 56,
+    "limited": 54,
+    "joints": 56,
+    "seconds": 8.041666666666666,
+    "channels": 168,
+    "vertices": 24958,
+    "max_ankle_drift_mm": 0.063,
+    "min_shoe_z_mm": 0.896,
+    "max_lowest_shoe_z_mm": 0.896,
+    "knee_flex_deg": [
+      22.27,
+      90.63
+    ],
+    "glb_sha256": "08226f944a2680bd3bfc18a607623228483a2615df12cd45f2476a75c2ea1aaa",
+    "blend_sha256": "e9fa561eeb76b88bca8e0cf3244319b860419be63ee534350d97c63abe390f31"
+  },
+  {
+    "id": "Inspector",
+    "bones": 56,
+    "limited": 54,
+    "joints": 56,
+    "seconds": 8.041666666666666,
+    "channels": 168,
+    "vertices": 23016,
+    "max_ankle_drift_mm": 0.06,
+    "min_shoe_z_mm": 0.856,
+    "max_lowest_shoe_z_mm": 0.856,
+    "knee_flex_deg": [
+      22.27,
+      90.63
+    ],
+    "glb_sha256": "c4f7dd832145b765a9f44946f6409428d23895cfe05e5a2315c56ec22f295d5d",
+    "blend_sha256": "3421c72f0263d69b24fd79674e47b7b63623c3e4f10380d6f6e066bcacd52418"
+  },
+  {
+    "id": "Ringer",
+    "bones": 56,
+    "limited": 54,
+    "joints": 56,
+    "seconds": 8.041666666666666,
+    "channels": 168,
+    "vertices": 25588,
+    "max_ankle_drift_mm": 0.059,
+    "min_shoe_z_mm": 0.848,
+    "max_lowest_shoe_z_mm": 0.848,
+    "knee_flex_deg": [
+      22.27,
+      90.63
+    ],
+    "glb_sha256": "174f43f2d46091bd6ce4c09bdc168e5cad2828d69901319cf1435caecad22d03",
+    "blend_sha256": "c644a30e2cb399248828c2be315d56c5c130a47d2f9a474165693dde0e4568b6"
+  }
+]
