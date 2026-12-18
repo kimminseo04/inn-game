@@ -57,7 +57,7 @@ for j in map(int,args[0].split(',')):
     if 'export' in args:
         bpy.context.preferences.filepaths.save_version=0
         bpy.ops.wm.save_as_mainfile(filepath=str(out/(rig.name+'.blend')),compress=True,copy=True)
-        bpy.ops.export_scene.gltf(filepath=str(out/(rig.name+'.glb')),use_selection=True,export_format='GLB',export_animation_mode='SCENE',export_frame_step=2,export_optimize_animation_size=True)
+        bpy.ops.export_scene.gltf(filepath=str(out/(rig.name+'.glb')),use_selection=True,export_format='GLB',export_animation_mode='SCENE',export_frame_step=1,export_optimize_animation_size=True)
 for j,r in enumerate(rigs):r.location.x=(j-(len(rigs)-1)/2)*.9
 sc.frame_set(1)
 bpy.ops.object.camera_add(location=(0,-8,1.36))

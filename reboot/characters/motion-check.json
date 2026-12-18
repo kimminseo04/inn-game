@@ -1,0 +1,28 @@
+{
+  "old": {
+    "24fps": {
+      "peak_ankle_step_mm": 55.1,
+      "peak_ankle_second_difference_mm": 37.36,
+      "peak_hand_step_mm": 41.83
+    },
+    "8fps": {
+      "peak_ankle_step_mm": 141.47,
+      "peak_ankle_second_difference_mm": 175.63,
+      "peak_hand_step_mm": 116.66
+    },
+    "end_gap_mm": 0.0
+  },
+  "skeleton": {
+    "24fps": {
+      "peak_ankle_step_mm": 40.98,
+      "peak_ankle_second_difference_mm": 16.24,
+      "peak_hand_step_mm": 43.32
+    },
+    "8fps": {
+      "peak_ankle_step_mm": 118.82,
+      "peak_ankle_second_difference_mm": 101.08,
+      "peak_hand_step_mm": 124.35
+    },
+    "end_gap_mm": 0.0
+  }
+}

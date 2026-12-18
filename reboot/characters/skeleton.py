@@ -89,10 +89,11 @@ def animate(obj,idx,scale):
     """24fps timeline. Analytical two-segment legs reach ankle targets."""
     bones=obj.pose.bones
     phase=idx*.65
-    for frame in range(1,194,2):
+    for frame in range(1,194):
         t=frame-1
         def ease(f):
-            return .5-.5*cos(pi*min(1,max(0,f)))
+            x=min(1,max(0,f))
+            return x*x*x*(10+x*(-15+6*x))
         def key(n,x=0,y=0,z=0):
             pb=bones[n]
             pb.rotation_euler=tuple(map(R,(x,y,z)))
@@ -100,14 +101,16 @@ def animate(obj,idx,scale):
         breath=sin(pi*t/24+phase)
         bow=ease((t-24)/14)*ease((70-t)/18)
         low=ease((t-72)/20)*ease((120-t)/18)
-        walk=ease((t-120)/10)*ease((192-t)/10)
-        cycle=(t-130)/26
+        walk=ease((t-120)/14)*ease((192-t)/14)
+        cycle=(t-128)/28
         shift=cos(cycle*2*pi)
         alert=ease((t-66)/16)*ease((132-t)/15)
-        rise=1.6+low*24+walk*(2.6+1.6*cos(4*pi*cycle))
+        rise=1.2+low*24+walk*(2.75+1.42*cos(4*pi*cycle))
         back=low*12+3*bow
         hip=bones['Pelvis']
-        hip.location=(0,-rise*scale, -back*scale)
+        # Shift weight over the stance leg. Compensate at both legs.
+        lateral=-2.55*walk*sin(2*pi*cycle)
+        hip.location=(lateral*scale,-rise*scale,-back*scale)
         hip.keyframe_insert('location',frame=frame)
         key('Spine',bow*7+low*8+walk*3,walk*shift*3)
         key('Spine2',.7*breath+bow*7+low*9,alert*6)
@@ -118,21 +121,28 @@ def animate(obj,idx,scale):
         for s,L in SIDES:
             key('Eye'+L,2*breath,0,-6*alert+2*sin(pi*t/16))
             u=(cycle+(.5 if s==1 else 0))%1
-            progress=2*u if u<.5 else 1-ease((u-.5)*2)
-            lift=walk*(0 if u<.5 else 11*sin((u-.5)*2*pi)**2)
-            dy=(2*progress-1)*20*walk-back
+            progress=.5-.5*cos(2*pi*u)
+            lift=walk*(0 if u<.5 else 9.4*sin((u-.5)*2*pi)**3)
+            dy=(2*progress-1)*18*walk-back
             dz=82-rise-lift
-            half=acos(min(1,sqrt(dy*dy+dz*dz)/82))
-            thigh=atan2(dy,dz)-half
-            key('Thigh'+L,thigh*180/pi)
+            radial=sqrt(dz*dz+lateral*lateral)
+            roll=atan2(lateral,dz)*180/pi
+            half=acos(min(1,sqrt(dy*dy+radial*radial)/82))
+            thigh=atan2(dy,radial)-half
+            key('Thigh'+L,thigh*180/pi,0,roll)
             key('Shin'+L,2*half*180/pi)
-            key('Foot'+L,-(thigh+2*half)*180/pi+lift*1.2)
+            # Counter-rotate the ankle into the foot's own rest basis.
+            from mathutils import Matrix
+            orient=Matrix.Rotation(-R(roll),3,'Z') @ Matrix.Rotation(thigh+2*half,3,'X')
+            rest=bones['Foot'+L].bone.matrix_local.to_3x3()
+            rot=rest.transposed() @ orient.transposed() @ Matrix.Rotation(R(lift*.84),3,'X') @ rest
+            key('Foot'+L,*[v*180/pi for v in rot.to_euler('XYZ')])
             key('Toe'+L,-lift*.9)
-            sign=-s*shift*walk
-            reach=bow*(1 if s==-1 else .15)
+            sign=-s*cos(cycle*2*pi-.17)*walk
+            reach=ease((t-26)/17)*ease((71-t)/17)*(1 if s==-1 else .15)
             key('Clavicle'+L,0,-s*reach*8,s*(breath*.7+reach*7))
-            key('UpperArm'+L,-5+sign*21-25*reach-14*low, -s*6,s*(4-low*10-reach*3-(5 if idx==4 else 0)))
-            key('Forearm'+L,-12-42*reach-28*low-9*walk+breath,-s*(8+reach*34))
+            key('UpperArm'+L,-4+sign*16-25*reach-14*low, -s*6,s*(4-low*10-reach*3-(5 if idx==4 else 0)))
+            key('Forearm'+L,-12-42*reach-28*low-8*walk+breath+sign*4,-s*(8+reach*34))
             key('Hand'+L,3*reach,0,s*(4-14*reach))
             for i,n in enumerate(DIGITS):
                 for j in range(3):
