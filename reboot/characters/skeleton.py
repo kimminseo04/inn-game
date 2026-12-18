@@ -141,7 +141,7 @@ def animate(obj,idx,scale):
             sign=-s*cos(cycle*2*pi-.17)*walk
             reach=ease((t-26)/17)*ease((71-t)/17)*(1 if s==-1 else .15)
             key('Clavicle'+L,0,-s*reach*8,s*(breath*.7+reach*7))
-            key('UpperArm'+L,-4+sign*16-25*reach-14*low, -s*6,s*(4-low*10-reach*3-(5 if idx==4 else 0)))
+            key('UpperArm'+L,-4+sign*16-25*reach-14*low, -s*6,s*(7.2-low*10-reach*4-(4 if idx==4 else 0)))
             key('Forearm'+L,-12-42*reach-28*low-8*walk+breath+sign*4,-s*(8+reach*34))
             key('Hand'+L,3*reach,0,s*(4-14*reach))
             for i,n in enumerate(DIGITS):

@@ -15,9 +15,12 @@ for ID,*rest in CAST:
     assert len(arms)==1
     rig=arms[0]
     bones=rig.pose.bones
-    assert rig.animation_data.action and len(rig.children)==3
+    meshes=[ob for ob in rig.children if ob.type=='MESH']
+    hair,=[ob for ob in rig.children if ob.type=='CURVES']
+    assert hair.parent_bone=='Head' and len(hair.data.curves)>1000
+    assert rig.animation_data.action and len(meshes)==3
     assert len([b for b in bones if b.name.startswith(('Index','Middle','Little','Ring','Thumb'))])==30
-    for ob in rig.children:
+    for ob in meshes:
         assert ob.modifiers[0].object==rig
         assert all(abs(sum(g.weight for g in v.groups)-1)<.0001 for v in ob.data.vertices)
     soles=[]
@@ -40,9 +43,15 @@ for ID,*rest in CAST:
     raw=json.loads(binary[20:20+n])
     assert len(raw['skins'])==1 and len(raw['meshes'])==3 and raw['animations']
     assert all('WEIGHTS_0' in p['attributes'] and 'JOINTS_0' in p['attributes'] for m in raw['meshes'] for p in m['primitives'])
+    for m in raw['materials']:
+        if m['name'].endswith('c') and len(m['name'])==7:
+            expected=[(int(m['name'][k:k+2],16)/255)**2.2 for k in (0,2,4)]
+            actual=m['pbrMetallicRoughness'].get('baseColorFactor',[1]*4)
+            assert all(abs(a-b)<.001 for a,b in zip(actual,expected))
+    assert 'KHR_draco_mesh_compression' in raw['extensionsUsed']
     clip=raw['animations'][0]
     duration=max(raw['accessors'][s['input']]['max'][0] for s in clip['samplers'])
-    rec=dict(id=ID,bones=len(bones),limited=sum(bool(b.constraints) for b in bones),joints=len(raw['skins'][0]['joints']),seconds=duration,channels=len(clip['channels']),vertices=sum(len(ob.data.vertices) for ob in rig.children),max_ankle_drift_mm=round(max(stance)*1000,3),min_shoe_z_mm=round(min(soles)*1000,3),max_lowest_shoe_z_mm=round(max(soles)*1000,3),knee_flex_deg=[round(min(knees),2),round(max(knees),2)],glb_sha256=hashlib.sha256(binary).hexdigest(),blend_sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+    rec=dict(id=ID,bones=len(bones),limited=sum(bool(b.constraints) for b in bones),joints=len(raw['skins'][0]['joints']),seconds=duration,channels=len(clip['channels']),vertices=sum(len(ob.data.vertices) for ob in meshes),strands=len(hair.data.curves),max_ankle_drift_mm=round(max(stance)*1000,3),min_shoe_z_mm=round(min(soles)*1000,3),max_lowest_shoe_z_mm=round(max(soles)*1000,3),knee_flex_deg=[round(min(knees),2),round(max(knees),2)],glb_sha256=hashlib.sha256(binary).hexdigest(),blend_sha256=hashlib.sha256(path.read_bytes()).hexdigest())
     report.append(rec)
     print(rec,flush=True)
 (root/'verification.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf8')

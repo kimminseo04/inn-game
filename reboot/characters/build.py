@@ -52,12 +52,19 @@ for j in map(int,args[0].split(',')):
     rig=make(j);rigs.append(rig)
     sc.frame_set(1)
     bpy.ops.object.select_all(action='DESELECT')
-    for ob in [rig,*rig.children]:ob.select_set(True)
+    for ob in [rig,*rig.children]:ob.select_set(ob.type!='CURVES')
     bpy.context.view_layer.objects.active=rig
     if 'export' in args:
         bpy.context.preferences.filepaths.save_version=0
         bpy.ops.wm.save_as_mainfile(filepath=str(out/(rig.name+'.blend')),compress=True,copy=True)
-        bpy.ops.export_scene.gltf(filepath=str(out/(rig.name+'.glb')),use_selection=True,export_format='GLB',export_animation_mode='SCENE',export_frame_step=1,export_optimize_animation_size=True)
+        # Procedural textile nodes stay in the master. Keep PBR factors in glTF.
+        for m in bpy.data.materials:
+            if not m.node_tree:continue
+            p=m.node_tree.nodes.get('Principled BSDF')
+            if p:
+                for port in ('Base Color','Normal'):
+                    for link in list(p.inputs[port].links):m.node_tree.links.remove(link)
+        bpy.ops.export_scene.gltf(filepath=str(out/(rig.name+'.glb')),use_selection=True,export_format='GLB',export_animation_mode='SCENE',export_frame_step=1,export_draco_mesh_compression_enable=True,export_draco_mesh_compression_level=6,export_draco_position_quantization=16,export_draco_generic_quantization=14,export_optimize_animation_size=True)
 for j,r in enumerate(rigs):r.location.x=(j-(len(rigs)-1)/2)*.9
 sc.frame_set(1)
 bpy.ops.object.camera_add(location=(0,-8,1.36))

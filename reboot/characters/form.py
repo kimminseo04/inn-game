@@ -16,7 +16,7 @@ def mat(code):
     p=tree.nodes.get('Principled BSDF')
     p.inputs['Base Color'].default_value=c
     mode=code[6:]
-    p.inputs['Roughness'].default_value={'m':.28,'g':.19,'h':.52,'s':.5,'w':.15}.get(mode,.67)
+    p.inputs['Roughness'].default_value={'m':.39,'g':.19,'h':.52,'s':.5,'w':.15}.get(mode,.67)
     if mode=='h':p.inputs['Specular IOR Level'].default_value=.235
     if mode=='m':p.inputs['Metallic'].default_value=.79
     if mode=='e':
@@ -34,7 +34,44 @@ def mat(code):
         b.inputs['Distance'].default_value=.00075 if mode!='w' else .002
         tree.links.new(a.outputs['Fac'],b.inputs['Height'])
         tree.links.new(b.outputs['Normal'],p.inputs['Normal'])
-        if mode=='c':p.inputs['Sheen Weight'].default_value=.21
+        if mode=='c':
+            # Three-dimensional textile coordinates remain attached to the surface.
+            p.inputs['Sheen Weight'].default_value=.29
+            p.inputs['Sheen Roughness'].default_value=.66
+            p.inputs['Specular IOR Level'].default_value=.27
+            def connect(src,out,dst,label):tree.links.new(src.outputs[out],dst.inputs[label])
+            tex=nodes.new('ShaderNodeTexCoord')
+            tex.location=(-1580,120)
+            mapping=nodes.new('ShaderNodeMapping');mapping.location=(-1340,140)
+            mapping.inputs['Scale'].default_value=(.72,.43,1.39)
+            connect(tex,'Generated',mapping,'Vector')
+            grain=nodes.new('ShaderNodeTexNoise');grain.location=(-1040,520)
+            grain.inputs['Scale'].default_value=54
+            grain.inputs['Detail'].default_value=3.6
+            grain.inputs['Roughness'].default_value=.74
+            connect(mapping,'Vector',grain,'Vector')
+            weave=nodes.new('ShaderNodeTexWave');weave.location=(-1040,90)
+            weave.wave_type='BANDS';weave.bands_direction='DIAGONAL'
+            weave.wave_profile='SIN'
+            weave.inputs['Scale'].default_value=228
+            weave.inputs['Distortion'].default_value=2.1
+            connect(mapping,'Vector',weave,'Vector')
+            a.inputs['Scale'].default_value=448
+            connect(mapping,'Vector',a,'Vector')
+            def combine(x,y,v,pos):
+                m=nodes.new('ShaderNodeMixRGB');m.location=pos;m.inputs[0].default_value=v
+                connect(x,0,m,1);connect(y,0,m,2)
+                return m
+            micro=combine(a,weave,.37,(-514,-245))
+            blend=combine(grain,micro,.58,(-495,524))
+            ramp=nodes.new('ShaderNodeValToRGB');ramp.location=(-267,561)
+            for el,factor,at in zip(ramp.color_ramp.elements,[.32,1.42],[.24,.74]):
+                el.position=at;el.color=tuple(min(1,x*factor) for x in c[:3])+(1,)
+            connect(blend,0,ramp,'Fac')
+            connect(ramp,'Color',p,'Base Color')
+            connect(micro,0,b,'Height')
+            b.inputs['Strength'].default_value=.39
+            b.inputs['Distance'].default_value=.00039
     return m
 
 def mixbone(pairs,z):
