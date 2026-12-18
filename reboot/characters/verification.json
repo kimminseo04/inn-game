@@ -8,14 +8,14 @@
     "channels": 168,
     "vertices": 57708,
     "strands": 5793,
-    "max_ankle_drift_mm": 0,
+    "max_ankle_drift_mm": 0.0,
     "min_shoe_z_mm": -0.709,
     "max_lowest_shoe_z_mm": 0.679,
     "knee_flex_deg": [
       19.17,
       89.86
     ],
-    "glb_sha256": "542c3efebe5a53f863aeaa2b2c2020651c3f57c84e4bb62279d2b40634a5d013",
+    "glb_sha256": "cb134b508098f0b1d078485bc510bd7575754b9cd1d30bf77f66dd0cd1e1fbdd",
     "blend_sha256": "1d4eca4c3083d5eaa0078c8cb3aeee390064835816e0e326c5752ec3744494fb",
     "glb_reimport_cm": {
       "wrist_change": 34.83,
@@ -35,14 +35,14 @@
     "channels": 168,
     "vertices": 56907,
     "strands": 4552,
-    "max_ankle_drift_mm": 0,
+    "max_ankle_drift_mm": 0.0,
     "min_shoe_z_mm": -0.665,
     "max_lowest_shoe_z_mm": 0.637,
     "knee_flex_deg": [
       19.17,
       89.86
     ],
-    "glb_sha256": "871b5a4af7ba17a2953f62821b5709bd369e2add9fc94092f3714e9b517e4b27",
+    "glb_sha256": "b6c14d04e782f59682b1e4f6ec18ce4dfe6ec7417a077846dba42b887deb5273",
     "blend_sha256": "b75bcbbb0adcf6d4f899f187be60c39b3bef34f1ada27311913dda4e17ca32a1",
     "glb_reimport_cm": {
       "wrist_change": 32.82,
@@ -62,14 +62,14 @@
     "channels": 168,
     "vertices": 55662,
     "strands": 5000,
-    "max_ankle_drift_mm": 0,
+    "max_ankle_drift_mm": 0.0,
     "min_shoe_z_mm": -0.746,
     "max_lowest_shoe_z_mm": 0.714,
     "knee_flex_deg": [
       19.17,
       89.86
     ],
-    "glb_sha256": "f0990f0f1dc9a0467566e76dc19296c639ae294169a19e3104272d474a3ed6da",
+    "glb_sha256": "abdc26ef91eba0ba31fc6885f998d103be518686f9b80d6824ac56c7cab37654",
     "blend_sha256": "3cc1035168a7b1e8b46e39fde41a89a8b4b29fc0d91fba10a24d36c5f8b92e33",
     "glb_reimport_cm": {
       "wrist_change": 36.58,
@@ -89,14 +89,14 @@
     "channels": 168,
     "vertices": 58395,
     "strands": 4233,
-    "max_ankle_drift_mm": 0,
+    "max_ankle_drift_mm": 0.0,
     "min_shoe_z_mm": -0.819,
     "max_lowest_shoe_z_mm": 0.784,
     "knee_flex_deg": [
       19.17,
       89.86
     ],
-    "glb_sha256": "81a085b904493c797b718f76a5a507e87f6adca560903f3dc80d554602ae68c1",
+    "glb_sha256": "47f889d840957afc50594d94a24216e6655cde0dff5e9eee4eb979ec559fc390",
     "blend_sha256": "4ba75429a3925d7f1598343320b20d3ff5d580a504ff4769250314869ab4910a",
     "glb_reimport_cm": {
       "wrist_change": 39.71,
@@ -116,14 +116,14 @@
     "channels": 168,
     "vertices": 53451,
     "strands": 4884,
-    "max_ankle_drift_mm": 0,
+    "max_ankle_drift_mm": 0.0,
     "min_shoe_z_mm": -0.768,
     "max_lowest_shoe_z_mm": 0.735,
     "knee_flex_deg": [
       19.17,
       89.86
     ],
-    "glb_sha256": "36d56594db5bdb3488a6784d655516fe6b7dfdd7944bb14a786bbc552a471565",
+    "glb_sha256": "b96be6ce16bb38dd6940c5726eba95811b2e3eba9d72e95bf0bca8879ed873d3",
     "blend_sha256": "cca0f2c2a00dfb5b92e5471c5ae97904a0b7b29b56cce1f5a8f9cd8d47acede3",
     "glb_reimport_cm": {
       "wrist_change": 36.13,
@@ -143,14 +143,14 @@
     "channels": 168,
     "vertices": 69711,
     "strands": 5000,
-    "max_ankle_drift_mm": 0,
+    "max_ankle_drift_mm": 0.0,
     "min_shoe_z_mm": -0.739,
     "max_lowest_shoe_z_mm": 0.707,
     "knee_flex_deg": [
       19.17,
       89.86
     ],
-    "glb_sha256": "c69cfe6718de6df4061dfd127ba3656da3ef0b9b8212f583fbbf5aa91d4644dd",
+    "glb_sha256": "1e5bad76509febc58059a61479761d42677e02ed18fd897f032da69ccf63553c",
     "blend_sha256": "e1f89e052a56358504d88976d679420d14a113b61b0ed97298fe2f826c93056c",
     "glb_reimport_cm": {
       "wrist_change": 35.19,
@@ -170,14 +170,14 @@
     "channels": 168,
     "vertices": 52788,
     "strands": 4233,
-    "max_ankle_drift_mm": 0,
+    "max_ankle_drift_mm": 0.0,
     "min_shoe_z_mm": -0.76,
     "max_lowest_shoe_z_mm": 0.728,
     "knee_flex_deg": [
       19.17,
       89.86
     ],
-    "glb_sha256": "a638995c94e0d9b2db16774ed31f80a0567ebb04935db880e594f9523fba6e28",
+    "glb_sha256": "158e19f1c788a612b328f528c608c4df2931ac1ebb192524690565ff2bdb1dcf",
     "blend_sha256": "7ab23047e90b5e1b34d806f023ead75cd772cf63088fec36b2eda9be0c065f94",
     "glb_reimport_cm": {
       "wrist_change": 36.04,
@@ -197,14 +197,14 @@
     "channels": 168,
     "vertices": 56889,
     "strands": 4233,
-    "max_ankle_drift_mm": 0,
+    "max_ankle_drift_mm": 0.0,
     "min_shoe_z_mm": -0.716,
     "max_lowest_shoe_z_mm": 0.686,
     "knee_flex_deg": [
       19.17,
       89.86
     ],
-    "glb_sha256": "c6694517617bbc027f9906697a09b852b3df01ccaefbaf7cdffc1723af0ba61f",
+    "glb_sha256": "9a8472ebcf2579a4361a9147070b948bdf7b04a3504b8cf0a9ca552962cb1108",
     "blend_sha256": "5dcda39e41312c2108d92737ae30dff4a6daba013765dbaf8cafe65c96013062",
     "glb_reimport_cm": {
       "wrist_change": 34.26,
@@ -224,14 +224,14 @@
     "channels": 168,
     "vertices": 53351,
     "strands": 4233,
-    "max_ankle_drift_mm": 0,
+    "max_ankle_drift_mm": 0.0,
     "min_shoe_z_mm": -0.607,
     "max_lowest_shoe_z_mm": 0.581,
     "knee_flex_deg": [
       19.17,
       89.86
     ],
-    "glb_sha256": "26225f8c477b2e74bfc251b5e05a9aeb5622bb5d1e3a2b9e65b2dddef1d3ab3c",
+    "glb_sha256": "104190ad9e1944ce77bd30a1cbf09e9498b5ce00fee4a4d84d37e4f3985fc663",
     "blend_sha256": "b8cd2280c677fc6e3a46bac7629d048def2b5cce794329b73b5c6975fab528df",
     "glb_reimport_cm": {
       "wrist_change": 29.19,
@@ -251,14 +251,14 @@
     "channels": 168,
     "vertices": 57382,
     "strands": 4233,
-    "max_ankle_drift_mm": 0,
+    "max_ankle_drift_mm": 0.0,
     "min_shoe_z_mm": -0.731,
     "max_lowest_shoe_z_mm": 0.7,
     "knee_flex_deg": [
       19.17,
       89.86
     ],
-    "glb_sha256": "903b708f377393704aa182913b317593247a19813006fb41a36c818dbc3886ba",
+    "glb_sha256": "b0a18e6d305d061886f92e7974f4918731322f4ffe8e2b97021ce7451dc5d1c2",
     "blend_sha256": "a8ff4b20e08c1849847224fe8f60e905501525fea3fad866beae52d2af2d5b03",
     "glb_reimport_cm": {
       "wrist_change": 35.74,
@@ -278,14 +278,14 @@
     "channels": 168,
     "vertices": 53959,
     "strands": 5000,
-    "max_ankle_drift_mm": 0,
+    "max_ankle_drift_mm": 0.0,
     "min_shoe_z_mm": -0.76,
     "max_lowest_shoe_z_mm": 0.728,
     "knee_flex_deg": [
       19.17,
       89.86
     ],
-    "glb_sha256": "0eafb05d9a866873343f79487512b1825b7a511f96792c970cce56ee8156ee72",
+    "glb_sha256": "6868f8d5d44af78a080455f3115abadc6904f605925840653d1077ffe3814ee5",
     "blend_sha256": "4669c13daa46233dbb7139d464cce1cf4c3e61506693555aea2896a72c93db00",
     "glb_reimport_cm": {
       "wrist_change": 37.32,
@@ -305,14 +305,14 @@
     "channels": 168,
     "vertices": 59296,
     "strands": 5000,
-    "max_ankle_drift_mm": 0,
+    "max_ankle_drift_mm": 0.0,
     "min_shoe_z_mm": -0.702,
     "max_lowest_shoe_z_mm": 0.672,
     "knee_flex_deg": [
       19.17,
       89.86
     ],
-    "glb_sha256": "b15756e9105893ee774b320c4c9eb8722778ae1997f3318a23e2ed9a0a890866",
+    "glb_sha256": "9865201d787b9e2ed3bf3ae6a1a719b2ec9aebb7ffadddf21959f6e224ada126",
     "blend_sha256": "2c15f4152ece6f54a1f9d2a88d4217a3d477319d8cdac97d2c9225021c0601d8",
     "glb_reimport_cm": {
       "wrist_change": 34.42,
@@ -332,14 +332,14 @@
     "channels": 168,
     "vertices": 52752,
     "strands": 4233,
-    "max_ankle_drift_mm": 0,
+    "max_ankle_drift_mm": 0.0,
     "min_shoe_z_mm": -0.731,
     "max_lowest_shoe_z_mm": 0.7,
     "knee_flex_deg": [
       19.17,
       89.86
     ],
-    "glb_sha256": "68209f6cc969e01d84f3a7be9753cd3d2abaa06487db48769f20dd994ea40cb3",
+    "glb_sha256": "95ed49f42bfddc5c8f0f43e7b9d40f2ef45e6d719c9f0fe6c6d1871da8fb9aff",
     "blend_sha256": "0885bcdf3d16d124fecd41f5681012fb08aa1271906d6daf11bb08ea928db510",
     "glb_reimport_cm": {
       "wrist_change": 35.74,
@@ -359,14 +359,14 @@
     "channels": 168,
     "vertices": 56545,
     "strands": 4233,
-    "max_ankle_drift_mm": 0,
+    "max_ankle_drift_mm": 0.0,
     "min_shoe_z_mm": -0.819,
     "max_lowest_shoe_z_mm": 0.784,
     "knee_flex_deg": [
       19.17,
       89.86
     ],
-    "glb_sha256": "ac81f0a74b8c48899e47c03ede5508fa457f93bdf0dd9d244726efe6fa69ed27",
+    "glb_sha256": "e464bd4715c981dcea88f34cc74b81647a180a762eff7b410c02f527b96e3b97",
     "blend_sha256": "c1f235ada877ad4d3d017c163862762c3da650e04e55caf1850a9f40d35e3e3f",
     "glb_reimport_cm": {
       "wrist_change": 39.42,
@@ -386,14 +386,14 @@
     "channels": 168,
     "vertices": 54387,
     "strands": 5000,
-    "max_ankle_drift_mm": 0,
+    "max_ankle_drift_mm": 0.0,
     "min_shoe_z_mm": -0.782,
     "max_lowest_shoe_z_mm": 0.749,
     "knee_flex_deg": [
       19.17,
       89.86
     ],
-    "glb_sha256": "247e203472127efbf8ba0cbf4f1a00e13add6ccc8e6dc5213d8ccea01ae89a7f",
+    "glb_sha256": "158ab10b89df788f508f52c82c5055d7de004e5765535e8f8d1c9f18d286f488",
     "blend_sha256": "0c406e40e4e1d03b2176e0fae1efc49688fcdef2a783a1a2b33cf91ac6014112",
     "glb_reimport_cm": {
       "wrist_change": 37.33,
@@ -413,14 +413,14 @@
     "channels": 168,
     "vertices": 57697,
     "strands": 4233,
-    "max_ankle_drift_mm": 0,
+    "max_ankle_drift_mm": 0.0,
     "min_shoe_z_mm": -0.775,
     "max_lowest_shoe_z_mm": 0.742,
     "knee_flex_deg": [
       19.17,
       89.86
     ],
-    "glb_sha256": "8beaaf68bdf2a760dfbd79a3c5f3ec78e12adabe1f9db22cea701a49554983a1",
+    "glb_sha256": "3916b49d75b3a78667e6e6a8023c6da2a18b2b819ce57bf490bc1b3f37eca6ad",
     "blend_sha256": "d8163a337eb4e3e02d03a476538d46f8772cc23f361251f867cc7c82d7cd5942",
     "glb_reimport_cm": {
       "wrist_change": 36.79,
