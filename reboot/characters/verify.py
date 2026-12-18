@@ -15,7 +15,7 @@ for ID,*rest in CAST:
     assert len(arms)==1
     rig=arms[0]
     bones=rig.pose.bones
-    assert rig.animation_data.action and len(rig.children)==2
+    assert rig.animation_data.action and len(rig.children)==3
     assert len([b for b in bones if b.name.startswith(('Index','Middle','Little','Ring','Thumb'))])==30
     for ob in rig.children:
         assert ob.modifiers[0].object==rig
@@ -38,7 +38,7 @@ for ID,*rest in CAST:
     magic,ver,size,n,typ=struct.unpack('<4sIII4s',binary[:20])
     assert magic==b'glTF' and ver==2 and size==len(binary) and typ==b'JSON'
     raw=json.loads(binary[20:20+n])
-    assert len(raw['skins'])==1 and len(raw['meshes'])==2 and raw['animations']
+    assert len(raw['skins'])==1 and len(raw['meshes'])==3 and raw['animations']
     assert all('WEIGHTS_0' in p['attributes'] and 'JOINTS_0' in p['attributes'] for m in raw['meshes'] for p in m['primitives'])
     clip=raw['animations'][0]
     duration=max(raw['accessors'][s['input']]['max'][0] for s in clip['samplers'])

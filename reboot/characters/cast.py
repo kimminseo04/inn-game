@@ -154,47 +154,10 @@ def portrait(i,rig,scale,skin,hair,coat,trim,dark):
     loft=g.loft; oval=g.oval; tube=g.tube; box=g.box
     big=i==4
     W=1.21 if big else 1.065 if i in [1,8] else 1
-    # Jaw, cheek plane, brow ridge, nose bridge and tip share one surface.
-    profile=[(146.9,1.4,-5.8,2.2),(147.6,3.6,-4.1,4.6),(149,5.3,-2,7.1),(151,6.85,-1,8.5),(153,7.62,-.1,9.45),(155,8.33,.1,9.55),(157,8.48,.4,9.62),(159,8.69,.41,9.96),(162,8.68,.61,10.3),(165,8.2,.8,9.6),(168,6.8,1.1,7.8),(170,4,1,5),(170.8,.5,1,.5)]
-    def plane(v,a):
-        x,y,z=v
-        def gaussian(cx,cz,rx,rz):return exp(-((abs(x)-cx)/rx)**2-((z-cz)/rz)**2)
-        if cos(a)>0:
-            y+=.62*gaussian(3.3,157.6,2.25,1.35)-.65*gaussian(4.5,155.1,2.6,1.6)-.4*gaussian(3.3,159.8,2.55,.9)-1.45*gaussian(0,155.6,1.12,3.8)-1.08*gaussian(0,153.85,1.53,.95)-.94*gaussian(1,153.6,.69,.5)-.32*gaussian(0,151.1,2.2,1.1)
-        return x*W,y,z
-    rows=[]
-    for p,q in zip(profile,profile[1:]):
-        for k in range(5):
-            z,x,y,d=[a+(b-a)*k/5 for a,b in zip(p,q)]
-            rows.append((z,0,y,x,d))
-    loft(rows,skin,lambda z:{'Jaw':f,'Head':1-f} if (f:=min(.72,max(0,(151-z)*.21))) else H,88,fn=plane)
-    lips='963c39' if i not in [3,4,13] else '3a1824'
+    from masks import mask
+    mask(i,rig,scale,W)
+    oval((0,0,158.2),(8.62*W,9.25,11.37),'17141ac',H,36,24)
     for s,L in SIDES:
-        oval((s*8.28*W,.1,155),(1.52,1.45,2.74),skin,H,16,12,s*.23)
-        oval((s*8.77*W,-1,155),(.76,.41,1.72),lips,H,12,9,s*.23)
-        oval((s*.85,-11.17,153.42),(.32,.16,.145),'763f38',H)
-        for path,m,b in [([(0,-10.04,151.12),(.72,-10,151.24),(1.4,-9.75,151.2),(2.17,-9.29,151.1)],lips,H), ([(0,-9.9,150.81),(.85,-9.84,150.78),(1.7,-9.54,151),(2.18,-9.18,151.1)],'bc645c' if not big else lips,'Jaw')]:
-            tube([(s*x,y,z) for x,y,z in path],[.23,.23,.14,.018],m,b,9,4)
-        X=s*3.48*W
-        lit=i in [2,3,7,9,13,15]
-        # almond-shaped sclera, shaped lids and glint
-        for upper in (1,-1):
-            arcs=[]
-            for j in range(17):
-                t=j/16; u=2*t-1
-                arcs.append((s*(3.55+2.22*u)*W,-9.02+u*.95-.19*sin(t*pi)-.15+.34*u*u,157.48+.31*u+upper*(1 if upper==1 else .65)*sin(t*pi)))
-            tube(arcs,[.025+(.23 if upper==1 else .083)*sin(pi*k/16) for k in range(17)],ink if upper==1 else lips,H,7)
-            if upper==1:top=arcs
-            else:
-                g.grid([[V(a).lerp(V(b),k/6)+V((0,-.18*sin(pi*k/6),0)) for a,b in zip(top,arcs)] for k in range(7)],'211723' if lit else 'f6e7d7',H,False,False)
-        eye='Eye'+L
-        oval((X,-9.49,157.58),(.84,.27,.82),ember if lit else '643a24g',eye,20,12)
-        oval((X,-9.74,157.6),(.21 if lit else .52,.16,.71),ink,eye)
-        oval((X-.23,-9.92,157.99),(.16,.08,.16),'ffe8c5e',eye,8,5)
-        tube([(s*x*W,y,z) for x,y,z in [(1.3,-9.99,159.9),(3.3,-9.74,160.5),(5.1,-8.68,160.55),(6.72,-7.22,159.94)]],[.18,.39,.28,.025],hair if i!=3 else ink,H,9,5)
-        if i in [2,5,9,13]:
-            tube([(s*5.1,-8.56,157.6),(s*6.6,-6.6,158.1),(s*7.53,-4.44,159.7)],[.25,.38,.018],coral,H,8,4)
-            for j in range(3):oval((s*(5.7-j*.53),-7.52-j*.41,155.6-j*.39),(.17,.13,.16),gold,H,9,6)
         if i in [2,3,5,7,9,15]:
             tube([(s*9,-1,153.6),(s*9.62,-1.7,148),(s*9.5,-2,144)],.105,gold,H,6)
             oval((s*9.5,-2,146),(.62,.65,1.77),jade if i!=5 else 'ed8986g',H)
@@ -243,13 +206,9 @@ def portrait(i,rig,scale,skin,hair,coat,trim,dark):
                     tube([(s*7,y,165),(s*9.2,y,171),(s*12.2,y+1,181-(y<0)*2)],[r,r*.68,.05],m,H,16,3,.63)
             else:
                 tube([(s*7,0,166),(s*12,0,171),(s*13,0,178 if not big else 175)],[3.5,2.16,.05],paper,H,14,4)
-        if i==2:
-            box((0,-10.95,163.6),(1.56,.21,1.56),coral,H,.785)
-            box((0,-11.26,163.6),(.75,.2,.75),gold,H,.785)
     if big:
         loft([(161,0,1,11.8,11.9),(163,0,1,12,12.34),(166,1,1,11.65,12)],paper,H,44,.032)
         for s in (-1,1):
-            tube([(s*3,-9,150),(s*4,-10.6,151.4),(s*4.5,-10.8,154)],[1.08,.9,.04],paper,'Jaw',12,4)
             for j in range(6):tube([(s*(4+j),-7+j*.3,150+j*.72),(s*(4+j*.64),-8,146),(s*(2+j),-7,141+j*.61)],[1.4,1.9,.06],hair,'Jaw',10,3)
     if i in (5,11):
         for x,y,z,r in [(8,-5,167,4.6),(4,-7,171,3.5),(10,-5,161,2.6),(-8,-4,165,2.9)]:flower(x,y,z,r)
@@ -272,7 +231,5 @@ def portrait(i,rig,scale,skin,hair,coat,trim,dark):
     if i==8:
         for s in (-1,1):
             oval((s*8,0,166),(3,2,3.4),hair,H)
-            oval((s*4,-9,152),(4.4,2,3.3),'e1bc8bc',H)
-            for j in range(3):tube([(s*5,-11,152+j*.6),(s*14,-12,150+j*2)],.09,paper,H)
-        oval((0,-12,154),(1.83,1,1.12),ink,H)
+            for j in range(3):tube([(s*5,-10,152+j*.6),(s*14,-12,150+j*2)],.09,paper,H)
     g.finish(CAST[i][0]+'_Portrait',scale,rig)
