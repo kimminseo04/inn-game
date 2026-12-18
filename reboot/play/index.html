@@ -40,20 +40,26 @@ function act(id){
  switch(id){
  case '연':
  if(night)msg='“명부에 없는 이름은 새벽을 못 봐.”'
+ else if(has('두 찻잔')&&has('봉인지')){
+ notes.set('연과 단','연은 봉인지가 두 겹이었다고 했다. 단이 지킨 곳은 복도 문뿐이다.')
+ msg='연　“두 잔이 다 식은 걸 내가 봤는데…. 단 님, 뒷문도 보셨어요?”\n단　“난 여기 앉아 있었어. 복도 쪽 문만 봤지.”\n연　“어쩐지 봉인지 끝이 두 겹이더라.”'
+ }
  else if(has('단'))msg=take('“빈 잔도 다 거뒀니? 칠 호실 빗장을 풀어 두마.”') 
  else msg=take('“그 당번패… 새로 온 일손이구나. 주방의 무가 내준 차를 꽃비 손님께 전해 드려.”')
  if(has('단')&&!unlocked){unlocked=true;build()}
  break
  case '무':msg=night?'찬물만 끓고 있다.':has('연')?take('“단에게 이 차를 전해. 첫 종이 울릴 때 칠 호실에 한 주전자를 들였지. 한 번에 두 잔을 따랐어.”'):'“일손은 접수처에서 받아.”';break
- case '단':msg=has('무')?take('“고마워요. 두 번째 종 이후론 아무도 들어가지 않았어요.”\n꽃잎 아래 찢긴 해표 반쪽. 04…  동행 두 명.'): '“차가 늦네요.”';break
+ case '단':if(night){msg='단의 손가락 사이에서 꽃잎이 검게 물든다.';break}
+ if(has('연과 단')){msg='“문은 열리지 않았어. 하지만 물소리가 잠시 멎었지.”';break}
+ msg=has('무')?take('“고마워요. 두 번째 종 이후론 아무도 들어가지 않았어요.”\n꽃잎 아래 찢긴 해표 반쪽. 04…  동행 두 명.'): '“차가 늦네요.”';break
  case '윤':msg=night?'“거기 누구냐.”':'“해가 지면 열쇠 없는 방은 아무도 지켜주지 않아.”';break
  case '칠 호실':if(!unlocked){msg='빗장이 걸려 있다.';break}
  if(night){msg='빈 방에 이슬이 맺혔다.';break}
  if(!all('두 찻잔','봉인병','봉인지')){msg='문 안쪽에 긁힌 자국이 있다.';break}
  return quiz('해표 042에 등록된 일행은?', ['한 명','두 명','세 명'],1,()=>quiz('둘째 종 뒤의 방문을 부정한 증언과 어긋나는 것은?', ['해표의 인원','찻잔의 온도와 봉인 시각','주전자의 개수'],1,()=>{take('둘째 종 뒤 누군가 잔을 다시 채웠다. 042의 두 사람 중 한 사람의 기억이 봉인됐다.');night=true;grace=6;build();panel('황혼','숙소 명부에 내 이름이 없다.\n윤의 등불이 복도 끝에서 돌아선다.')}))
- case '두 찻잔':msg=take('셋째 종. 불씨도 볕도 닿지 않는 방. 같은 크기의 잔. 하나는 차갑고 다른 하나는 아직 김이 난다.');break
+ case '두 찻잔':msg=take('셋째 종. 불씨도 볕도 닿지 않는 방. 같은 크기의 잔. 왼쪽은 차갑다. 오른쪽 잔 안에는 말라붙은 차 자국 위로 새 찻잎이 떠 있다. 아직 따뜻하다.');break
  case '봉인병':msg=take('병 속 해표 …2. 왼쪽 찢긴 섬유가 단의 해표와 맞는다. 봉인된 기억 한 사람분.');break
- case '봉인지':msg=take('둘째 종에 두 잔 모두 식어 있는 것을 확인. 방 안은 비었다. 셋째 종에 기억 한 건 입고.');break
+ case '봉인지':msg=take('둘째 종 검문 시 인원 없음. 찻잔 두 점 모두 냉각 확인. 셋째 종에 기억 한 건 입고.');break
  case '물독':msg=night?take('달빛에 드러난 문구. 계약이 없는 자에게는 방이 없다.\n“언니, 나 수영 못 하잖아.”\n소리. 내 동생의 이름이다.'): '독 안에서 물 떨어지는 소리가 난다.';break
  case '병풍':case '빨래 바구니':hidden=hidden?false:id;msg=hidden?'숨을 죽인다. E로 나오기.':'그늘에서 나왔다.';break
  case '깨진 병':msg=take('“언니, 여기야…” 파편마다 같은 숨소리가 난다. 바닥에는 세 줄의 바퀴 자국.');break
@@ -189,9 +195,61 @@ function visible(x,z,stop=.05){
  for(let i=.1;i<n-stop;i+=.08)if(blocked(P.x+(x-P.x)*i/n,P.z+(z-P.z)*i/n,0))return false
  return true
 }
-let last=0,step=0,dir=1,chase=0
+function corridor(x,z,a,b){
+ const n=Math.ceil(Math.hypot(x-a,z-b)/.09)
+ for(let j=1;j<=n;j++)if(blocked(x+(a-x)*j/n,z+(b-z)*j/n,.18))return false
+ return true
+}
+// A short visibility graph around padded obstacle corners, only when the direct route is blocked.
+function route(g,x,z){
+ if(corridor(g.x,g.z,x,z))return {x,z}
+ const points=[g,{x,z}]
+ for(let [a,b,w,d] of solid)for(let i of [-1,1])for(let j of [-1,1]){
+ const u=a+i*(w+.29),v=b+j*(d+.29)
+ if(!blocked(u,v,.2))points.push({x:u,z:v})
+ }
+ let cost=points.map(()=>Infinity),done=new Set(),prev=[]
+ cost[0]=0
+ while(true){
+ let k=-1,min=Infinity
+ for(let i=0;i<points.length;i++)if(!done.has(i)&&cost[i]<min){min=cost[i];k=i}
+ if(k<0)return null
+ if(k===1){while(prev[k]!==0)k=prev[k];return points[k]}
+ done.add(k)
+ const a=points[k]
+ for(let j=1;j<points.length;j++){
+ if(done.has(j))continue
+ const b=points[j],c=min+Math.hypot(b.x-a.x,b.z-a.z)
+ if(c<cost[j]&&corridor(a.x,a.z,b.x,b.z)){cost[j]=c;prev[j]=k}
+ }
+ }
+}
+function patrol(g,dt,moving,crouch,run){
+ const d=dist(g.x,g.z),los=visible(g.x,g.z)
+ const facing=(P.x-g.x)*Math.sin(g.heading||0)+(P.z-g.z)*Math.cos(g.heading||0)
+ const sense=!hidden&&grace<=0&&los&&((d<(crouch?3:6.4)&&(facing>d*.47||d<1.1))||(moving&&d<(run?6:crouch?.5:2.25)))
+ if(sense){g.last={x:P.x,z:P.z};chase=2.6}
+ else chase=hidden?0:Math.max(0,chase-dt)
+ if(!chase){g.last=null;if(Math.hypot(g.x,g.z-dir*6.6)<.22)dir*=-1}
+ if(alarm!==Number(chase>0)){alarm=Number(chase>0);if(alarm)sound(147,.88);g.next=null}
+ let dest=g.last||{x:0,z:dir*6.6}
+ g.cool=(g.cool||0)-dt
+ if(!g.next||g.cool<=0||Math.hypot(g.next.x-g.x,g.next.z-g.z)<.06){
+ g.next=route(g,dest.x,dest.z);g.cool=.2
+ if(!g.next){chase=0;dir=g.z>0?-1:1;return false}
+ }
+ let dx=g.next.x-g.x,dz=g.next.z-g.z,len=Math.hypot(dx,dz)
+ if(len>.001){
+ g.heading=Math.atan2(dx,dz)
+ let k=Math.min(1,dt*(chase?3.4:1.45)/len)
+ g.x+=dx*k;g.z+=dz*k
+ }
+ g.group.position.set(g.x,0,g.z);g.group.rotation.y=g.heading||0
+ return !!(chase&&d<.9&&los&&!hidden)
+}
+let exchange=0,last=0,step=0,dir=1,chase=0
 function update(dt){
- clock+=dt;grace-=dt
+ exchange=Math.max(0,exchange-dt);clock+=dt;grace-=dt
  yaw+=dt*1.9*((+!!keys.ArrowLeft)-(+!!keys.ArrowRight))
  pitch=T.MathUtils.clamp(pitch+dt*((+!!keys.ArrowUp)-(+!!keys.ArrowDown)),-1.35,1.35)
  let crouch=keys.ControlLeft||keys.ControlRight,run=!crouch&&(keys.ShiftLeft||keys.ShiftRight),speed=crouch?1.1:run?4:2.7
@@ -207,29 +265,18 @@ function update(dt){
  if(water)water.position.y+=Math.sin(clock*2)*.0004*dt*60
  if(gate&&notes.has('서쪽 손잡이'))gate.position.y=Math.min(4,gate.position.y+dt*2)
  if(!level&&night){
- let g=guard,d=dist(g.x,g.z),los=visible(g.x,g.z)
- let seen=los&&d<(crouch?3:6.4)&&((P.z-g.z)*dir>d*.47||d<1.1)
- let heard=moving&&d<(run?6:crouch?.5:2.25)
- if(grace<=0&&!hidden&&(seen||heard))chase=2.6
- else chase=Math.max(0,chase-dt)
- alarm=chase>0?1:0
- if(!chase&&Math.abs(g.x)>1.5)dir=g.z>0?-1:1
- let dx=chase?P.x-g.x:-g.x,dz=chase?P.z-g.z:dir*6.6-g.z
- if(!chase&&Math.abs(dz)<.25)dir*=-1
- let k=Math.min(1,dt*(chase?3.4:1.45)/Math.max(.01,Math.hypot(dx,dz)))
- if(!blocked(g.x+dx*k,g.z,.18))g.x+=dx*k
- if(!blocked(g.x,g.z+dz*k,.18))g.z+=dz*k
- g.group.position.set(g.x,0,g.z);g.group.rotation.y=Math.atan2(dx,dz)
- if(chase&&d<.9&&los&&!hidden){P.set(0,1.55,7);g.x=0;g.z=-5;grace=5;chase=alarm=0;oil=Math.max(0,oil-1);panel('현관','“밤에 나다니지 말랬지.”\n수첩은 그대로다.')}
+ let g=guard
+ if(patrol(g,dt,moving,crouch,run)){g.next=null;g.last=null;P.set(0,1.55,7);g.x=0;g.z=-5;grace=5;chase=alarm=0;oil=Math.max(0,oil-1);panel('현관','“밤에 나다니지 말랬지.”\n수첩은 그대로다.')}
  }
  near=null;let best=9
  for(let t of targets){
  let d=dist(t.x,t.z)
- if(t.group&&!(night&&t===guard))t.group.rotation.y=Math.atan2(P.x-t.x,P.z-t.z)
+ if(!night&&exchange>0&&(t.id==="연"||t.id==="단"))t.group.rotation.y=t.id==="연"?1.43:-1.71
+ else if(t.group&&!(night&&t===guard))t.group.rotation.y=Math.atan2(P.x-t.x,P.z-t.z)
  let dot=((P.x-t.x)*Math.sin(yaw)+(P.z-t.z)*Math.cos(yaw))/(d||1)
  if(hidden?hidden===t.id:d<2.55&&(dot>.68||d<.75)&&d<best&&visible(t.x,t.z,t.group ? .1 : .72)){near=t;best=d}
  }
- for(let [key,m] of Object.entries(mix))m.setTime(key==='Yun'&&night&&!level?5.58+clock%1.16:near?.key===key?1+clock%1.9:.45+.43*Math.sin(clock*2))
+ for(let [key,m] of Object.entries(mix))m.setTime(key==='Yun'&&night&&!level?5.58+clock%1.16:(exchange>0&&key===(exchange>2.5?'Yeon':'Dan'))?1+(5-exchange)%2.5:near?.key===key?1+clock%1.9:.45+.43*Math.sin(clock*2))
  $('aside').textContent=places[level]+'　/　'+(night?'밤':'낮')+'　'+('◆'.repeat(oil)||'◇')
  $('#focus').textContent=near?'E　'+(hidden?'나오기':near.id):'◇'
  $('#veil').style.boxShadow=alarm?'inset 0 0 120px #c12519':hidden?'inset 0 0 260px 120px black':'none'
@@ -239,7 +286,7 @@ onkeydown=e=>{
  if(e.repeat)return
  if(!ui.hidden){if(!ending&&['Escape','Enter','KeyE'].includes(e.code)&&$('section div').children.length===1)$('button').click();return}
  keys[e.code]=true
- if(e.code==='KeyE'&&near)act(near.id)
+ if(e.code==='KeyE'&&near){let id=near.id;act(id);if(id==='연'&&!night&&notes.has('연과 단'))exchange=5}
  if(e.code==='KeyG'&&near?.group)panel(near.id,night?'가면이 천천히 돌아온다.':({연:'오늘도 무사히.',단:'꽃잎이 어깨에 붙었어요.',윤:'등은 제가 밝힐게요.',무:'식기 전에 들어.'})[near.id]||'살짝 고개를 끄덕인다.')
  if(e.code==='KeyJ')panel('당번 수첩',[...notes].map(([k,v])=>k+'　'+v).join('\n\n')||'아직 아무것도 적혀 있지 않다.')
  if(e.code==='Escape')panel('잠시 멈춤','', [['계속',close],['처음부터',()=>location.reload()]])

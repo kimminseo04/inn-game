@@ -17,7 +17,7 @@ assert(unlocked)
 act('칠 호실');assert(!night)
 for(const k of ['봉인지','두 찻잔','봉인병','칠 호실'])act(k)
 pick(0);assert(!night&&oil===2)
-act('칠 호실');pick(1);pick(1);assert(night)
+act('연');assert(notes.has('연과 단'));act('단');assert(notes.has('봉인지'));act('칠 호실');pick(1);pick(1);assert(night)
 act('병풍');assert.equal(hidden,'병풍');act('병풍');assert(!hidden)
 act('물독');act('주방 물길');assert.equal(level,1)
 act('수레길');assert.equal(level,1)
@@ -40,7 +40,7 @@ function mesh(){return new Dummy()}
 function light(){} function sign(){} function lamp(){}
 function npc(id,key,x,z){targets.push({id,x,z,group:true})}
 function code(a,b){return source.slice(source.indexOf('function '+a+'('),source.indexOf(b,source.indexOf('function '+a+'(')))}
-eval("const wood='',dark='',gold='',paper='',red='',lit='',round={},places=[];"+code('wall','function lamp')+code('prop','let guard')+code('build','let last=')+code('blocked','let last=')+
+eval("const wood='',dark='',gold='',paper='',red='',lit='',round={},places=[];"+code('wall','function lamp')+code('prop','let guard')+code('build','let exchange=')+code('blocked','let exchange=')+
 `for(level=0;level<6;level++){
  for(unlocked of [false,true]){
  world=null;build()
@@ -56,3 +56,22 @@ eval("const wood='',dark='',gold='',paper='',red='',lit='',round={},places=[];"+
  }
 }
 console.log('PASS: walkable approach and locked room isolation')`)
+
+grace=0
+eval(code('blocked','let exchange=')+`
+solid=[[0,0,1,.12]]
+let g={x:0,z:-2,heading:0,group:new Dummy()}
+P.set(0,0,2);alarm=chase=0;dir=1;hidden=false
+patrol(g,.02,true,false,true);assert.equal(chase,0)
+const path=route(g,0,2);assert(path&&Math.abs(path.x)>1.18)
+P.set(6,0,6)
+for(let i=0;i<220;i++){patrol(g,.02,false,false,false);assert(!blocked(g.x,g.z,.18))}
+assert(g.z>2)
+P.set(g.x,0,g.z+1.5);patrol(g,.02,true,false,true);assert(chase>0)
+hidden='병풍';patrol(g,.02,false,false,false);assert(!chase&&!g.last)
+hidden=false;solid=[];P.set(0,0,0);g.x=0;g.z=-2;g.heading=0
+patrol(g,.02,false,false,false);assert(chase)
+solid=[[0,-1,1,.12]];P.set(.2,0,1);patrol(g,.02,false,false,false)
+assert.equal(g.last.z,0)
+console.log('PASS: occlusion, corner routing, hiding and last known position')
+`)
