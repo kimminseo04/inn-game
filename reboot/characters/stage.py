@@ -9,7 +9,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 sc=bpy.context.scene
 sc.render.engine='CYCLES'
 sc.render.fps=24;sc.frame_end=193
-sc.cycles.samples=10
+sc.cycles.samples=6
 sc.cycles.max_bounces=4
 sc.cycles.use_denoising=True
 sc.world=bpy.data.worlds.new('Mist')
@@ -52,11 +52,11 @@ for s in [-1,1]:
         board(0,y,345,355,10,13,'551d18w')
         if j>=0:lantern(s*291,y,203+12*(j%2),17)
 for j in range(5):
-    for s in [-1,1]:lantern(s*(72+j*99),496+50*j,233+j%2*60,17)
+    for s in [-1,1]:lantern(s*(72+j*99),496+50*j,318+j%2*60,17)
 for j in range(-26,27):
     board(j*24,785,186,11.3,8,178,'142438')
     if j%3!=0:
-        for z in range(55,318,36):board(j*24,773,z,9,2,16,'ffaf62e' if random.random()<.24 else '3c4c5b')
+        for z in range(55,318,36):board(j*24,773,z,9,2,16,'ffaf62e' if random.random()<.095 else '3c4c5b')
 for j in range(440):
     x=random.uniform(-510,510);y=random.uniform(70,700);z=random.uniform(0,320)
     g.oval((x,y,z),(.48,.48,.48) if j%5 else (.86,.86,.86),'ffbb69e' if j%4 else '92edffe',None,6,4)
@@ -74,7 +74,7 @@ aim(cam,(0,0,1.025))
 cam.data.lens=54
 cam.data.dof.use_dof=True
 cam.data.dof.focus_distance=8.6
-cam.data.dof.aperture_fstop=1.4
+cam.data.dof.aperture_fstop=.83
 def add(ids):
     rigs=[]
     for j,k in enumerate(ids):
@@ -99,6 +99,23 @@ for j,r in enumerate(rigs):
     r.rotation_euler.z=(2.5-j)*.15
 sc.frame_set(15)
 render('Portraits')
+# Two groups under the same lights for close inspection.
+cam.location=(0,-4.3,1.71)
+cam.data.lens=86
+cam.data.dof.focus_distance=4.31
+cam.data.dof.aperture_fstop=2.65
+sc.render.resolution_x=1560
+sc.render.resolution_y=780
+for group in range(2):
+    for j,r in enumerate(rigs):
+        r.location.x=(j-group*3-1)*.535 if j//3==group else 12+j
+        r.location.z=1.62-CAST[j][2]*1.565
+        r.location.y=0
+        r.rotation_euler.z=.16*(1-j%3)
+    aim(cam,(0,0,1.66))
+    render('Masks'+str(group+1))
+sc.render.resolution_x=1600
+sc.render.resolution_y=840
 for r in rigs:
     for ob in [*r.children,r]:bpy.data.objects.remove(ob,do_unlink=True)
 cam.location=(0,-8.6,1.24);cam.data.lens=54;cam.data.dof.focus_distance=8.6
