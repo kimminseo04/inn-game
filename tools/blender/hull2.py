@@ -145,7 +145,25 @@ def build(name, tdir, out):
     st = np.ones((5, 7), bool); F = nd.binary_closing(np.pad(F, 8), st)[8:-8, 8:-8]; S = nd.binary_closing(np.pad(S, 8), st)[8:-8, 8:-8]
     # 옆모습의 물결 머리카락이 몸 전체를 층층이 출렁이게 하지 않도록 옆 윤곽은 위아래로 고르게
     S = nd.gaussian_filter(np.pad(S, 8).astype(float), (6, .5))[8:-8, 8:-8] > .5
-    occ = np.pad(rounded(F, S), 4)
+    occ = rounded(F, S)
+    # 머리카락 따로: 얼굴 양옆으로 늘어진 머리카락이 볼 앞을 채우지 않게,
+    # 머리 줄에서는 얼굴(가운데 살색 구간) 폭으로 몸을 만들고, 옆머리는 앞 그림·옆 그림 모두 머리카락인 곳(귀 옆·뒤)에만 둔다
+    hairF = grid(((fi[..., :3].max(-1) < .40) & (fi[..., 3] > 0)) | ~fm, fw) & F
+    hairS = grid(((si[..., :3].max(-1) < .40) & (si[..., 3] > 0)), sw) & S
+    Fb = F.copy(); Z = F.shape[0]; z0 = int(.74 * Z); c = fw // 2
+    for z in range(z0, Z):
+        row = F[z] & ~hairF[z]
+        if not row[max(c - 1, 0):c + 2].any(): continue           # 정수리 등 얼굴이 없는 줄은 그대로
+        lab, _ = nd.label(row); k = lab[max(c - 1, 0):c + 2].max()
+        Fb[z] = lab == k
+    if (Fb != F).sum() > .002 * F.size:
+        body = rounded(Fb, S)
+        hair3 = hairF[:, :, None] & hairS[:, None, :]
+        occ[z0:] = body[z0:] | (occ[z0:] & hair3[z0:])
+        lab, n = nd.label(occ)
+        if n > 1: occ = lab == (np.argmax(nd.sum(occ, lab, range(1, n + 1))) + 1)
+        print('HAIR', name, int((Fb != F).sum()))
+    occ = np.pad(occ, 4)
     d = nd.distance_transform_edt(occ) - nd.distance_transform_edt(~occ)
     d = nd.gaussian_filter(d, (4.0, 1.7, 1.7))        # 위아래로 더 부드럽게: 층층 줄무늬 없앰
     v, f, _, _ = measure.marching_cubes(d, .3)
