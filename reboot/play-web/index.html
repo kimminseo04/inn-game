@@ -36,7 +36,7 @@ function panel(title,msg,choices=[['계속',close]]){
 const SAVE='inn042-save-v1',store=(()=>{try{localStorage.setItem(SAVE+'-t','1');localStorage.removeItem(SAVE+'-t');return localStorage}catch{return null}})()
 let booted=false
 function save(){if(!store||!booted)return;try{if(ending){store.removeItem(SAVE);return}store.setItem(SAVE,JSON.stringify({level,night,notes:[...notes],tea:tea===2?1:tea,oil,unlocked}))}catch{}}
-function saved(){try{let d=JSON.parse(store?.getItem(SAVE)||'null');return d&&Number.isInteger(d.level)&&Array.isArray(d.notes)?d:null}catch{return null}}
+function saved(){try{let d=JSON.parse(store?.getItem(SAVE)||'null');return d&&Number.isInteger(d.level)&&d.level>=0&&d.level<places.length&&Array.isArray(d.notes)&&d.notes.every(n=>Array.isArray(n)&&n.length===2)?d:null}catch{return null}}
 function clearSave(){try{store?.removeItem(SAVE)}catch{}}
 function restore(d){level=d.level;night=!!d.night;notes.clear();for(let [k,v] of d.notes)notes.set(k,v);tea=d.tea|0;oil=d.oil??3;unlocked=!!d.unlocked;serveTime=0;hidden=false;build()}
 const places=['천등여관','마지막 나루','목소리 장터','수몰 마을','종루','귀환 수문']
