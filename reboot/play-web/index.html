@@ -24,13 +24,20 @@ function loadChar(url,ok,_,bad){if(!url.endsWith('.gltf.json'))return loader.loa
 const keys={},actors={},mix={},P=cam.position,dist=(x,z)=>Math.hypot(P.x-x,P.z-z)
 let world,targets,solid,level=0,yaw=0,pitch=-.07,near,clock=0,night=false,hidden=false,alarm=0,grace=0,water,sky,amb,drag=false,audio
 function sound(freq,d=.6){if(!audio)return;let a=audio.createOscillator(),v=audio.createGain();a.frequency.value=freq;a.connect(v).connect(audio.destination);v.gain.setValueAtTime(.09,audio.currentTime);v.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+d);a.start();a.stop(audio.currentTime+d)}
-function close(){ui.hidden=true}
+function close(){ui.hidden=true;save()}
 function panel(title,msg,choices=[['계속',close]]){
  drag=false;for(let k in keys)keys[k]=false
  ui.hidden=false;$('h1').textContent=title;$('p').textContent=msg
  let row=$('section div');row.replaceChildren()
  for(let [label,fn] of choices){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{audio??=new AudioContext();sound(523,.18);close();fn()};row.append(b)}
 }
+// 저장·이어하기 (Claude): 장소·밤낮·수첩·찻잔·등불·빗장만 저장한다. 위치는 저장하지 않고 장소 시작점에서 이어간다. 엔딩에 닿으면 지운다.
+const SAVE='inn042-save-v1',store=(()=>{try{localStorage.setItem(SAVE+'-t','1');localStorage.removeItem(SAVE+'-t');return localStorage}catch{return null}})()
+let booted=false
+function save(){if(!store||!booted)return;try{if(ending){store.removeItem(SAVE);return}store.setItem(SAVE,JSON.stringify({level,night,notes:[...notes],tea:tea===2?1:tea,oil,unlocked}))}catch{}}
+function saved(){try{let d=JSON.parse(store?.getItem(SAVE)||'null');return d&&Number.isInteger(d.level)&&Array.isArray(d.notes)?d:null}catch{return null}}
+function clearSave(){try{store?.removeItem(SAVE)}catch{}}
+function restore(d){level=d.level;night=!!d.night;notes.clear();for(let [k,v] of d.notes)notes.set(k,v);tea=d.tea|0;oil=d.oil??3;unlocked=!!d.unlocked;serveTime=0;hidden=false;build()}
 const places=['천등여관','마지막 나루','목소리 장터','수몰 마을','종루','귀환 수문']
 const notes=new Map()
 let tea=0,serveTime=0,oil=3,ending=false,unlocked=false
@@ -560,7 +567,7 @@ onkeydown=e=>{
  if(e.code==='KeyE'&&near){let id=near.id;act(id);if(id==='연'&&!night&&notes.has('연과 단'))exchange=5}
  if(e.code==='KeyG'&&near?.group)panel(near.id,night?'가면이 천천히 돌아온다.':({연:'오늘도 무사히.',단:'꽃잎이 어깨에 붙었어요.',윤:'등은 제가 밝힐게요.',무:'식기 전에 들어.'})[near.id]||'살짝 고개를 끄덕인다.')
  if(e.code==='KeyJ')panel('당번 수첩','다음 할 일　'+objective()+'\n\n'+([...notes].map(([k,v])=>k+'　'+v).join('\n\n')||'아직 아무것도 적혀 있지 않다.'))
- if(e.code==='Escape')panel('잠시 멈춤','', [['계속',close],['처음부터',()=>location.reload()]])
+ if(e.code==='Escape')panel('잠시 멈춤','', [['계속',close],['처음부터',()=>{clearSave();location.reload()}]])
 }
 onkeyup=e=>keys[e.code]=false
 onblur=()=>{if(ui.hidden)panel('잠시 멈춤','')}
@@ -568,6 +575,6 @@ onpointerdown=e=>drag=ui.hidden
 onpointerup=()=>drag=false
 onpointermove=e=>{if(drag&&ui.hidden&&!serveTime){yaw-=e.movementX*.004;pitch-=e.movementY*.004}}
 build()
-panel('천등여관','눈을 뜨자 낯선 당번패가 손에 쥐어져 있었다.\n접수대에서 누군가 나를 부른다.\n\nWASD 이동　드래그 시점　E 조사　J 수첩', [['눈을 뜬다',close]])
+{let d=saved();panel('천등여관','눈을 뜨자 낯선 당번패가 손에 쥐어져 있었다.\n접수대에서 누군가 나를 부른다.\n\nWASD 이동　드래그 시점　E 조사　J 수첩'+(d?'\n\n저장된 기록　'+places[d.level]+(d.night?' · 밤':' · 낮'):''), d?[['이어하기',()=>{booted=true;restore(d);panel(places[level],'수첩을 펼치자 기억이 이어진다.')}],['새로 시작',()=>{booted=true;clearSave();save()}]]:[['눈을 뜬다',()=>{booted=true;save()}]])}
 requestAnimationFrame(frame)
 </script></html>
