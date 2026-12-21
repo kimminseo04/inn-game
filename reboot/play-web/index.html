@@ -26,7 +26,8 @@ let world,targets,solid,level=0,yaw=0,pitch=-.07,near,clock=0,night=false,hidden
 function sound(freq,d=.6){if(!audio)return;let a=audio.createOscillator(),v=audio.createGain();a.frequency.value=freq;a.connect(v).connect(audio.destination);v.gain.setValueAtTime(.09,audio.currentTime);v.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+d);a.start();a.stop(audio.currentTime+d)}
 function close(){ui.hidden=true;save()}
 function panel(title,msg,choices=[['계속',close]]){
- if(ending)clearSave()   // 엔딩 화면이 뜨는 순간 저장을 지운다 (Codex 검토)
+ if(!oil&&!ending){over=true}
+ if(ending||over)clearSave();else save()   // 엔딩·등불 0이면 저장을 지우고, 아니면 창이 열릴 때도 저장한다 (Codex 검토)
  drag=false;for(let k in keys)keys[k]=false
  ui.hidden=false;$('h1').textContent=title;$('p').textContent=msg
  let row=$('section div');row.replaceChildren()
@@ -503,21 +504,21 @@ const acts={Yeon:[.9,'alert',1],Dan:[1.2,'alert',1.2],Mu:[.6,'alert',.7],Yun:[.8
 function acting(key,how){let [i,clip,k]=acts[key]||[1,'greet',1],c=clock+(phase[key]||0)
  if(how==='idle')return .45+.43*Math.sin(c*2*i)
  return clip==='alert'?3+(c*k)%1.9:1+(c*k)%1.9}
-// 들켰을 때 추격 (Claude, Gemini 규칙 PR #35 7909116726): 밤 여관에서 틀린 답을 하면 정체가 드러나 윤이 15초 동안 내 위치를 알고 쫓는다.
-// 숨으면 풀린다. 1~5단계에는 추격자가 없다. 등불이 0이 되면 여관 밖으로 밀려나며 끝난다.
-let exposed=0,seenOil=3,over=false
+// 들켰을 때 추격 (Claude, Gemini 규칙 PR #35 7909116726): 여관에서 틀린 답을 하면(낮이든 밤이든) 정체가 드러나 윤이 15초 동안 내 위치를 알고 쫓는다.
+// 숨으면 풀린다. 1~5단계에는 추격자가 없다. 등불이 0이 되는 순간 저장을 지우고, 그 창이 닫히면 끝 화면이 뜬다.
+let exposed=0,seenOil=3,over=false,overShown=false
 function exposure(dt){
- if(oil<seenOil&&!level&&night&&guard)exposed=15
+ if(oil<seenOil&&!level&&guard)exposed=15
  seenOil=oil
- if(exposed>0){exposed=hidden||level||!night?0:exposed-dt;if(exposed>0&&guard){guard.last={x:P.x,z:P.z};chase=Math.max(chase,.5)}}
- if(!oil&&!over&&!ending){over=true;clearSave();panel('마지막 등불','마지막 심지가 타들어 갔다. 여관 문이 닫히고, 나는 물안개 밖으로 밀려났다.',[['처음부터',()=>{clearSave();location.reload()}]])}
+ if(exposed>0){exposed=hidden||level?0:exposed-dt;if(exposed>0&&guard){guard.last={x:P.x,z:P.z};chase=Math.max(chase,.5)}}
+ if(over&&!overShown){overShown=true;panel('마지막 등불','마지막 심지가 타들어 갔다. 여관 문이 닫히고, 나는 물안개 밖으로 밀려났다.',[['처음부터',()=>{clearSave();location.reload()}]])}
 }
 const slot=()=>Math.floor(dayClock/(DAY/3))%3
 function held(t){return t.key==='Mu'?!tea:(t.key==='Yeon'||t.key==='Dan')?!notes.has('연과 단'):false}
 function standAt(x,z){if(!blocked(x,z,.3))return {x,z};let c=Math.atan2(-x,-z);for(let r=.4;r<=1.6;r+=.2)for(let i=0;i<16;i++){let a=c+(i%2?1:-1)*Math.ceil(i/2)*Math.PI/8,u=x+r*Math.sin(a),v=z+r*Math.cos(a);if(!blocked(u,v,.3))return {x:u,z:v}}return null}   // 소품 바로 옆, 방 가운데 쪽부터 찾는다
 function daySpot(t){if(level||night||held(t))return null;let q=plan[t.key]?.[slot()];if(!q)return null;let k=t.key+slot();return (t.spots||={})[k]===undefined?(t.spots[k]=standAt(...q)):t.spots[k]}
 function routine(t,dt){
- let path=rounds[t.key];if(!path||level||night||hidden)return
+ let path=rounds[t.key];if(!path||level||night||hidden||(t===guard&&exposed>0))return
  let [a,b,c,d]=path
  t.walk=false
  let busy=dist(t.x,t.z)<2.6||exchange>0||serveTime>0
@@ -575,9 +576,9 @@ function update(dt){
  if(water)water.position.y+=Math.sin(clock*2)*.0004*dt*60
  if(gate&&notes.has('서쪽 손잡이'))gate.position.y=Math.min(4,gate.position.y+dt*2)
  exposure(dt)
- if(!level&&night){
+ if(!level&&(night||exposed>0)){
  let g=guard
- if(patrol(g,dt,moving,crouch,run)){g.next=null;g.last=null;P.set(0,1.55,7);g.x=0;g.z=-5;grace=5;chase=alarm=0;exposed=0;oil=Math.max(0,oil-1);seenOil=oil;panel('현관','“밤에 나다니지 말랬지.”\n수첩은 그대로다.')}
+ if(patrol(g,dt,moving,crouch,run)){g.next=null;g.last=null;P.set(0,1.55,7);g.x=0;g.z=-5;grace=5;chase=alarm=0;exposed=0;oil=Math.max(0,oil-1);seenOil=oil;panel('현관',(night?'“밤에 나다니지 말랬지.”':'“수상한 일손이군. 여기서 기다려.”')+'\n수첩은 그대로다.')}
  }
  near=null;let best=9
  for(let t of targets){
