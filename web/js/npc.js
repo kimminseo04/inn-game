@@ -48,12 +48,13 @@ export class Npc {
   step(dir, v, dt) {
     const p = this.root.position, w = this.g.world;
     const nx = p.x + dir.x * v * dt, nz = p.z + dir.z * v * dt;
+    const x0 = p.x, z0 = p.z;
     const pl = this.g.player.pos, near = (x, z) => Math.abs(pl.y - p.y) < 1.5 && Math.hypot(x - pl.x, z - pl.z) < .62 && Math.hypot(x - pl.x, z - pl.z) < Math.hypot(p.x - pl.x, p.z - pl.z);
     if (!w.blocked(nx, p.z, .25, p.y, p.y + 1.4, .4) && !near(nx, p.z)) p.x = nx;
     if (!w.blocked(p.x, nz, .25, p.y, p.y + 1.4, .4) && !near(p.x, nz)) p.z = nz;
     const gr = w.groundAt(p.x, p.z, .2, p.y, .4);
     if (gr > -1e9 && !this.bath) p.y = gr;
-    return true;
+    return Math.hypot(p.x - x0, p.z - z0);                 // 실제로 간 거리 (막히면 0)
   }
   update(dt) {
     this.mixer.update(dt * (this.cur === 'Walk' ? Math.max(.35, this.speed / this.walkV) : this.cur === 'Run' ? Math.max(.6, this.speed / this.runV) : 1));
@@ -118,7 +119,8 @@ export class Npc {
     const target = see ? q : (this.lastSeen || p);
     const dir = target.clone().sub(p); dir.y = 0;
     const v = see && this.alert > .6 ? 2.5 : 1.2;            // 주인공 걷기 2.1, 뛰기 4.2
-    if (dir.length() > .3) { dir.normalize(); this.step(dir, v, dt); this.face(dir, 6, dt); this.speed = v; }
+    // 벽에 막히면 실제 움직인 만큼만 걷기·뛰기 재생 (제자리 달리기·발 미끄러짐 방지)
+    if (dir.length() > .3) { dir.normalize(); const d = this.step(dir, v, dt); this.face(dir, 6, dt); this.speed = dt > 0 ? Math.min(v, d / dt) : 0; }
     else if (!see) { this.root.rotation.y += 1.57 * dt; this.speed = 0; }   // 두리번거린다
     if (dist < .85 && see) { g.caught(); this.alert = 0; this.search = 0; }
     return true;

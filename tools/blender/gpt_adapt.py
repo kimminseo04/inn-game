@@ -206,17 +206,20 @@ def stride_speed(arm, clip, n):
             bpy.context.scene.frame_set(f)
             pts.append(arm.matrix_world @ arm.pose.bones[foot].head)
         zmin = min(p.z for p in pts); seg = []
+        # 반복 경계에 걸친 디딤 구간이 둘로 쪼개지지 않게 가장 높이 든 장면부터 시작해 한 바퀴 돈다
+        k0 = max(range(len(pts) - 1), key=lambda i: pts[i].z); ring = pts[k0:-1] + pts[:k0]
         # 발이 땅에 붙은 구간마다 앞뒤 위치를 직선으로 맞춰 그 기울기(뒤로 가는 속도)를 쓴다
-        for i, p in enumerate(pts + [None]):
-            if p is not None and p.z < zmin + .02: seg.append((i / FPS, p.y)); continue
+        # 디딘 발 = 땅 가까이(3 cm)에서 뒤로(+Y) 가는 장면 (검사 gpt_check.py와 같은 기준)
+        for i, p in enumerate(ring + [None]):
+            if p is not None and i + 1 < len(ring) and p.z < zmin + .03 and ring[i + 1].y > p.y:
+                seg.append((i / FPS, p.y)); continue
             if len(seg) >= 4:
                 t = np.array([x for x, _ in seg]); y = np.array([y for _, y in seg])
                 vs.append(abs(np.polyfit(t, y, 1)[0]))
             seg = []
     arm.animation_data.action = None
     for tr in arm.animation_data.nla_tracks: tr.mute = False
-    vs.sort()
-    return vs[len(vs) // 2] if vs else .8
+    return float(np.median(vs)) if vs else .8
 
 # ---------- 치마·겉옷 가중치 ----------
 def seg_dist(p, a, b):
@@ -229,7 +232,7 @@ def getw(o):
 def putw(o, W, idx):
     for i in idx:
         v = o.data.vertices[i]
-        for ge in list(v.groups): o.vertex_groups[ge.group].remove([i])
+        for gi in [ge.group for ge in v.groups]: o.vertex_groups[gi].remove([i])   # 지우기 전에 번호만 모아 둔다
         tot = sum(W[i].values()) or 1
         for nm, w in W[i].items():
             if w / tot > 1e-3:
@@ -274,10 +277,12 @@ def fix_weights(o, arm, k=.5, half=.10):
     cx = (B('Thigh.L').x + B('Thigh.R').x) / 2
     mw = o.matrix_world; P = [mw @ v.co for v in o.data.vertices]; W = getw(o); idx = []
     # 다리 축에서 떨어진 자락(앞·뒤·옆)은 정강이를 따라가지 않는다: 정강이·발 가중치를 같은 쪽 허벅지로 (8→13 cm 사이 서서히)
-    # 바지(발목까지 내려오는 천 조각)는 넓어도 정강이를 따라가야 하므로 뺀다: 이어진 조각의 가장 낮은 곳이 발목 위 12 cm보다 높아야 자락
+    # 바지·각반은 넓어도 정강이를 따라가야 하므로 뺀다: 이어진 천 조각 중 무릎 아래에서 다리 축 7.5 cm 안에 닿는 곳이 있으면 바지
+    kz = min(B('Shin.L').z, B('Shin.R').z) - .05
     skirt_v = set()
     for isl in vislands(o.data):
-        if min(P[i].z for i in isl) > fz + .12: skirt_v.update(isl)
+        if not any(P[i].z < kz and min(seg_dist(P[i], *legs['L']), seg_dist(P[i], *legs['R'])) < .075 for i in isl):
+            skirt_v.update(isl)
     for i, p in enumerate(P):
         if not (fz < p.z < pz) or i not in skirt_v: continue
         for sd in 'LR':

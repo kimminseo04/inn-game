@@ -250,6 +250,8 @@ function available(t) {
   return (!t.nightOnly || isNight()) && (!t.minStage || game.case.stage() >= t.minStage);
 }
 
+// 대화 거리는 NPC의 지금 위치로 잰다 (움직이는 소리 등, GPT 검토 #6)
+function talkDist(t) { const p = t.npc ? t.npc.root.position : t.pos; return Math.hypot(player.pos.x - p.x, player.pos.z - p.z); }
 function findFocus() {
   const fwd = new THREE.Vector3(); camera.getWorldDirection(fwd);
   let best = null, bestScore = -3;
@@ -373,7 +375,7 @@ addEventListener('keydown', e => {
   if (k === 'KeyC' && ui.book) compare();
   if (k === 'Space') offer();
   if (k === 'KeyQ') accuse();
-  if (k === 'Enter') { if (ui.inInterlude) ui.closeInterlude(); else submit(); }
+  if (k === 'Enter') { if (ui.inInterlude) { ui.closeInterlude(); if (game.talking) { game.talking.idx = -1; game.talking = null; } /* 막간 닫으면 대화도 끝 (GPT 검토 #5) */ } else submit(); }
   if (k === 'KeyG') greet();
   if (k === 'KeyN') skipTime();
   if (k === 'KeyR' && (game.case.finished() || ui.done)) location.reload();
@@ -457,7 +459,7 @@ function frame(now) {
   // 숨었던 곳 = 다시 시작할 곳
   if (player.crouch && game.hiddenAt(player.pos)) safe.copy(player.pos);
   if (!game.talking) { focus = findFocus(); ui.prompt(focus ? focus.name : ''); }
-  else if (!available(game.talking) || Math.hypot(player.pos.x - game.talking.pos.x, player.pos.z - game.talking.pos.z) > RANGE + 1.5) { game.talking.idx = -1; game.talking = null; ui.clearSub(); }
+  else if (!available(game.talking) || talkDist(game.talking) > RANGE + 1.5) { game.talking.idx = -1; game.talking = null; ui.clearSub(); }
   ui.tick(dt);
   if (useAO) composer.render(); else renderer.render(scene, camera);
   slow = dt > .045 ? slow + dt : Math.max(0, slow - dt);
