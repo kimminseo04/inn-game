@@ -9,7 +9,7 @@ const steps = [
  ['서쪽 손잡이'],['소리'],['서쪽 손잡이'],['귀환선',[0]]];
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'] });
-  const p = await b.newPage({ viewport: { width: 480, height: 270 } });
+  const p = await b.newPage({ viewport: { width: 960, height: 540 } });
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   const T = f => p.evaluate(f);
   const st = () => T(() => window.__t.st());
@@ -37,8 +37,9 @@ const steps = [
       ok = true;
     }
     const s = await st();
-    console.log('STEP', n, id, ok ? 'ok' : 'FAIL', JSON.stringify({ lv: s.level, night: s.night, oil: s.oil, tea: s.tea, hid: s.hidden, end: s.ending, h1: s.h1 }));
+    console.log('STEP', n, id, ok ? 'ok' : 'FAIL', JSON.stringify({ notes: s.notes.length, lv: s.level, night: s.night, oil: s.oil, tea: s.tea, hid: s.hidden, end: s.ending, h1: s.h1 }));
     if (s.ending) break;
+    if (n === 42) { await p.keyboard.press('j'); await p.waitForTimeout(500); const j = await st(); console.log('수첩', j.h1, j.notes.join(',')); await p.screenshot({ path: '/home/user/test/notebook.png' }); await closeAll(); }
   }
   await p.screenshot({ path: '/home/user/test/full_end.png' });
   console.log('ending', (await st()).ending, 'caught', caught, 'errors', errs.length, errs.slice(0, 3).join(' | '));
