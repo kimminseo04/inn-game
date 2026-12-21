@@ -35,10 +35,10 @@ function panel(title,msg,choices=[['계속',close]]){
 // 저장·이어하기 (Claude): 장소·밤낮·수첩·찻잔·등불·빗장만 저장한다. 위치는 저장하지 않고 장소 시작점에서 이어간다. 엔딩에 닿으면 지운다.
 const SAVE='inn042-save-v1',store=(()=>{try{localStorage.setItem(SAVE+'-t','1');localStorage.removeItem(SAVE+'-t');return localStorage}catch{return null}})()
 let booted=false
-function save(){if(!store||!booted)return;try{if(ending){store.removeItem(SAVE);return}store.setItem(SAVE,JSON.stringify({level,night,notes:[...notes],tea:tea===2?1:tea,oil,unlocked}))}catch{}}
+function save(){if(!store||!booted)return;try{if(ending||over){store.removeItem(SAVE);return}store.setItem(SAVE,JSON.stringify({level,night,notes:[...notes],tea:tea===2?1:tea,oil,unlocked}))}catch{}}
 function saved(){try{let d=JSON.parse(store?.getItem(SAVE)||'null');return d&&Number.isInteger(d.level)&&d.level>=0&&d.level<places.length&&Array.isArray(d.notes)&&d.notes.every(n=>Array.isArray(n)&&n.length===2&&typeof n[0]==='string'&&typeof n[1]==='string')&&typeof d.night==='boolean'&&typeof d.unlocked==='boolean'&&Number.isInteger(d.tea)&&d.tea>=0&&d.tea<=3&&Number.isInteger(d.oil)&&d.oil>=0&&d.oil<=3?d:null}catch{return null}}
 function clearSave(){try{store?.removeItem(SAVE)}catch{}}
-function restore(d){level=d.level;night=!!d.night;notes.clear();for(let [k,v] of d.notes)notes.set(k,v);tea=d.tea|0;oil=d.oil??3;unlocked=!!d.unlocked;serveTime=0;hidden=false;build()}
+function restore(d){level=d.level;night=!!d.night;notes.clear();for(let [k,v] of d.notes)notes.set(k,v);tea=d.tea|0;oil=d.oil??3;unlocked=!!d.unlocked;seenOil=oil;serveTime=0;hidden=false;build()}
 const places=['천등여관','마지막 나루','목소리 장터','수몰 마을','종루','귀환 수문']
 const notes=new Map()
 let tea=0,serveTime=0,oil=3,ending=false,unlocked=false
@@ -497,6 +497,15 @@ const rounds={Mu:[-6,-5,-4.45,-5],Yeon:[-2,3,-1.45,3],Dan:[5,4,6.36,2],Yun:[0,-4
 const DAY=600,slots=['아침','점심','저녁'],plan={
  Yeon:[[-2,3],[-2,3],[-3,-2]],Dan:[[-4.38,-2.87],[5,4],[5,4]],Mu:[[-6,-5],[-3.8,-8],[-6,-5]],Yun:[[0,-4],[0,0],[0,3.5]]}
 let dayClock=0
+// 들켰을 때 추격 (Claude, Gemini 규칙 PR #35 7909116726): 밤 여관에서 틀린 답을 하면 정체가 드러나 윤이 15초 동안 내 위치를 알고 쫓는다.
+// 숨으면 풀린다. 1~5단계에는 추격자가 없다. 등불이 0이 되면 여관 밖으로 밀려나며 끝난다.
+let exposed=0,seenOil=3,over=false
+function exposure(dt){
+ if(oil<seenOil&&!level&&night&&guard)exposed=15
+ seenOil=oil
+ if(exposed>0){exposed=hidden||level||!night?0:exposed-dt;if(exposed>0&&guard){guard.last={x:P.x,z:P.z};chase=Math.max(chase,.5)}}
+ if(!oil&&!over&&!ending){over=true;clearSave();panel('마지막 등불','마지막 심지가 타들어 갔다. 여관 문이 닫히고, 나는 물안개 밖으로 밀려났다.',[['처음부터',()=>{clearSave();location.reload()}]])}
+}
 const slot=()=>Math.floor(dayClock/(DAY/3))%3
 function held(t){return t.key==='Mu'?!tea:(t.key==='Yeon'||t.key==='Dan')?!notes.has('연과 단'):false}
 function standAt(x,z){if(!blocked(x,z,.3))return {x,z};let c=Math.atan2(-x,-z);for(let r=.4;r<=1.6;r+=.2)for(let i=0;i<16;i++){let a=c+(i%2?1:-1)*Math.ceil(i/2)*Math.PI/8,u=x+r*Math.sin(a),v=z+r*Math.cos(a);if(!blocked(u,v,.3))return {x:u,z:v}}return null}   // 소품 바로 옆, 방 가운데 쪽부터 찾는다
@@ -559,9 +568,10 @@ function update(dt){
  cam.rotation.set(pitch,yaw,0,'YXZ')
  if(water)water.position.y+=Math.sin(clock*2)*.0004*dt*60
  if(gate&&notes.has('서쪽 손잡이'))gate.position.y=Math.min(4,gate.position.y+dt*2)
+ exposure(dt)
  if(!level&&night){
  let g=guard
- if(patrol(g,dt,moving,crouch,run)){g.next=null;g.last=null;P.set(0,1.55,7);g.x=0;g.z=-5;grace=5;chase=alarm=0;oil=Math.max(0,oil-1);panel('현관','“밤에 나다니지 말랬지.”\n수첩은 그대로다.')}
+ if(patrol(g,dt,moving,crouch,run)){g.next=null;g.last=null;P.set(0,1.55,7);g.x=0;g.z=-5;grace=5;chase=alarm=0;exposed=0;oil=Math.max(0,oil-1);seenOil=oil;panel('현관','“밤에 나다니지 말랬지.”\n수첩은 그대로다.')}
  }
  near=null;let best=9
  for(let t of targets){
