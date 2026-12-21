@@ -156,6 +156,9 @@ for (let i = 0; i < 48; i++) {
   const [px, pz] = pools[i % 4]; s.userData = { px, pz, t: Math.random() * 6, r: .2 + Math.random() * 1.5, a: Math.random() * 6.28 };
   scene.add(s); puffs.push(s);
 }
+// 김(스프라이트)이 그림자 효과(GTAO)의 깊이·법선 그리기에 들어가면 값이 깨져 검은 네모로 보인다 → 그 단계에서만 숨긴다
+{ const aoRender = ao.render.bind(ao);
+  ao.render = (...a) => { const v = puffs.map(s => s.visible); puffs.forEach(s => { s.visible = false; }); aoRender(...a); puffs.forEach((s, i) => { s.visible = v[i]; }); }; }
 function steamPuffs(dt) {
   const near = player.pos.y < 2 && player.pos.z < -8;   // 욕탕 근처에서만 그린다 (성능)
   for (const s of puffs) {
