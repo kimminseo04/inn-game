@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>천등여관 • 일곱 번째 밤</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080f14;color:#fff2d8;font:17px/1.75 "Malgun Gothic",sans-serif;word-break:keep-all}button{color:inherit;font:inherit;cursor:pointer;border:1px solid #d8b67b66;background:#0d171ded;padding:.48em 1em;border-radius:3px}button:hover,button:focus-visible,.on{background:#efce93;color:#1e1915}button:disabled{opacity:.45;cursor:default}main{max-width:1440px;margin:auto}#view{position:relative;aspect-ratio:16/9;overflow:hidden;background-image:url('inn.png');background-size:200.6% 200.6%;isolation:isolate}#view:before,#view:after{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1}#view:before{background:linear-gradient(#050b14b0,transparent 21%,transparent 67%,#080f14)}#view:after{background:radial-gradient(ellipse at 35% 72%,#ffe6b215,transparent 44%);animation:fade 6s infinite alternate}@keyframes fade{to{transform:translateX(20%);opacity:.2}}header,nav,.row{display:flex;align-items:center;flex-wrap:wrap;gap:9px}header{padding:2% 3%;justify-content:space-between}small,header,nav{font-size:14px;letter-spacing:2px;color:#e4c690}h1,h2,h3,p{margin:.4em 0}h1,h2,h3,.story{font-family:Batang,"Noto Serif KR",serif;font-weight:400}h1{font-size:clamp(40px,6.8vw,105px);letter-spacing:.17em;line-height:1.15}h2{font-size:1.6em}#welcome{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:6%;background:linear-gradient(90deg,#030912ec,transparent 87%);text-shadow:0 3px 10px #000}#welcome button{margin-top:3%}.pin{position:absolute;transform:translate(-50%,-50%);font-size:clamp(12px,1.15vw,17px);white-space:nowrap;padding:.35em .7em;border-radius:2em;box-shadow:0 0 20px #ffca7726}.pin:not(:hover):before{content:'✧ ';color:#ffe0a1}.seen{opacity:.79}.pin.seen:before{content:'✓ '}.panel{position:relative;margin:-6% 4% 0;z-index:1;background:linear-gradient(110deg,#12212afb,#0b141d);border-top:1px solid #9c855d;padding:1.3em 2em;box-shadow:0 15px 40px #0005}.story{font-size:1.15em;white-space:pre-line}.gold{background:#ebcc93;color:#1a1914}nav{padding:1.2em 4%;justify-content:center}#case{margin-left:auto}dialog{background:#101d25;color:inherit;border:1px solid #967944;width:min(670px,95vw);max-height:88dvh;padding:1.6em}dialog::backdrop{background:#01070ac9}dialog button{margin:.25em 0}details{border-bottom:1px solid #92866e55;padding:.55em 0}summary{cursor:pointer;color:#f1d59f}#close{float:right}.opts button{display:block;text-align:left;width:100%}.muted{color:#adc0cb;font-size:.87em}#msg{color:#ffce88}hr{border:0;border-top:1px solid #886e4966}#actions{margin-top:1em}footer{text-align:center;font-size:12px;color:#86969c;letter-spacing:2px;padding:.5em}
+@media(min-aspect-ratio:16/10){main{max-width:min(1440px,134vh)}}
+@media(max-width:700px){body{font-size:15px}.panel{margin:0;padding:1em}header{font-size:11px}nav{gap:4px;letter-spacing:0;font-size:13px}button{padding:.5em .65em}#case{margin:0}#welcome{padding:4%}#welcome small{font-size:11px}h1{margin:.2em 0}#welcome p{font-size:13px}.row{gap:5px}.pin{padding:.3em .45em}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<main><div id="view"></div><section id="panel"></section><nav id="nav"></nav><footer id="foot"></footer></main>
+<dialog id="box"><button id="close" onclick="box.close()">닫기 ×</button><article id="inside"></article></dialog>
+<script>
+const el=id=>document.getElementById(id),view=el('view'),panel=el('panel'),nav=el('nav'),box=el('box'),inside=el('inside'),foot=el('foot')
+const B=(label,fn,c='')=>'<button class="'+c+'" onclick="'+fn+'">'+label+'</button>'
+let ctx,gain,sound=false
+function audio(){try{if(!ctx){ctx=new AudioContext();gain=ctx.createGain();gain.gain.value=0;gain.connect(ctx.destination);let b=ctx.createBuffer(1,ctx.sampleRate*4,ctx.sampleRate),d=b.getChannelData(0);for(let i=1;i<d.length;i++)d[i]=d[i-1]*.966+(Math.random()-.5)*.07;let rain=ctx.createBufferSource();rain.buffer=b;rain.loop=true;rain.connect(gain);rain.start()}ctx.resume();sound=!sound;gain.gain.setTargetAtTime(sound?.38:0,ctx.currentTime,.15);chime();el('snd').textContent=sound?'소리 끄기':'소리 켜기'}catch{el('snd').textContent='소리 미지원'}}
+function chime(n=0){if(!sound)return;[440,660,885].forEach((f,i)=>{let o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+i*.13;o.frequency.value=f*Math.pow(2,n/12);o.connect(g);g.connect(gain);g.gain.setValueAtTime(.09,t);g.gain.exponentialRampToValueAtTime(.0001,t+2);o.start(t);o.stop(t+2.1)})}
+const rooms=['선착장','접객실','대온천','7호실']
+const desc=['이름이 떠오르지 않는다. 주머니에서 물이 뚝뚝 떨어진다. 나를 데려온 배는 사라졌다.','접수대 뒤에는 사람이 없다. 젖은 발자국이 장부 앞에서 끊긴다.','물결이 천장을 비추는데, 내 모습만 한 박자 늦다.','누군가 다녀간 자리. 젖은 이불 위에 내 손만 한 자국이 남았다.']
+const clues=[
+[0,25,65,'승선표','도착이 아닌 출항','내 주머니의 표에는 「여관 → 저편」이라고 적혀 있다. 출항은 새벽 네 시. 뒷면에는 “물에 비춰야 제대로 읽힌다”는 메모가 있다.'],
+[0,58,78,'내 손목','초승달 흉터','오른쪽 손목에 초승달 모양 화상 자국이 있다. 한쪽 끝이 별처럼 갈라졌다. 소매에는 붉은 실 한 올이 붙어 있다.'],
+[0,79,47,'선착장 등','뱃사공의 당부','“칠기함을 열려거든 기억을 맡긴 순서로 세 소리를 돌려다오.” 아래에는 물결, 방울, 나무가 새겨져 있다. 그림의 순서는 닳아서 알 수 없다.'],
+[1,30,48,'행상의 영혼','장사꾼의 초상','“일곱 밤 내내 그 손님을 봤지. 마지막 밤엔 병을 쥐고 있었소. 그다음은 문이 닫혀 못 봤고.”\n초상 뒷면에는 ‘7호 손님’. 그림 속 오른 손목에 끝이 별처럼 갈라진 달이 있다.'],
+[1,83,63,'숙박 장부','같은 방, 일곱 밤','7호실 · 윤슬. 지난 엿새는 ‘대리 보관’, 오늘만 ‘직접 봉인’. 오늘 칸에는 은빛 지문이 찍혀 있다. 아래에 작은 글씨가 보인다. “종을 치기 전에는 봉인수를 뜰 수 없다.”'],
+[1,54,63,'청동 종','빈 복도의 종소리','종을 건드리자 프런트 아래에서 나무패 하나가 떨어진다. 「七」. 패에는 줄이 세 개 달려 있다. 온천에 사는 수달이 매일 이 줄을 엮는다고 한다.'],
+[2,18,64,'수달 요괴','젖은 이불','“7호 손님은 제 친구예요. 오늘은 제가 이불을 걷기 전에 벌써 병을 안고 있었어요. 물을 길은 건 제가 아니라 저쪽 언니예요.”\n수달이 내 젖은 소매에 코를 대더니 고개를 갸웃한다.'],
+[2,84,46,'물의 정령','미지근한 봉인수','“내가 물을 길었지. 종이 울린 뒤에야 바가지로 첫 물을 떴어. 마개를 덮은 손이 따뜻했어. 하지만 누구 손인지는 몰라.”'],
+[2,50,76,'수면','물에 떠오른 인장','승선표를 물에 대자 은빛 글씨가 떠오른다. 「윤슬 · 7호」. 손목에 비친 흉터가 초상의 모양과 포개진다. 내 엄지에서 장부에 찍힌 것과 똑같이 한 줄 끊어진 지문이 빛난다.'],
+[3,81,66,'젖은 이불','붉은 실','베개 밑을 더듬자 붉은 실이 풀린다. 내 소매의 올과 잘린 끝이 맞는다. 침대 밑에는 작은 나무 도장이 있다. “마개를 닫고 마지막에 나무 도장을 누를 것.”'],
+[3,26,52,'기억 등불','등불의 계약','“대리 보관은 목소리를 남길 수 없다. 직접 봉인한 병은 목소리를 간직한다. 새벽에 병을 열면 맡긴 이름과 그에 얽힌 기억은 돌아오고, 그 이름으로 이곳을 다시 찾을 수 없다.”'],
+[3,49,72,'칠기함','세 소리의 자물쇠','나무패가 꼭 들어맞는다. 세 개의 홈에 귀를 대자 종, 물, 나무 소리가 난다. 장부와 정령의 증언, 이불 밑 도장으로 순서를 맞춰야 한다.']]
+let s,saveOK=true,seq=[],pick=[],last=-1
+const key='innGame.night7.v1'
+function save(){try{localStorage.setItem(key,JSON.stringify(s))}catch{saveOK=false}}
+function start(){s={room:0,found:[],phase:0,extra:[],ending:0};last=-1;save();render()}
+function cover(){if(sound)audio();panel.className='';let old;try{old=JSON.parse(localStorage.getItem(key))}catch{}s=old;view.style.backgroundPosition='0 0';view.innerHTML='<div id="welcome"><small>제 一 장　 /　 일곱 번째 밤</small><h1>천등여관</h1><p class="story">여기 처음 오신 거죠?　… 어제도 그렇게 말씀하셨어요.</p><div class="row">'+(old?B('이어서 조사하기','render()','gold'):'')+B(old?'처음부터':'문을 두드린다',old?'resetAsk()':'start()',old?'':'gold')+'</div></div>';panel.innerHTML=nav.innerHTML='';foot.textContent='천등여관　 •　 미스터리 어드벤처　 /　 플레이 검토판'}
+function resetAsk(){popup('처음부터 시작할까요?','이 브라우저에 저장한 진행 상황이 초기화됩니다.<br>'+B('새로 시작','box.close();start()'))}
+const has=i=>s.found.includes(i)
+function popup(t,body){inside.innerHTML='<h2>'+t+'</h2>'+body;if(!box.open)box.showModal();box.scrollTop=0}
+function move(i){if(i===3&&!has(5))return popup('문이 잠겨 있다','접객실의 종 아래에 무언가 걸려 있다.');s.room=i;last=-1;render();chime(i)}
+function objective(){return ['7호실 손님의 신원을 밝혀라','칠기함의 세 소리를 맞춰라','봉인한 사람과 그 의사를 밝혀라','날이 밝기 전에 병의 운명을 정하라'][s.phase]}
+function render(){save();if(s.ending)return finish(s.ending);let r=s.room;view.style.backgroundPosition=(r%2?'100%':'0')+' '+(r>1?'100%':'0');view.innerHTML='<header><span>天燈旅館　 /　'+rooms[r]+'</span><div class="row"><button id="snd" onclick="audio()">'+(sound?'소리 끄기':'소리 켜기')+'</button>'+B('도움','help()')+'</div></header>'+clues.map(([a,x,y,t],i)=>a!==r?'':'<button class="pin '+(has(i)?'seen':'')+'" style="left:'+x+'%;top:'+y+'%" onclick="see('+i+')">'+t+'</button>').join('')
+panel.className='panel';panel.innerHTML='<small>조사 '+s.found.length+'/12　 ·　'+objective()+'</small><p class="story">'+desc[r]+'</p><div id="actions" class="row">'+B('조사 수첩','book()')+B(['신원 추리','칠기함 열기','봉인 추리','마지막 선택'][s.phase],'advance()','gold')+'</div>';nav.innerHTML=rooms.map((t,i)=>B(t+(i===3&&!has(5)?' ◇':''),'move('+i+')',r===i?'on':'')).join('');foot.textContent=saveOK?'표시를 눌러 조사　 ·　 장소를 옮겨도 단서는 유지됩니다　 ·　 이 기기에 자동 저장':'저장 불가 · 현재 창을 유지하세요';nav.innerHTML+=B('처음 화면','cover()')}
+
+const follow={3:[8,'승선표를 보여준다','“윤슬이 맞구먼. 여섯 번은 내가 대신 맡겼소. 오늘은 내게 그리지 말아 달라 했지. 그래서 마지막 그림은 어젯밤 거요.”'],6:[9,'붉은 실을 보여준다','“제가 묶어 드렸어요. 혹시 이름을 잊어도 돌아올 길은 찾으시라고요. 그 실을 쥔 채로 병을 열면… 저도 같이 건너갈 수 있을까요?”'],7:[10,'등불의 계약을 묻는다','“이름을 돌려받은 산 사람은 여관으로 돌아올 수 없어. 그러나 누군가 네 이름을 불러 준다면 물결을 따라 목소리는 닿겠지.”']}
+function see(i){
+if(i===8&&(!has(0)||!has(1)||!has(3)||!has(4)))return popup('일렁이는 수면','손에 쥔 표와 손목을 그림에 대조할 수 있다. 선착장의 소지품과 접객실의 행상과 장부를 먼저 살펴보자.')
+if(!has(i)){s.found.push(i);chime(i%5)}last=i;render();let c=clues[i],f=follow[i]
+el('panel').innerHTML='<small>'+rooms[c[0]]+'　/　'+c[4]+'</small><p class="story">'+c[5]+'</p><div class="row">'+(f&&has(f[0])?B(f[1],'talk('+i+')','gold'):'')+(i===11?B('자물쇠 조사','advance()'):'')+B('수첩','book()')+B('조사 계속','render()')+'</div>'}
+function talk(i){if(!s.extra.includes(i))s.extra.push(i);save();popup(clues[i][3],'<p class="story">'+follow[i][2]+'</p>'+B('기록하기','box.close();render()'))}
+function book(){popup('조사 수첩','<p class="muted">'+objective()+' · 추가 증언 '+s.extra.length+'/3</p>'+clues.map((c,i)=>has(i)?'<details><summary>'+rooms[c[0]]+'　·　'+c[4]+'</summary>'+c[5]+(s.extra.includes(i)?'<hr>'+follow[i][2]:follow[i]&&has(follow[i][0])?'<p>다시 찾아가 물어볼 것이 있다.</p>':'')+'</details>':'<p class="muted">'+rooms[c[0]]+'　·　미조사</p>').join('')+(s.phase>=2?'<hr>'+voice:'')+B('추리하기','advance()'))}
+function help(){popup('조사 방법','<p>장면 속 ✧ 표시를 누르면 증거가 수첩에 남습니다. 아래 장소 이름으로 이동하세요. ✓ 표시를 다시 누르면 새 증거에 관해 물을 수도 있습니다.</p><p>추리할 때는 증거 두 개를 연결하세요. 틀려도 단서를 잃지 않습니다.</p>'+B('지금 필요한 힌트','hint()')+B('수첩 보기','book()'))}
+function hint(){let sets=[[0,1,3,4,8],[5,7,9,11],[6,10,2],[]],i=sets[s.phase].find(k=>!has(k));popup('등불 속 목소리',i!==undefined?rooms[clues[i][0]]+'에서 「'+clues[i][3]+'」 표시를 조사해 보세요.':['초상의 주인이 어느 방 손님인지, 표의 이름이 실제 내 것인지 대조하세요.','종이 울린 뒤 첫 물을 뜹니다. 나무 도장은 맨 마지막입니다.','단순히 병을 만졌다는 사실보다 본인의 의사가 남는 조건에 주목하세요.','수달과 다시 이야기한 뒤 병을 열면 다른 작별 인사를 들을 수 있습니다.'][s.phase])}
+const voice='병 속 녹음　·　“나는 윤슬. 내 뜻으로 오늘 밤 내 이름을 맡긴다. 이 약속을 기억하면 또 배를 놓칠 테니까. 내가 없어도 그 아이가 혼자 기다리지 않도록, 누가 저녁마다 종을 울려 줘.”'
+function advance(){pick=[];seq=[];let need=[[0,1,3,4,8],[5,7,9,11],[6,10,2],[]][s.phase].filter(i=>!has(i));if(need.length)return popup('아직 빈칸이 있다','다음 장소에서 더 조사할 수 있다.<p>'+[...new Set(need.map(i=>rooms[clues[i][0]]))].join(' · ')+'</p>'+B('힌트','hint()')+B('조사로 돌아간다','box.close();render()'))
+if(s.phase===1){if(s.room!==3){box.close();move(3)}return lock()}
+if(s.phase===3)return choice()
+evidence()}
+function evidence(msg=''){let a=s.phase===0;let opts=a?[1,3,0,8,4]:[7,10,6,12,9];popup(a?'누가 7호에 묵었을까?':'스스로 맡겼다는 근거는?',(a?'과거 그림 속 손님과 지금 물에 비친 나를 연결할 기록 두 개를 고른다.':voice+'<p>목소리를 남길 수 있는 조건과 실제로 남긴 말을 연결한다.</p>')+'<div class="opts">'+opts.map(i=>B((pick.includes(i)?'◆　':'◇　')+(i===12?'병 속 녹음':clues[i][4]),'selectClue('+i+')',pick.includes(i)?'on':'')).join('')+'</div><p id="msg">'+msg+'</p>'+B('증거 연결','joinClues()','gold')+B('수첩','book()'))}
+function selectClue(i){if(pick.includes(i))pick=pick.filter(k=>k!==i);else{if(pick.length===2)pick.shift();pick.push(i)}evidence()}
+function joinClues(){let a=s.phase===0;if(pick.length!==2)return evidence('두 개를 선택하세요.');if(!(a?[3,8]:[10,12]).every(i=>pick.includes(i)))return evidence(a?'표나 장부는 다른 사람이 들고 갈 수 있다. 그림과 수면을 비교하자.':'따뜻한 손과 젖은 이불은 누가 원했는지 말해 주지 않는다.')
+popup('어떤 결론을 내릴까?','<div class="opts">'+(a?['행상이 윤슬의 표를 훔쳤다','내가 바로 7호실의 윤슬이다','수달이 7호실의 주인이다']:['내가 직접 이름을 맡겼다','정령이 내 이름을 훔쳤다','행상이 오늘도 대신 맡겼다']).map((x,i)=>B(x,'resolveCase('+i+')')).join('')+'</div><p id="msg"></p>')}
+function resolveCase(i){if(i!==(s.phase===0?1:0)){el('msg').textContent='연결한 두 기록에 이 결론을 뒷받침할 근거가 없다.';return}let a=s.phase===0;s.phase+=1;chime(7);render();popup(a?'이름을 찾았다':'일곱 번째 약속',a?'윤슬. 이름을 읽어도 아무 기억이 돌아오지 않는다. 7호실 칠기함에 남은 소리를 찾아야 한다.':'달빛 아래 작은 수달이 선착장을 지키고 있다. 매일 저녁 종을 울려 주겠다는 약속 때문에 나는 엿새 동안 배를 놓쳤다. 오늘은 나 자신에게서 약속을 숨겼다.<p>수달에게 붉은 실을 보여줄 수도 있다.</p>')}
+const sounds=['물','나무','종']
+function lock(msg=''){popup('칠기함의 세 소리','<p>종을 치고, 물을 긷고, 도장을 찍던 밤. 기억을 맡긴 순서를 복원하자.</p>'.replace('종을 치고, 물을 긷고, 도장을 찍던 밤.','나무와 물과 종의 소리가 뒤엉킨다.')+'<h3>'+[0,1,2].map(i=>sounds[seq[i]]||'○').join('　→　')+'</h3>'+sounds.map((x,i)=>B(x,'strike('+i+')')).join(' ')+ '<p id="msg">'+msg+'</p>'+B('초기화','seq=[];lock()')+B('수첩','book()'))}
+function strike(i){chime([2,-4,8][i]);seq.push(i);if(seq.length<3)return lock();if(seq.join('')!=='201'){seq=[];return lock('잠금쇠가 다시 걸렸다. 첫 물을 뜨기 전 무슨 일이 있었지?')}s.phase=2;render();popup('병에 담긴 목소리','<p class="story">'+voice+'</p>'+B('봉인 추리','advance()','gold'))}
+function choice(){popup('첫 배가 떠나기 전','<p>병을 열면 기억을 돌려받고 이곳으로 돌아오지 못한다. 남겨 두면 오늘 밤도 내 이름을 잊는다.</p><p>추가로 들은 증언 '+s.extra.length+'/3</p><div class="opts">'+B('병을 열고 배에 오른다','endGame(1)')+B('병을 맡기고 종을 울린다','endGame(2)')+B('조금 더 둘러본다','box.close()')+'</div>')}
+function endGame(i){box.close();s.ending=i;save();chime(5);finish(i)}
+function finish(i){if(sound){sound=false;gain.gain.setTargetAtTime(0,ctx.currentTime,.25)}view.style.backgroundPosition=i===1?'0 0':'100% 100%';view.innerHTML='<div id="welcome"><small>제 一 장　 /　 결말 '+i+' · 2</small><h1>'+(i===1?'첫 배':'여덟째 밤')+'</h1></div>';panel.className='panel';panel.innerHTML='<p class="story">'+(i===1?'내 이름을 소리 내어 말하자 해가 뜬다. 물 위에서 여관이 지워진다. '+(s.extra.includes(6)?'붉은 실을 당기자 물 건너에서 작은 발이 두 번, 줄을 당겨 온다.':'주머니에 남은 건 풀어진 실 한 올뿐이다.'):'저녁 종을 울려 주자 수달이 안심하고 눈을 감는다. 다시 눈을 뜬 곳은 선착장이다. 손목에는 어제 없던 매듭이 하나 더 있다.\n“여기 처음 오신 거죠?”')+(s.extra.includes(3)?(i===1?' 행상의 마지막 초상 한 장이 소매에서 펼쳐진다. 뒷면에는 ‘오늘 얼굴은 직접 그리시오.’':' 행상이 빈 화첩을 내민다. “오늘은 당신이 직접 그려 보겠소?”'):'')+(s.extra.includes(7)?(i===1?' 물결이 한 박자 늦게 내 이름을 부른다. 그 아이의 목소리다.':' 물결이 내 이름을 불러 준다. 뜻은 몰라도 이상하게 마음이 놓인다.'):'')+'</p><p class="muted">단서 '+s.found.length+'/12 · 추가 증언 '+s.extra.length+'/3</p>'+B('결정 직전으로','s.ending=0;render()','gold')+' '+B('다시 플레이','resetAsk()');nav.innerHTML='';foot.textContent='천등여관　 /　 첫 사건 끝'}
+cover()
+</script></html>
