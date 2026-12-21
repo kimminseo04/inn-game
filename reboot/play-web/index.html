@@ -497,6 +497,12 @@ const rounds={Mu:[-6,-5,-4.45,-5],Yeon:[-2,3,-1.45,3],Dan:[5,4,6.36,2],Yun:[0,-4
 const DAY=600,slots=['아침','점심','저녁'],plan={
  Yeon:[[-2,3],[-2,3],[-3,-2]],Dan:[[-4.38,-2.87],[5,4],[5,4]],Mu:[[-6,-5],[-3.8,-8],[-6,-5]],Yun:[[0,-4],[0,0],[0,3.5]]}
 let dayClock=0
+// 인물별 연기 (Claude, Gemini 표 PR #35 7909192483): GPT 동작의 네 구간(Idle 0~1, Greet 1~3, Alert 3~5, Walk 5.58~6.79초)만 쓰고 빠르기와 대화 구간만 인물마다 다르게 한다.
+// 서 있을 때 Walk를 트는 칸(단·소리 평소)은 제자리걸음이 되어 Idle로 두었다. 걷기 빠르기는 발이 미끄러지므로 GPT 값 그대로.
+const acts={Yeon:[.9,'alert',1],Dan:[1.2,'alert',1.2],Mu:[.6,'alert',.7],Yun:[.8,'greet',.9],Sori:[1.1,'greet',1.1],Guest:[1,'greet',1]},phase={Yeon:0,Dan:1.3,Mu:2.1,Yun:.7,Sori:2.9,Guest:1.8}
+function acting(key,how){let [i,clip,k]=acts[key]||[1,'greet',1],c=clock+(phase[key]||0)
+ if(how==='idle')return .45+.43*Math.sin(c*2*i)
+ return clip==='alert'?3+(c*k)%1.9:1+(c*k)%1.9}
 // 들켰을 때 추격 (Claude, Gemini 규칙 PR #35 7909116726): 밤 여관에서 틀린 답을 하면 정체가 드러나 윤이 15초 동안 내 위치를 알고 쫓는다.
 // 숨으면 풀린다. 1~5단계에는 추격자가 없다. 등불이 0이 되면 여관 밖으로 밀려나며 끝난다.
 let exposed=0,seenOil=3,over=false
@@ -583,7 +589,7 @@ function update(dt){
  let dot=((P.x-t.x)*Math.sin(yaw)+(P.z-t.z)*Math.cos(yaw))/(d||1)
  if(hidden?hidden===t.id:d<2.55&&(dot>.68||d<.75)&&d<best&&visible(t.x,t.z,t.group ? .1 : .72)){near=t;best=d}
  }
- for(let [key,m] of Object.entries(mix))m.setTime((key==='Yun'&&night&&!level)||targets.some(t=>t.key===key&&t.walk)?5.58+clock%1.16:(exchange>0&&key===(exchange>2.5?'Yeon':'Dan'))?1+(5-exchange)%2.5:near?.key===key?1+clock%1.9:.45+.43*Math.sin(clock*2))
+ for(let [key,m] of Object.entries(mix))m.setTime((key==='Yun'&&night&&!level)||targets.some(t=>t.key===key&&t.walk)?5.58+clock%1.16:(exchange>0&&key===(exchange>2.5?'Yeon':'Dan'))?1+(5-exchange)%2.5:near?.key===key?acting(key,'talk'):acting(key,'idle'))
  atmosphere(dt)
  $('aside').textContent=places[level]+'　/　'+(night?'밤':!level?'낮 · '+slots[slot()]:'낮')+'　'+('◆'.repeat(oil)||'◇')+(tea===2?'　·　국화차':'')
  $('#focus').textContent=near?'E　'+(hidden?'나오기':near.id==='단'&&tea===2?'차 건네기':near.id==='찻상'&&tea===1?'차 들기':near.id==='찻상'&&tea===2?'차 내려놓기':near.id):'◇'
