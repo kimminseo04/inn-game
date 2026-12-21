@@ -23,9 +23,9 @@ export class Npc {
     // 키가 천장(4.4m)보다 큰 모델(사계절 정령 약 4.5m)은 2.2m로 맞춘다
     const h = new THREE.Box3().setFromObject(this.root).getSize(new THREE.Vector3()).y;
     if (h > 2.4) this.root.scale.setScalar(2.2 / h);
-    // 발이 미끄러지지 않게: 키에 맞춘 걷기·뛰기 원래 속도 (rig2.py 보폭: 걷기 0.84×키 / 1.1초, 뛰기 1.21×키 / 0.7초)
-    const hh = Math.min(h, 2.2);
-    this.walkV = .84 * hh / 1.1; this.runV = 1.21 * hh / .7;
+    // 발이 미끄러지지 않게: 동작 원래 속도 = 디딘 발이 뒤로 가는 속도 (tools/blender/gpt_adapt.py가 재서 GLB에 넣음)
+    const ud = gltf.scene.userData || {}, k = this.root.scale.x;
+    this.walkV = (ud.walkV || .7) * k; this.runV = (ud.runV || 1.4) * k;
     if (this.bath) this.root.position.y -= .5;
     this.play('Idle');
   }
