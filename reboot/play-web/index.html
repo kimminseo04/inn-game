@@ -390,18 +390,18 @@ function visible(x,z,stop=.05){
  for(let i=.1;i<n-stop;i+=.08)if(blocked(P.x+(x-P.x)*i/n,P.z+(z-P.z)*i/n,0,Math.min(P.y,1.23)))return false
  return true
 }
-function corridor(x,z,a,b){
+function corridor(x,z,a,b,pad=.18){
  const n=Math.ceil(Math.hypot(x-a,z-b)/.09)
- for(let j=1;j<=n;j++)if(blocked(x+(a-x)*j/n,z+(b-z)*j/n,.18))return false
+ for(let j=1;j<=n;j++)if(blocked(x+(a-x)*j/n,z+(b-z)*j/n,pad))return false
  return true
 }
 // A short visibility graph around padded obstacle corners, only when the direct route is blocked.
-function route(g,x,z){
- if(corridor(g.x,g.z,x,z))return {x,z}
+function route(g,x,z,pad=.18){   // pad: Claude가 인물 몸 폭용으로 더함. 기본값이면 GPT 원래 동작과 같다
+ if(corridor(g.x,g.z,x,z,pad))return {x,z}
  const points=[g,{x,z}]
  for(let [a,b,w,d] of solid)for(let i of [-1,1])for(let j of [-1,1]){
- const u=a+i*(w+.29),v=b+j*(d+.29)
- if(!blocked(u,v,.2))points.push({x:u,z:v})
+ const u=a+i*(w+pad+.11),v=b+j*(d+pad+.11)
+ if(!blocked(u,v,pad+.02))points.push({x:u,z:v})
  }
  let cost=points.map(()=>Infinity),done=new Set(),prev=[]
  cost[0]=0
@@ -415,7 +415,7 @@ function route(g,x,z){
  for(let j=1;j<points.length;j++){
  if(done.has(j))continue
  const b=points[j],c=min+Math.hypot(b.x-a.x,b.z-a.z)
- if(c<cost[j]&&corridor(a.x,a.z,b.x,b.z)){cost[j]=c;prev[j]=k}
+ if(c<cost[j]&&corridor(a.x,a.z,b.x,b.z,pad)){cost[j]=c;prev[j]=k}
  }
  }
 }
@@ -515,8 +515,10 @@ function exposure(dt){
 }
 const slot=()=>Math.floor(dayClock/(DAY/3))%3
 function held(t){return t.key==='Mu'?!tea:(t.key==='Yeon'||t.key==='Dan')?!notes.has('연과 단'):false}
-function standAt(x,z){if(!blocked(x,z,.3))return {x,z};let c=Math.atan2(-x,-z);for(let r=.4;r<=1.6;r+=.2)for(let i=0;i<16;i++){let a=c+(i%2?1:-1)*Math.ceil(i/2)*Math.PI/8,u=x+r*Math.sin(a),v=z+r*Math.cos(a);if(!blocked(u,v,.3))return {x:u,z:v}}return null}   // 소품 바로 옆, 방 가운데 쪽부터 찾는다
-function daySpot(t){if(level||night||held(t))return null;let q=plan[t.key]?.[slot()];if(!q)return null;let k=t.key+slot();return (t.spots||={})[k]===undefined?(t.spots[k]=standAt(...q)):t.spots[k]}
+function standAt(x,z,pad=.3){if(!blocked(x,z,pad))return {x,z};let c=Math.atan2(-x,-z);for(let r=.4;r<=1.6;r+=.2)for(let i=0;i<16;i++){let a=c+(i%2?1:-1)*Math.ceil(i/2)*Math.PI/8,u=x+r*Math.sin(a),v=z+r*Math.cos(a);if(!blocked(u,v,pad))return {x:u,z:v}}return null}   // 소품 바로 옆, 방 가운데 쪽부터 찾는다
+function daySpot(t){if(level||night||held(t))return null;let q=plan[t.key]?.[slot()];if(!q)return null;let k=t.key+slot();return (t.spots||={})[k]===undefined?(t.spots[k]=standAt(...q,body(t)+.04)??standAt(...q)):t.spots[k]}
+// 몸 폭 (Claude): 옷·소매까지 포함한 인물의 가로 반지름. 일과 자리와 걷는 길이 이만큼 가구에서 떨어지게 한다 (무의 소매가 기둥에 들어가던 것 고침)
+function body(t){if(t.rad)return t.rad;let v=new T.Vector3(),r=.3;t.group.updateMatrixWorld(true);t.group.traverse(m=>{if(!m.isSkinnedMesh)return;let a=m.geometry.attributes.position;for(let i=0;i<a.count;i+=4){m.getVertexPosition(i,v);v.applyMatrix4(m.matrixWorld);r=Math.max(r,Math.hypot(v.x-t.group.position.x,v.z-t.group.position.z))}});return t.rad=r}
 function routine(t,dt){
  let path=rounds[t.key];if(t===guard&&exposed>0&&!level&&!night){t.walk=true;return}   // 낮 추격 중엔 patrol이 옮기므로 걷기 동작만 켠다 (Codex 검토)
  if(!path||level||night||hidden)return
@@ -527,7 +529,7 @@ function routine(t,dt){
  let spot=daySpot(t)
  if(spot){                                   // 일과 자리로 걸어간다 (막히면 GPT의 route로 돌아감)
   if(Math.hypot(spot.x-t.x,spot.z-t.z)<.06)return
-  if(!t.next||Math.hypot(t.next.x-t.x,t.next.z-t.z)<.06||(t.cool=(t.cool||0)-dt)<=0){t.next=route(t,spot.x,spot.z);t.cool=.5}
+  if(!t.next||Math.hypot(t.next.x-t.x,t.next.z-t.z)<.06||(t.cool=(t.cool||0)-dt)<=0){t.next=route(t,spot.x,spot.z,body(t)+.02)||route(t,spot.x,spot.z);t.cool=.5}
   if(!t.next)return
   let ex=t.next.x-t.x,ez=t.next.z-t.z,m=Math.hypot(ex,ez),f=Math.min(1,.85*dt/m),x=t.x+ex*f,z=t.z+ez*f
   if(dist(x,z)<.8)return
