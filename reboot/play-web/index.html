@@ -518,7 +518,8 @@ function held(t){return t.key==='Mu'?!tea:(t.key==='Yeon'||t.key==='Dan')?!notes
 function standAt(x,z){if(!blocked(x,z,.3))return {x,z};let c=Math.atan2(-x,-z);for(let r=.4;r<=1.6;r+=.2)for(let i=0;i<16;i++){let a=c+(i%2?1:-1)*Math.ceil(i/2)*Math.PI/8,u=x+r*Math.sin(a),v=z+r*Math.cos(a);if(!blocked(u,v,.3))return {x:u,z:v}}return null}   // 소품 바로 옆, 방 가운데 쪽부터 찾는다
 function daySpot(t){if(level||night||held(t))return null;let q=plan[t.key]?.[slot()];if(!q)return null;let k=t.key+slot();return (t.spots||={})[k]===undefined?(t.spots[k]=standAt(...q)):t.spots[k]}
 function routine(t,dt){
- let path=rounds[t.key];if(!path||level||night||hidden||(t===guard&&exposed>0))return
+ let path=rounds[t.key];if(t===guard&&exposed>0&&!level&&!night){t.walk=true;return}   // 낮 추격 중엔 patrol이 옮기므로 걷기 동작만 켠다 (Codex 검토)
+ if(!path||level||night||hidden)return
  let [a,b,c,d]=path
  t.walk=false
  let busy=dist(t.x,t.z)<2.6||exchange>0||serveTime>0
