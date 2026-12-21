@@ -26,6 +26,7 @@ let world,targets,solid,level=0,yaw=0,pitch=-.07,near,clock=0,night=false,hidden
 function sound(freq,d=.6){if(!audio)return;let a=audio.createOscillator(),v=audio.createGain();a.frequency.value=freq;a.connect(v).connect(audio.destination);v.gain.setValueAtTime(.09,audio.currentTime);v.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+d);a.start();a.stop(audio.currentTime+d)}
 function close(){ui.hidden=true;save()}
 function panel(title,msg,choices=[['계속',close]]){
+ if(ending)clearSave()   // 엔딩 화면이 뜨는 순간 저장을 지운다 (Codex 검토)
  drag=false;for(let k in keys)keys[k]=false
  ui.hidden=false;$('h1').textContent=title;$('p').textContent=msg
  let row=$('section div');row.replaceChildren()
