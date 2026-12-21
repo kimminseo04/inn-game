@@ -516,9 +516,9 @@ function exposure(dt){
 const slot=()=>Math.floor(dayClock/(DAY/3))%3
 function held(t){return t.key==='Mu'?!tea:(t.key==='Yeon'||t.key==='Dan')?!notes.has('연과 단'):false}
 function standAt(x,z,pad=.3){if(!blocked(x,z,pad))return {x,z};let c=Math.atan2(-x,-z);for(let r=.4;r<=1.6;r+=.2)for(let i=0;i<16;i++){let a=c+(i%2?1:-1)*Math.ceil(i/2)*Math.PI/8,u=x+r*Math.sin(a),v=z+r*Math.cos(a);if(!blocked(u,v,pad))return {x:u,z:v}}return null}   // 소품 바로 옆, 방 가운데 쪽부터 찾는다
-function daySpot(t){if(level||night||held(t))return null;let q=plan[t.key]?.[slot()];if(!q)return null;let k=t.key+slot();return (t.spots||={})[k]===undefined?(t.spots[k]=standAt(...q,body(t)+.04)??standAt(...q)):t.spots[k]}
+function daySpot(t){if(level||night||held(t))return null;let q=plan[t.key]?.[slot()];if(!q)return null;let R=body(t);if(R===null)return null;let k=t.key+slot();return (t.spots||={})[k]===undefined?(t.spots[k]=standAt(...q,R+.04)??standAt(...q)):t.spots[k]}
 // 몸 폭 (Claude): 옷·소매까지 포함한 인물의 가로 반지름. 일과 자리와 걷는 길이 이만큼 가구에서 떨어지게 한다 (무의 소매가 기둥에 들어가던 것 고침)
-function body(t){if(t.rad)return t.rad;let v=new T.Vector3(),r=.3;t.group.updateMatrixWorld(true);t.group.traverse(m=>{if(!m.isSkinnedMesh)return;let a=m.geometry.attributes.position;for(let i=0;i<a.count;i+=4){m.getVertexPosition(i,v);v.applyMatrix4(m.matrixWorld);r=Math.max(r,Math.hypot(v.x-t.group.position.x,v.z-t.group.position.z))}});return t.rad=r}
+function body(t){if(t.rad)return t.rad;let v=new T.Vector3(),r=.3,got=false;t.group.updateMatrixWorld(true);t.group.traverse(m=>{if(!m.isSkinnedMesh)return;got=true;let a=m.geometry.attributes.position;for(let i=0;i<a.count;i+=4){m.getVertexPosition(i,v);v.applyMatrix4(m.matrixWorld);r=Math.max(r,Math.hypot(v.x-t.group.position.x,v.z-t.group.position.z))}});return got?t.rad=r:null}   // 실제 인물 모델이 붙기 전에는 재지 않는다 (Codex 검토)
 function routine(t,dt){
  let path=rounds[t.key];if(t===guard&&exposed>0&&!level&&!night){t.walk=true;return}   // 낮 추격 중엔 patrol이 옮기므로 걷기 동작만 켠다 (Codex 검토)
  if(!path||level||night||hidden)return
@@ -529,7 +529,7 @@ function routine(t,dt){
  let spot=daySpot(t)
  if(spot){                                   // 일과 자리로 걸어간다 (막히면 GPT의 route로 돌아감)
   if(Math.hypot(spot.x-t.x,spot.z-t.z)<.06)return
-  if(!t.next||Math.hypot(t.next.x-t.x,t.next.z-t.z)<.06||(t.cool=(t.cool||0)-dt)<=0){t.next=route(t,spot.x,spot.z,body(t)+.02)||route(t,spot.x,spot.z);t.cool=.5}
+  if(!t.next||Math.hypot(t.next.x-t.x,t.next.z-t.z)<.06||(t.cool=(t.cool||0)-dt)<=0){t.next=route(t,spot.x,spot.z,t.rad+.02)||route(t,spot.x,spot.z);t.cool=.5}
   if(!t.next)return
   let ex=t.next.x-t.x,ez=t.next.z-t.z,m=Math.hypot(ex,ez),f=Math.min(1,.85*dt/m),x=t.x+ex*f,z=t.z+ez*f
   if(dist(x,z)<.8)return
