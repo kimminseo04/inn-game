@@ -40,4 +40,4 @@
 ### 2026-12-21 21:20 KST · 최종 회귀 검사 (게임 코드 변경 없음)
 - 6지역 처음~엔딩, 저장 복구, 오답·낮밤 추격, 밤 은신, 마지막 등불 뒤 재시작, 인물 가구 뚫림을 브라우저로 시험했고 모두 통과했다. 결함이 나오지 않아 코드는 66eefa4 그대로다.
 - 증거와 미검증 항목은 `reboot/play-web/evidence/RESULTS.md`에 있다. 시험용 사본은 `evidence/make-test-copy.cjs`로 만든다.
-- 실행 링크 https://claude.ai/artifact/FAWhqrceiXnPo5Sv83q2Jo (1797849542-94f3). Gemini 독립 검수와 Codex 검토를 PR #35에 요청했다.
+- 실행 링크 https://claude.ai/artifact/FAWhqrceiXnPo5Sv83q2Jo (1797849542-94f3). Gemini 검수 의견(수첩·지목 검사)을 반영해 다시 돌려 통과(00b94b3). Codex 지적(시험이 실패로 끝나지 않음)을 고쳐 6e1ac9d에서 문제 없음. 마무리 완료.
