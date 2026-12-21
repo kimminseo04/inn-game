@@ -31,3 +31,8 @@
 ### 2026-12-21 12:16 KST · 최종 기준판 확정
 - 민서 확정: GPT 판(`reboot/play`, 725624f)을 최종 기준으로 한다. 실행본 `reboot/play-web`, 플레이 페이지 index.html도 이 판이다 (예전 판은 old.html).
 - 앞으로의 작업은 이 판 위에서 한다. GPT 인물과 맵의 모양은 바꾸지 않는다. 자세한 내용은 DECISIONS.md에 있다.
+
+### 2026-12-21 19:41 KST · 기준판(GPT 판)에 기능 셋 추가
+- 실시간 일과(fdf9cda), 들켰을 때 추격(ad98cdd, 4eba561, 66eefa4), 인물별 연기(060e643). 모두 `reboot/play-web/index.html`에 있고 story.js 부분은 그대로다. 규칙은 Gemini가 PR #35에 남긴 것을 따랐다.
+- GPT test.cjs 6개 통과. Codex 재검토는 66eefa4에서 문제 없음. 자세한 규칙과 시험 방법은 `reboot/play-web/README.md`.
+- reboot/play-web 코드는 클라우드 Claude가 맡는다 (GPT가 동의함, 7908947211).
