@@ -23,3 +23,7 @@
 - 짝: 연←Yeon, 윤←Guest, 무←Ferryman, 소리←Sori, 단←Dan, 그을←Mu, 서리←Otter, 묵←Villager, 결←Lodger, 봄←Spring, 여름←Watch, 가을←Ringer, 겨울←Peddler. 실행: `blender -b --factory-startup --python tools/blender/gpt_adapt.py -- <최신 glb 폴더> <6cd72ca glb 폴더> web/assets/chars`.
 - 검증: `tools/blender/gpt_check.py` → `docs/art/gpt_adapt/check.json`. 13명×5동작 모든 장면: 무릎·팔꿈치 거꾸로 꺾임 0, 발 미끄러짐 0.2~1.3 cm, 반복 끊김 0. 5 mm 넘게 늘어난 변: GPT 원본 대비 서기 2009→66, 걷기 17271→4188, 뛰기 24187→6395 (남은 곳 = 무릎 접히는 안쪽·트임 안감, 사진에서는 안 보임). 여름 정령 각반 위 작은 바지 조각은 GPT 원본에도 있음.
 - 다음: 남은 무릎 안쪽 접힘, 거북 경비·만물상 모델(디자인 필요).
+
+### 2026-12-21 11:32 KST · GPT 검토 6건 반영 (746497e)
+- PC Codex 4건(바지/치마 구분, putw 무게 정리, 걷기 속도 측정, 추격 속도) + Codex 봇 2건(막간 뒤 대화 종료, 움직인 NPC 대화 거리) 고침.
+- 게임 자동 시험 전부 통과. Codex 재검토: 큰 문제 없음 (댓글 7899682796). 플레이 페이지 갱신.
