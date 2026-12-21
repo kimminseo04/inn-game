@@ -36,3 +36,8 @@
 - 실시간 일과(fdf9cda), 들켰을 때 추격(ad98cdd, 4eba561, 66eefa4), 인물별 연기(060e643). 모두 `reboot/play-web/index.html`에 있고 story.js 부분은 그대로다. 규칙은 Gemini가 PR #35에 남긴 것을 따랐다.
 - GPT test.cjs 6개 통과. Codex 재검토는 66eefa4에서 문제 없음. 자세한 규칙과 시험 방법은 `reboot/play-web/README.md`.
 - reboot/play-web 코드는 클라우드 Claude가 맡는다 (GPT가 동의함, 7908947211).
+
+### 2026-12-21 21:20 KST · 최종 회귀 검사 (게임 코드 변경 없음)
+- 6지역 처음~엔딩, 저장 복구, 오답·낮밤 추격, 밤 은신, 마지막 등불 뒤 재시작, 인물 가구 뚫림을 브라우저로 시험했고 모두 통과했다. 결함이 나오지 않아 코드는 66eefa4 그대로다.
+- 증거와 미검증 항목은 `reboot/play-web/evidence/RESULTS.md`에 있다. 시험용 사본은 `evidence/make-test-copy.cjs`로 만든다.
+- 실행 링크 https://claude.ai/artifact/FAWhqrceiXnPo5Sv83q2Jo (1797849542-94f3). Gemini 독립 검수와 Codex 검토를 PR #35에 요청했다.
