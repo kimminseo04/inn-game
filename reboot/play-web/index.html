@@ -492,12 +492,30 @@ function moveTea(dt){
  serveTime=Math.max(0,serveTime-dt)
 }
 const rounds={Mu:[-6,-5,-4.45,-5],Yeon:[-2,3,-1.45,3],Dan:[5,4,6.36,2],Yun:[0,-4,0,3.5]}
+// 실시간 일과 (Claude, Gemini 규칙 PR #35 7908898498): 여관의 낮 하루 = 실제 10분, 아침·점심·저녁. 밤은 지금처럼 사건으로만 온다.
+// 그 인물이 이야기에 필요한 동안(무: 주문 전, 연·단: '연과 단' 대조 전)은 GPT의 원래 동선을 그대로 쓴다.
+const DAY=600,slots=['아침','점심','저녁'],plan={
+ Yeon:[[-2,3],[-2,3],[-3,-2]],Dan:[[-4.38,-2.87],[5,4],[5,4]],Mu:[[-6,-5],[-3.8,-8],[-6,-5]],Yun:[[0,-4],[0,0],[0,3.5]]}
+let dayClock=0
+const slot=()=>Math.floor(dayClock/(DAY/3))%3
+function held(t){return t.key==='Mu'?!tea:(t.key==='Yeon'||t.key==='Dan')?!notes.has('연과 단'):false}
+function standAt(x,z){if(!blocked(x,z,.3))return {x,z};let c=Math.atan2(-x,-z);for(let r=.4;r<=1.6;r+=.2)for(let i=0;i<16;i++){let a=c+(i%2?1:-1)*Math.ceil(i/2)*Math.PI/8,u=x+r*Math.sin(a),v=z+r*Math.cos(a);if(!blocked(u,v,.3))return {x:u,z:v}}return null}   // 소품 바로 옆, 방 가운데 쪽부터 찾는다
+function daySpot(t){if(level||night||held(t))return null;let q=plan[t.key]?.[slot()];if(!q)return null;let k=t.key+slot();return (t.spots||={})[k]===undefined?(t.spots[k]=standAt(...q)):t.spots[k]}
 function routine(t,dt){
  let path=rounds[t.key];if(!path||level||night||hidden)return
  let [a,b,c,d]=path
  t.walk=false
  let busy=dist(t.x,t.z)<2.6||exchange>0||serveTime>0
  if(busy)return
+ let spot=daySpot(t)
+ if(spot){                                   // 일과 자리로 걸어간다 (막히면 GPT의 route로 돌아감)
+  if(Math.hypot(spot.x-t.x,spot.z-t.z)<.06)return
+  if(!t.next||Math.hypot(t.next.x-t.x,t.next.z-t.z)<.06||(t.cool=(t.cool||0)-dt)<=0){t.next=route(t,spot.x,spot.z);t.cool=.5}
+  if(!t.next)return
+  let ex=t.next.x-t.x,ez=t.next.z-t.z,m=Math.hypot(ex,ez),f=Math.min(1,.85*dt/m),x=t.x+ex*f,z=t.z+ez*f
+  if(dist(x,z)<.8)return
+  t.walk=true;t.x=x;t.z=z;t.group.position.set(x,0,z);t.group.rotation.y=Math.atan2(ex,ez);return
+ }
  let back=t.back||(t.key==='Dan'&&tea>=1)
  let dx=(back?a:c)-t.x,dz=(back?b:d)-t.z,n=Math.hypot(dx,dz)
  if(n<.04){if((t.wait=(t.wait||0)+dt)>3.5){t.wait=0;t.back=!t.back}return}
@@ -525,6 +543,7 @@ function atmosphere(dt){
 
 let exchange=0,last=0,step=0,dir=1,chase=0
 function update(dt){
+ if(!level&&!night)dayClock=(dayClock+dt)%DAY
  exchange=Math.max(0,exchange-dt);clock+=dt;grace-=dt
  yaw+=dt*1.9*((+!!keys.ArrowLeft)-(+!!keys.ArrowRight))
  pitch=T.MathUtils.clamp(pitch+dt*((+!!keys.ArrowUp)-(+!!keys.ArrowDown)),-1.35,1.35)
@@ -556,7 +575,7 @@ function update(dt){
  }
  for(let [key,m] of Object.entries(mix))m.setTime((key==='Yun'&&night&&!level)||targets.some(t=>t.key===key&&t.walk)?5.58+clock%1.16:(exchange>0&&key===(exchange>2.5?'Yeon':'Dan'))?1+(5-exchange)%2.5:near?.key===key?1+clock%1.9:.45+.43*Math.sin(clock*2))
  atmosphere(dt)
- $('aside').textContent=places[level]+'　/　'+(night?'밤':'낮')+'　'+('◆'.repeat(oil)||'◇')+(tea===2?'　·　국화차':'')
+ $('aside').textContent=places[level]+'　/　'+(night?'밤':!level?'낮 · '+slots[slot()]:'낮')+'　'+('◆'.repeat(oil)||'◇')+(tea===2?'　·　국화차':'')
  $('#focus').textContent=near?'E　'+(hidden?'나오기':near.id==='단'&&tea===2?'차 건네기':near.id==='찻상'&&tea===1?'차 들기':near.id==='찻상'&&tea===2?'차 내려놓기':near.id):'◇'
  $('#veil').style.boxShadow=alarm?'inset 0 0 120px #c12519':hidden?'inset 0 0 260px 120px black':'none'
 }
