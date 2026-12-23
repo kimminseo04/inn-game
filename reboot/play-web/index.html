@@ -510,7 +510,14 @@ let exposed=0,seenOil=3,over=false,overShown=false
 function exposure(dt){
  if(oil<seenOil&&!level&&guard)exposed=15
  seenOil=oil
- if(exposed>0){exposed=hidden||level?0:exposed-dt;if(exposed>0&&guard){guard.last={x:P.x,z:P.z};chase=Math.max(chase,.5)}}
+ if(exposed>0){
+  exposed=hidden||level?0:Math.max(0,exposed-dt)
+  if(exposed>0&&guard){guard.last={x:P.x,z:P.z};chase=Math.max(chase,.5)}
+  else if(!night&&!level&&guard){
+   // 낮 노출이 끝나면 patrol()이 더 이상 호출되지 않으므로 경고와 추격 경로를 여기서 정리한다.
+   alarm=chase=0;guard.last=guard.next=null;guard.cool=0;guard.walk=false
+  }
+ }
  if(over&&!overShown){overShown=true;panel('마지막 등불','마지막 심지가 타들어 갔다. 여관 문이 닫히고, 나는 물안개 밖으로 밀려났다.',[['처음부터',()=>{clearSave();location.reload()}]])}
 }
 const slot=()=>Math.floor(dayClock/(DAY/3))%3
