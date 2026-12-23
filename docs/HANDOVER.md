@@ -45,3 +45,8 @@
 ### 2026-12-22 08:00 KST · 걸어서 플레이, 옷 겹침 고침 (a359fd1)
 - 순간이동 없이 걸어서 처음~엔딩 통과(gwalkall.js). 무의 소매가 점심 자리에서 기둥에 3cm 들어가던 것을 고침: 일과 자리와 걷는 길에 인물마다 잰 몸 폭을 둔다(route/corridor/standAt의 pad, 기본값은 GPT 원래 값).
 - Codex 지적(모델 로딩 전 몸 폭 캐시) 고침. 플레이 페이지 1797893778-ea72로 갱신. 증거: `reboot/play-web/evidence/RESULTS.md`.
+
+### 2026-12-23 11:10 KST · 마감 QA (a6ba788)
+- GPT PR #38과 07007e6(낮 추격 정리·오답 노출 저장·모델 중복 방지)을 afdc8df로 합침. 브라우저 확인 gdayend·gexpdup·ghide2·grestart 통과.
+- Gemini 난이도 검수대로 밤 시작·붙잡힘 뒤 윤이 시작점 반대쪽으로 먼저 걷게(a6ba788). 경비 감지 켠 걷기 플레이(gwalkguard.js) 1단계부터 2판 모두 엔딩. Codex 문제 없음.
+- 플레이 페이지 1797991611-e0ce. 미검증: 실제 GPU FPS. 증거 `reboot/play-web/evidence/RESULTS.md`.
