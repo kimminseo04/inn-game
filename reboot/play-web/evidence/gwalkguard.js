@@ -10,6 +10,7 @@ const steps = [
  ['수레길'],['깨진 병'],['매표소'],['수레길'],['거래 장부'],['골목패',[0]],
  ['기둥의 흠집'],['종루'],['조수종'],['종루'],['소리',[1,0,0]],['소리',[0,0,1]],['수문'],
  ['서쪽 손잡이'],['소리'],['서쪽 손잡이'],['귀환선',[0]]];
+if (process.env.NOWRONG) steps.splice(18, 1);   // 19단계의 일부러 틀린 답을 빼고 끝까지 간다 (오답·낮 추격은 gdayend.js, gchase2.js에서 따로 시험)
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'] });
   const p = await b.newPage({ viewport: { width: 320, height: 180 } });

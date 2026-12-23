@@ -316,7 +316,7 @@ function dressInn(){
 }
 function build(){
  if(world){scene.remove(world);world.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o===moon)o.geometry.dispose();if(o.material!==footShade&&o.material?.map&&o.geometry?.type==='PlaneGeometry'){o.material.map.dispose();o.material.dispose();o.geometry.dispose()}})}
- world=new T.Group();scene.add(world);targets=[];solid=[];guard=gate=water=null;alarm=chase=0;dir=1;near=null
+ world=new T.Group();scene.add(world);targets=[];solid=[];guard=gate=water=null;alarm=chase=0;dir=-1;near=null   // 윤은 플레이어 시작점(0,7) 반대쪽으로 먼저 걷는다 (Claude, Gemini 난이도 검수 7975277550)
  P.set(0,1.55,7);yaw=0;pitch=-.07
  let inn=!level
  sky=night?0x0b1b32:0x91aab0
@@ -584,7 +584,7 @@ function update(dt){
  exposure(dt)
  if(!level&&(night||exposed>0)){
  let g=guard
- if(patrol(g,dt,moving,crouch,run)){g.next=null;g.last=null;P.set(0,1.55,7);g.x=0;g.z=-5;grace=5;chase=alarm=0;exposed=0;oil=Math.max(0,oil-1);seenOil=oil;panel('현관',(night?'“밤에 나다니지 말랬지.”':'“수상한 일손이군. 여기서 기다려.”')+'\n수첩은 그대로다.')}
+ if(patrol(g,dt,moving,crouch,run)){g.next=null;g.last=null;P.set(0,1.55,7);g.x=0;g.z=-5;grace=5;dir=-1;chase=alarm=0;exposed=0;oil=Math.max(0,oil-1);seenOil=oil;panel('현관',(night?'“밤에 나다니지 말랬지.”':'“수상한 일손이군. 여기서 기다려.”')+'\n수첩은 그대로다.')}
  }
  near=null;let best=9
  for(let t of targets){
