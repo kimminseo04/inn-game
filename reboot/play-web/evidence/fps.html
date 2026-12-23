@@ -400,14 +400,23 @@ function corridor(x,z,a,b,pad=.18){
  for(let j=1;j<=n;j++)if(blocked(x+(a-x)*j/n,z+(b-z)*j/n,pad))return false
  return true
 }
+// 장애물 모서리 목록과 모서리끼리 지나갈 수 있는지는 맵이 바뀌기 전까지 같으므로 한 번만 계산한다 (Claude, PC FPS 측정: 여관 낮 0.5초마다 멈춤). 결과는 GPT의 원래 계산과 같다. GPT test.cjs가 이 구간을 두 번 잘라 넣으므로 var
+var nets={s:null,n:-1,m:new Map()}
+function corners(pad){
+ if(nets.s!==solid||nets.n!==solid.length)nets={s:solid,n:solid.length,m:new Map()}
+ let e=nets.m.get(pad);if(e)return e
+ e={p:[],c:new Map()}
+ for(let [a,b,w,d] of solid)for(let i of [-1,1])for(let j of [-1,1]){
+ const u=a+i*(w+pad+.11),v=b+j*(d+pad+.11)
+ if(!blocked(u,v,pad+.02))e.p.push({x:u,z:v})
+ }
+ nets.m.set(pad,e);return e
+}
+function link(e,i,j,n,pad){const k=i*n+j;let o=e.c.get(k);if(o===undefined){const a=e.p[i],b=e.p[j];e.c.set(k,o=corridor(a.x,a.z,b.x,b.z,pad))}return o}
 // A short visibility graph around padded obstacle corners, only when the direct route is blocked.
 function route(g,x,z,pad=.18){   // pad: Claude가 인물 몸 폭용으로 더함. 기본값이면 GPT 원래 동작과 같다
  if(corridor(g.x,g.z,x,z,pad))return {x,z}
- const points=[g,{x,z}]
- for(let [a,b,w,d] of solid)for(let i of [-1,1])for(let j of [-1,1]){
- const u=a+i*(w+pad+.11),v=b+j*(d+pad+.11)
- if(!blocked(u,v,pad+.02))points.push({x:u,z:v})
- }
+ const net=corners(pad),points=[g,{x,z},...net.p],n=net.p.length
  let cost=points.map(()=>Infinity),done=new Set(),prev=[]
  cost[0]=0
  while(true){
@@ -420,7 +429,7 @@ function route(g,x,z,pad=.18){   // pad: Claude가 인물 몸 폭용으로 더�
  for(let j=1;j<points.length;j++){
  if(done.has(j))continue
  const b=points[j],c=min+Math.hypot(b.x-a.x,b.z-a.z)
- if(c<cost[j]&&corridor(a.x,a.z,b.x,b.z,pad)){cost[j]=c;prev[j]=k}
+ if(c<cost[j]&&(k>1&&j>1?link(net,k-2,j-2,n,pad):corridor(a.x,a.z,b.x,b.z,pad))){cost[j]=c;prev[j]=k}
  }
  }
 }
