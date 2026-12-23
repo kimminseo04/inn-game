@@ -1,0 +1,8 @@
+0 false {"calls":161,"tri":611230,"geo":137,"tex":9,"px":1} swiftshader fps 3.7
+0 true {"calls":129,"tri":443780,"geo":104,"tex":8,"px":1} swiftshader fps 4.7
+1 true {"calls":18,"tri":22500,"geo":101,"tex":7,"px":1} swiftshader fps 17.3
+2 true {"calls":16,"tri":22992,"geo":101,"tex":7,"px":1} swiftshader fps 14.7
+3 false {"calls":17,"tri":22440,"geo":101,"tex":7,"px":1} swiftshader fps 16.7
+4 true {"calls":48,"tri":160530,"geo":131,"tex":8,"px":1} swiftshader fps 9.7
+5 true {"calls":46,"tri":160170,"geo":131,"tex":8,"px":1} swiftshader fps 10.7
+errors 0
