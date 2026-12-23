@@ -1,0 +1,33 @@
+﻿#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/SaveGame.h"
+#include "InnCore.h"
+#include "InnSave.generated.h"
+
+UCLASS()
+class UInnSave : public USaveGame
+{
+	GENERATED_BODY()
+public:
+	UPROPERTY() int32 Level = 0;
+	UPROPERTY() bool bNight = false;
+	UPROPERTY() TArray<FString> NoteKeys;
+	UPROPERTY() TArray<FString> NoteTexts;
+	UPROPERTY() int32 Tea = 0;
+	UPROPERTY() int32 Oil = 3;
+	UPROPERTY() bool bUnlocked = false;
+	UPROPERTY() double Exposed = 0;
+};
+
+// 저장 파일은 Saved/SaveGames/<Slot>.sav
+class FInnDisk : public inn::Store
+{
+public:
+	FString Slot = TEXT("Inn042");
+	virtual bool Load(inn::SaveData& Out) override;
+	virtual void Save(const inn::SaveData& Data) override;
+	virtual void Clear() override;
+private:
+	inn::SaveData Last;
+	bool bHasLast = false;
+};

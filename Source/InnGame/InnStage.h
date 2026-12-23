@@ -1,0 +1,88 @@
+﻿#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "InnCore.h"
+#include "InnSave.h"
+#include "InnStage.generated.h"
+
+class SInnScreen;
+class UCameraComponent;
+class UDirectionalLightComponent;
+class UInnSynth;
+class UInstancedStaticMeshComponent;
+class UMaterialInstanceDynamic;
+class UPointLightComponent;
+class USkeletalMeshComponent;
+class UStaticMesh;
+class UStaticMeshComponent;
+class UTexture2D;
+
+USTRUCT()
+struct FInnActor
+{
+	GENERATED_BODY()
+	UPROPERTY() TObjectPtr<USceneComponent> Root;
+	UPROPERTY() TArray<TObjectPtr<USkeletalMeshComponent>> Bodies;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Label;
+};
+
+// inn::Game을 돌리고 그 상태를 그대로 그린다. 규칙은 여기에 두지 않는다.
+UCLASS()
+class AInnStage : public AActor
+{
+	GENERATED_BODY()
+public:
+	AInnStage();
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	virtual void Tick(float Dt) override;
+
+private:
+	UPROPERTY() TObjectPtr<UCameraComponent> Camera;
+	UPROPERTY() TObjectPtr<UDirectionalLightComponent> Sun;
+	UPROPERTY() TObjectPtr<UPointLightComponent> Glow;
+	UPROPERTY() TObjectPtr<UInnSynth> Synth;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Screen;
+	UPROPERTY() TArray<TObjectPtr<USceneComponent>> Built;                 // 장소가 바뀌면 지우는 것
+	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Lamps;
+	UPROPERTY() TMap<FString, TObjectPtr<UMaterialInstanceDynamic>> Mats;
+	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Skins;        // 인물 재질
+	UPROPERTY() TMap<FString, TObjectPtr<UStaticMesh>> Meshes;
+	UPROPERTY() TMap<FString, FInnActor> People;
+	UPROPERTY() TObjectPtr<USceneComponent> Hand;
+	UPROPERTY() TObjectPtr<USceneComponent> Sleeves;
+	UPROPERTY() TObjectPtr<USceneComponent> Cup;
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Puffs;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Water;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Gate;
+
+	FInnDisk Disk;
+	TSharedPtr<inn::Game> Game;
+	TSharedPtr<SInnScreen> Hud;
+	int32 SeenBuild = -1, Missing = 0;
+
+	// 해상도 자동 낮추기 (웹판 adapt와 같은 기준)
+	double AdaptTime = 0;
+	int32 AdaptFrames = 0, AdaptBad = 0;
+
+	// 시험 재생: -InnReplay=<파일>. Tests/unreal-core/compare.mjs가 만든 입력을 그대로 다시 넣는다
+	TArray<FString> Replay;
+	int32 ReplayAt = 0, ReplayFrames = 0;
+	double HoldLeft = 0, HoldTime = 0, HoldWorst = 0;
+	int32 HoldFrames = 0;
+	FString HoldName, ShotDir;
+	int32 ShotWait = 0;
+
+	UStaticMesh* FindMesh(const FString& Name);
+	UTexture2D* FindSign(const inn::Str& Label);
+	UMaterialInstanceDynamic* Material(const char* Color, bool bProp = false);
+	UStaticMeshComponent* AddMesh(USceneComponent* Parent, const FString& Mesh, UMaterialInterface* Mat, const FTransform& At);
+	UStaticMeshComponent* AddSign(USceneComponent* Parent, const inn::Str& Label);
+	void MakeCast();
+	void MakeCup();
+	void Rebuild();
+	void Paint();
+	void Step(double Dt);
+	void RunReplay(double Dt);
+	void Adapt(double Dt);
+};

@@ -1,0 +1,479 @@
+﻿#include "InnStage.h"
+#include "InnScreen.h"
+#include "InnSynth.h"
+#include "Animation/AnimSequence.h"
+#include "AssetRegistry/AssetRegistryModule.h"
+#include "Camera/CameraComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
+#include "Framework/Application/SlateApplication.h"
+#include "HAL/IConsoleManager.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "UnrealClient.h"
+
+namespace
+{
+// 웹판(미터, y 위, 오른손) → 언리얼(센티미터, z 위, 왼손). 웹의 -z가 언리얼의 앞(+X)이다.
+FVector Pos(double X, double Y, double Z) { return FVector(-Z, X, Y) * 100; }
+
+FQuat Turn(double X, double Y, double Z)   // three.js Euler XYZ
+{
+	const FQuat Qx(FVector(1, 0, 0), X), Qy(FVector(0, 1, 0), Y), Qz(FVector(0, 0, 1), Z);
+	const FQuat Q = Qx * Qy * Qz;
+	return FQuat(Q.Z, -Q.X, -Q.Y, Q.W);
+}
+
+// glTF로 가져온 모델은 웹의 x, z, y가 언리얼의 X, Y, Z가 된다. 그 모델을 웹과 같은 방향으로 세우는 회전
+const FQuat Base(FVector::UpVector, UE_DOUBLE_HALF_PI);
+
+FTransform Put(double X, double Y, double Z, double W, double H, double D, double Rx = 0, double Ry = 0, double Rz = 0)
+{
+	return FTransform(Turn(Rx, Ry, Rz) * Base, Pos(X, Y, Z), FVector(W, D, H));
+}
+
+FTransform PutPart(const inn::Part& P) { return Put(P.X, P.Y, P.Z, P.W, P.H, P.D, P.RX, P.RY, P.RZ); }
+
+FLinearColor Hex(const char* Code) { return FLinearColor::FromSRGBColor(FColor::FromHex(UTF8_TO_TCHAR(Code))); }
+FLinearColor Hex(unsigned Rgb) { return FLinearColor::FromSRGBColor(FColor((Rgb >> 16) & 255, (Rgb >> 8) & 255, Rgb & 255)); }
+
+const TCHAR* ShapeName(inn::Geo G) { return G == inn::Geo::Cube ? TEXT("Cube") : G == inn::Geo::Round ? TEXT("Round") : TEXT("Ball"); }
+
+FString SignName(const inn::Str& Label)   // tools/unreal/make_assets.mjs의 이름과 같다
+{
+	uint32 H = 0x811c9dc5;
+	for (const char C : Label) H = (H ^ static_cast<uint8>(C)) * 0x01000193;
+	return FString::Printf(TEXT("Sign_%08x"), H);
+}
+
+template <class T> TArray<T*> LoadAll(const FString& Folder)
+{
+	IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>("AssetRegistry").Get();
+	Registry.ScanPathsSynchronous({Folder});
+	TArray<FAssetData> Found;
+	Registry.GetAssetsByPath(FName(*Folder), Found, true);
+	TArray<T*> Out;
+	for (const FAssetData& A : Found) if (A.IsInstanceOf(T::StaticClass())) if (T* Asset = Cast<T>(A.GetAsset())) Out.Add(Asset);
+	return Out;
+}
+
+void SetAnimTime(USkeletalMeshComponent* Body, double Seconds) { Body->SetPosition(static_cast<float>(Seconds), false); }
+}
+
+AInnStage::AInnStage()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickGroup = TG_PrePhysics;   // 인물 동작 계산보다 먼저
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
+	Camera->SetupAttachment(RootComponent);
+	Sun = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Sun"));
+	Sun->SetupAttachment(RootComponent);
+	Sun->SetCastShadows(false);
+	Sun->SetLightColor(Hex(0xffcca4u));
+	Sun->SetRelativeRotation(Pos(-4, -7, -3).Rotation());
+	Glow = CreateDefaultSubobject<UPointLightComponent>(TEXT("Glow"));
+	Glow->SetupAttachment(RootComponent);
+	Synth = CreateDefaultSubobject<UInnSynth>(TEXT("Synth"));
+	Synth->SetupAttachment(RootComponent);
+	Synth->bAllowSpatialization = false;
+}
+
+UStaticMesh* AInnStage::FindMesh(const FString& Name)
+{
+	if (const TObjectPtr<UStaticMesh>* Had = Meshes.Find(Name)) return *Had;
+	const TArray<UStaticMesh*> Found = LoadAll<UStaticMesh>(TEXT("/Game/Inn/Meshes/") + Name);
+	if (Found.IsEmpty()) { ++Missing; UE_LOG(LogTemp, Error, TEXT("INN 도형 없음 %s"), *Name); }
+	return Meshes.Add(Name, Found.IsEmpty() ? nullptr : Found[0]);
+}
+
+UTexture2D* AInnStage::FindSign(const inn::Str& Label)
+{
+	const FString Name = SignName(Label);
+	UTexture2D* T = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Inn/Textures/%s.%s"), *Name, *Name));
+	if (!T) { ++Missing; UE_LOG(LogTemp, Error, TEXT("INN 간판 없음 %s"), UTF8_TO_TCHAR(Label.c_str())); }
+	return T;
+}
+
+// 색 이름 하나가 재질 하나. 나무 네 가지에는 나뭇결, 놋쇠에는 금속성을 준다 (웹판 finishRoom)
+UMaterialInstanceDynamic* AInnStage::Material(const char* Color, bool bProp)
+{
+	const FString Name = FString(bProp ? TEXT("prop") : TEXT("")) + UTF8_TO_TCHAR(Color);
+	if (const TObjectPtr<UMaterialInstanceDynamic>* Had = Mats.Find(Name)) return *Had;
+	const bool bUnlit = Color[0] == '!';
+	UMaterialInterface* Parent = LoadObject<UMaterialInterface>(nullptr, bUnlit ? TEXT("/Game/Inn/Materials/M_Unlit.M_Unlit") : TEXT("/Game/Inn/Materials/M_Lit.M_Lit"));
+	if (!Parent) ++Missing;
+	UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Parent, this);
+	M->SetVectorParameterValue(TEXT("Color"), Hex(bUnlit ? Color + 1 : Color));
+	const FString Code = UTF8_TO_TCHAR(Color);
+	if (bProp) M->SetScalarParameterValue(TEXT("Rough"), .39f);
+	else if (Code == TEXT("#522922") || Code == TEXT("#64382b") || Code == TEXT("#4b2a25") || Code == TEXT("#762b20"))
+	{
+		M->SetTextureParameterValue(TEXT("Map"), LoadObject<UTexture2D>(nullptr, TEXT("/Game/Inn/Textures/Boards.Boards")));
+		M->SetScalarParameterValue(TEXT("Rough"), .37f);
+	}
+	else if (Code == TEXT("#bc8746"))
+	{
+		M->SetScalarParameterValue(TEXT("Metal"), .55f);
+		M->SetScalarParameterValue(TEXT("Rough"), .33f);
+	}
+	return Mats.Add(Name, M);
+}
+
+UStaticMeshComponent* AInnStage::AddMesh(USceneComponent* Parent, const FString& Mesh, UMaterialInterface* Mat, const FTransform& At)
+{
+	UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+	C->SetupAttachment(Parent);
+	C->SetStaticMesh(FindMesh(Mesh));
+	C->SetMaterial(0, Mat);
+	C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	C->SetCastShadow(false);
+	C->SetRelativeTransform(At);
+	C->RegisterComponent();
+	return C;
+}
+
+UStaticMeshComponent* AInnStage::AddSign(USceneComponent* Parent, const inn::Str& Label)
+{
+	UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Inn/Materials/M_Unlit.M_Unlit")), this);
+	M->SetTextureParameterValue(TEXT("Map"), FindSign(Label));
+	return AddMesh(Parent, TEXT("Card"), M, FTransform::Identity);
+}
+
+void AInnStage::MakeCast()
+{
+	UMaterialInstanceDynamic* Shade = UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Inn/Materials/M_Fade.M_Fade")), this);
+	Shade->SetTextureParameterValue(TEXT("Map"), LoadObject<UTexture2D>(nullptr, TEXT("/Game/Inn/Textures/Shade.Shade")));
+	const TPair<const TCHAR*, const char*> Names[] = {{TEXT("Yeon"), "연"}, {TEXT("Mu"), "무"}, {TEXT("Dan"), "단"}, {TEXT("Yun"), "윤"}, {TEXT("Sori"), ""}};
+	for (const auto& N : Names)
+	{
+		FInnActor& A = People.Add(N.Key);
+		A.Root = NewObject<USceneComponent>(this);
+		A.Root->SetupAttachment(RootComponent);
+		A.Root->RegisterComponent();
+		const FString Folder = FString(TEXT("/Game/Inn/Cast/")) + N.Key;
+		const TArray<UAnimSequence*> Clips = LoadAll<UAnimSequence>(Folder);
+		const TArray<USkeletalMesh*> Found = LoadAll<USkeletalMesh>(Folder);
+		if (Clips.IsEmpty() || Found.IsEmpty()) { ++Missing; UE_LOG(LogTemp, Error, TEXT("INN 인물 없음 %s"), N.Key); }
+		for (USkeletalMesh* Mesh : Found)
+		{
+			USkeletalMeshComponent* B = NewObject<USkeletalMeshComponent>(this);
+			B->SetupAttachment(A.Root);
+			B->SetSkeletalMesh(Mesh);
+			B->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			B->SetCastShadow(false);
+			B->SetBoundsScale(1.5f);
+			B->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
+			B->SetRelativeRotation(Base);
+			B->RegisterComponent();
+			if (!Clips.IsEmpty())
+			{
+				B->PlayAnimation(Clips[0], false);
+				B->Stop();   // 시간은 매 프레임 직접 정한다
+			}
+			for (int32 I = 0; I < B->GetNumMaterials(); ++I) Skins.Add(B->CreateDynamicMaterialInstance(I));
+			A.Bodies.Add(B);
+		}
+		AddMesh(A.Root, TEXT("Card"), Shade, Put(0, .028, 0, 1.12, .8, 1, -UE_DOUBLE_HALF_PI));
+		if (N.Value[0]) A.Label = AddSign(RootComponent, N.Value);
+	}
+	Glow->AttachToComponent(People[TEXT("Yun")].Root, FAttachmentTransformRules::KeepRelativeTransform);
+	Glow->SetRelativeLocation(Pos(0, 1.5, .45));
+	Glow->SetIntensityUnits(ELightUnits::Candelas);
+	Glow->SetLightColor(Hex(0xff7129u));
+	Glow->SetAttenuationRadius(500);
+	Glow->SetCastShadows(false);
+}
+
+void AInnStage::MakeCup()
+{
+	auto Group = [this](USceneComponent* Parent)
+	{
+		USceneComponent* C = NewObject<USceneComponent>(this);
+		C->SetupAttachment(Parent);
+		C->RegisterComponent();
+		return C;
+	};
+	Hand = Group(Camera);
+	Sleeves = Group(Hand);
+	Cup = Group(RootComponent);
+	AddMesh(Cup, TEXT("CupSaucer"), Material("#e7c492", true), Put(0, .006, 0, 1, 1, 1));
+	AddMesh(Cup, TEXT("CupBowl"), Material("#93b9ac", true), Put(0, .065, 0, 1, 1, 1));
+	AddMesh(Cup, TEXT("CupRim"), Material("#bc8746", true), Put(0, .115, 0, 1, 1, 1));
+	AddMesh(Cup, TEXT("CupTea"), Material("#843b13", true), Put(0, .118, 0, 1, 1, 1));
+	for (const int32 S : {-1, 1})
+	{
+		AddMesh(Sleeves, TEXT("Sleeve"), Material("#294656", true), Put(S * .155, -.117, .15, 1, 1, 1, -.9, 0, S * .54));
+		AddMesh(Sleeves, TEXT("Ball"), Material("#eab48f", true), Put(S * .094, -.025, .028, .05 * .74, .05 * .59, .05 * 1.24));
+		for (int32 I = 0; I < 4; ++I) AddMesh(Sleeves, TEXT("Finger"), Material("#eab48f", true), Put(S * .066, -.016, .038 - I * .021, 1, 1, 1, 0, 0, 1.5));
+		AddMesh(Sleeves, TEXT("Thumb"), Material("#f0bf9f", true), Put(S * .087, .008, .043, 1, 1, 1, 1.08));
+	}
+	for (int32 I = 0; I < 8; ++I)
+	{
+		UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Inn/Materials/M_Fade.M_Fade")), this);
+		Puffs.Add(AddMesh(Cup, TEXT("Ball"), M, FTransform::Identity));
+	}
+}
+
+void AInnStage::BeginPlay()
+{
+	Super::BeginPlay();
+	FString File;
+	if (FParse::Value(FCommandLine::Get(), TEXT("InnReplay="), File))
+	{
+		Disk.Slot = TEXT("InnReplay");   // 사람의 저장은 건드리지 않는다
+		Disk.Clear();
+		if (!FFileHelper::LoadFileToStringArray(Replay, *File)) UE_LOG(LogTemp, Error, TEXT("INN 재생 파일 없음 %s"), *File);
+		ShotDir = FPaths::ProjectSavedDir() / TEXT("InnShots");
+	}
+	Game = MakeShared<inn::Game>(Disk);
+	if (Replay.IsEmpty()) Game->Random = [] { return static_cast<double>(FMath::FRand()); };
+
+	UMaterialInterface* ScreenMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Inn/Materials/M_Screen.M_Screen"));
+	if (!ScreenMat) ++Missing;
+	Screen = UMaterialInstanceDynamic::Create(ScreenMat, this);
+	FPostProcessSettings& P = Camera->PostProcessSettings;
+	P.AddBlendable(Screen.Get(), 1.f);
+	P.bOverride_AutoExposureMethod = true;
+	P.AutoExposureMethod = AEM_Manual;
+	P.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
+	P.AutoExposureApplyPhysicalCameraExposure = false;
+	P.bOverride_AutoExposureBias = true;
+	P.AutoExposureBias = 0;
+
+	MakeCast();
+	MakeCup();
+	Synth->Start();
+
+	SAssignNew(Hud, SInnScreen, Game.ToSharedRef());
+	Hud->bLocked = !Replay.IsEmpty();
+	if (GEngine && GEngine->GameViewport) GEngine->GameViewport->AddViewportWidgetContent(Hud.ToSharedRef(), 10);
+	FSlateApplication::Get().SetKeyboardFocus(Hud);
+	Step(0);
+	UE_LOG(LogTemp, Display, TEXT("INN 시작, 빠진 재료 %d"), Missing);
+}
+
+void AInnStage::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (Hud && GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Hud.ToSharedRef());
+	Hud.Reset();
+	Super::EndPlay(Reason);
+}
+
+void AInnStage::Rebuild()
+{
+	SeenBuild = Game->BuildId;
+	for (USceneComponent* C : Built) if (C) C->DestroyComponent();
+	Built.Reset();
+	Lamps.Reset();
+	Water = Gate = nullptr;
+	const bool bNight = Game->IsNight();
+
+	TMap<FString, UInstancedStaticMeshComponent*> Groups;
+	TMap<FString, TArray<FTransform>> Places;
+	int32 Index = 0;
+	for (const inn::Part& P : Game->Parts)
+	{
+		const int32 I = Index++;
+		if (I == Game->WaterPart || I == Game->GatePart)
+		{
+			UStaticMeshComponent* C = AddMesh(RootComponent, ShapeName(P.Shape), Material(P.Color), PutPart(P));
+			Built.Add(C);
+			(I == Game->WaterPart ? Water : Gate) = C;
+			continue;
+		}
+		const FString Key = FString(ShapeName(P.Shape)) + UTF8_TO_TCHAR(P.Color);
+		if (!Groups.Contains(Key))
+		{
+			UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(this);
+			C->SetupAttachment(RootComponent);
+			C->SetStaticMesh(FindMesh(ShapeName(P.Shape)));
+			C->SetMaterial(0, Material(P.Color));
+			C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			C->SetCastShadow(false);
+			C->RegisterComponent();
+			Built.Add(C);
+			Groups.Add(Key, C);
+		}
+		Places.FindOrAdd(Key).Add(PutPart(P));
+	}
+	for (const auto& G : Groups) G.Value->AddInstances(Places[G.Key], false);
+
+	for (const inn::Sign& S : Game->Signs)
+	{
+		UStaticMeshComponent* C = AddSign(RootComponent, S.Text);
+		C->SetRelativeTransform(Put(S.X, S.Y, S.Z, 1.65, .4125, 1));
+		Built.Add(C);
+	}
+	for (const inn::Light& L : Game->Lights)
+	{
+		UPointLightComponent* C = NewObject<UPointLightComponent>(this);
+		C->SetupAttachment(RootComponent);
+		C->SetRelativeLocation(Pos(L.X, L.Y, L.Z));
+		C->SetIntensityUnits(ELightUnits::Candelas);
+		C->SetIntensity(static_cast<float>(L.Candela));
+		C->SetLightColor(Hex(L.Color));
+		C->SetAttenuationRadius(900);
+		C->SetCastShadows(false);
+		C->RegisterComponent();
+		Built.Add(C);
+		Lamps.Add(C);
+	}
+	Sun->SetIntensity(bNight ? .55f : 1.8f);
+
+	// 반구 하늘빛: 색 × 세기 / π
+	FLinearColor Sky = Hex(bNight ? 0x99cfffu : 0xffeed3u) * ((bNight ? 1.1f : 2.3f) / UE_PI), Ground = Hex(0x664037u) * ((bNight ? 1.1f : 2.3f) / UE_PI);
+	auto Tint = [&](UMaterialInstanceDynamic* M)
+	{
+		M->SetVectorParameterValue(TEXT("Sky"), Sky);
+		M->SetVectorParameterValue(TEXT("Ground"), Ground);
+	};
+	for (const auto& M : Mats) Tint(M.Value);
+	for (UMaterialInstanceDynamic* M : Skins) if (M) Tint(M);
+	Material("#e7c492")->SetVectorParameterValue(TEXT("Glow"), Hex(bNight ? 0x0e0906u : 0x6a4924u));   // 창호지
+
+	const FColor Fog = bNight ? FColor(0x0b, 0x1b, 0x32) : FColor(0x91, 0xaa, 0xb0);
+	Screen->SetVectorParameterValue(TEXT("Fog"), FLinearColor(Fog.R / 255.f, Fog.G / 255.f, Fog.B / 255.f));   // 톤매핑 뒤 sRGB 공간에서 섞는다
+	Screen->SetScalarParameterValue(TEXT("FogDensity"), bNight ? .055f : .035f);
+}
+
+void AInnStage::Paint()
+{
+	const FQuat Eye = Turn(0, Game->Yaw, 0) * Turn(Game->Pitch, 0, 0);
+	Camera->SetWorldLocationAndRotation(Pos(Game->PX, Game->PY, Game->PZ), Eye);
+	FVector2D View(1600, 900);
+	if (GEngine && GEngine->GameViewport) GEngine->GameViewport->GetViewportSize(View);
+	if (View.Y > 0) Camera->SetFieldOfView(static_cast<float>(FMath::RadiansToDegrees(2 * FMath::Atan(FMath::Tan(FMath::DegreesToRadians(34.)) * View.X / View.Y))));   // 웹판은 세로 68도
+	Screen->SetVectorParameterValue(TEXT("Px"), FLinearColor(static_cast<float>(View.X), static_cast<float>(View.Y), 0.f));
+	Screen->SetScalarParameterValue(TEXT("Alarm"), Game->Alarmed() ? 1 : 0);
+	Screen->SetScalarParameterValue(TEXT("Hide"), Game->IsHidden() && !Game->Alarmed() ? 1 : 0);
+
+	for (auto& C : People)
+	{
+		const inn::Str Key = TCHAR_TO_UTF8(*C.Key);
+		const inn::Target* T = nullptr;
+		for (const inn::Target& Each : Game->Targets) if (Each.Key == Key) T = &Each;
+		C.Value.Root->SetVisibility(T != nullptr, true);
+		if (C.Value.Label)
+		{
+			C.Value.Label->SetVisibility(T && T->LabelOn);
+			if (T) C.Value.Label->SetWorldTransform(FTransform(Eye * Base, Pos(T->X, Key == "Yun" ? 2.22 : 2.02, T->Z), FVector(1.65 * .34, 1, .4125 * .5)));
+		}
+		if (!T) continue;
+		C.Value.Root->SetRelativeLocationAndRotation(Pos(T->X, 0, T->Z), Turn(0, T->Rot, 0));
+		for (USkeletalMeshComponent* B : C.Value.Bodies) SetAnimTime(B, Game->AnimTime(Key));
+	}
+	Glow->SetVisibility(Game->IsNight() && !Game->LevelIndex());
+	Glow->SetIntensity(static_cast<float>(Game->GlowCandela));
+	if (Water) Water->SetRelativeTransform(PutPart(Game->Parts[Game->WaterPart]));
+	if (Gate) Gate->SetRelativeTransform(PutPart(Game->Parts[Game->GatePart]));
+
+	Hand->SetRelativeLocation(Pos(Game->Carry[0], Game->Carry[1], Game->Carry[2]));
+	Sleeves->SetVisibility(Game->CupVisible && Game->CupHeld, true);
+	USceneComponent* Holder = Game->CupHeld ? Hand.Get() : RootComponent.Get();
+	if (Cup->GetAttachParent() != Holder) Cup->AttachToComponent(Holder, FAttachmentTransformRules::KeepRelativeTransform);
+	Cup->SetRelativeLocationAndRotation(Pos(Game->Cup[0], Game->Cup[1], Game->Cup[2]), Turn(Game->CupPitch, 0, 0));
+	Cup->SetVisibility(Game->CupVisible, true);
+	for (int32 I = 0; I < Puffs.Num() && I < static_cast<int32>(Game->Steam.size()); ++I)
+	{
+		const inn::Puff& S = Game->Steam[I];
+		const double R = .016 * S.Scale;
+		Puffs[I]->SetRelativeTransform(Put(S.X, S.Y, S.Z, R, R, R));
+		if (auto* M = Cast<UMaterialInstanceDynamic>(Puffs[I]->GetMaterial(0))) M->SetScalarParameterValue(TEXT("Opacity"), static_cast<float>(S.Opacity));
+	}
+}
+
+void AInnStage::Step(double Dt)
+{
+	Game->Frame(Dt);
+	if (SeenBuild != Game->BuildId) Rebuild();
+	for (const inn::Tone& T : Game->Tones) Synth->Add(T);
+	Game->Tones.clear();
+	Paint();
+	Hud->Refresh();
+}
+
+// 2초 평균이 57fps 아래로 두 번 이어지면 그리는 해상도를 한 번만 낮춘다
+void AInnStage::Adapt(double Dt)
+{
+	AdaptTime += FMath::Min(Dt, .25);
+	++AdaptFrames;
+	if (AdaptTime < 2) return;
+	AdaptBad = AdaptFrames / AdaptTime < 57 ? AdaptBad + 1 : 0;
+	AdaptTime = AdaptFrames = 0;
+	if (AdaptBad != 2) return;
+	if (IConsoleVariable* Scale = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage")))
+		if (Scale->GetFloat() <= 0 || Scale->GetFloat() > 75) Scale->Set(75.f, ECVF_SetByGameSetting);
+}
+
+void AInnStage::Tick(float Dt)
+{
+	Super::Tick(Dt);
+	if (!Replay.IsEmpty()) { RunReplay(Dt); return; }
+	if (!Hud->HasKeyboardFocus() && FSlateApplication::Get().IsActive() && !Hud->HasFocusedDescendants()) FSlateApplication::Get().SetKeyboardFocus(Hud);
+	Step(Dt);
+	if (!Game->PanelOpen()) Adapt(Dt);
+}
+
+// 명령: D/U/B/P/d/u/M/T/Y/S/F는 compare.mjs와 같다. X 이름 = 화면 저장, H 이름 초 = 게임 시간을 멈추고 그리면서 FPS 재기
+void AInnStage::RunReplay(double Dt)
+{
+	if (ShotWait > 0) { --ShotWait; return; }
+	if (HoldLeft > 0)
+	{
+		HoldLeft -= Dt;
+		HoldTime += Dt;
+		HoldWorst = FMath::Max(HoldWorst, Dt);
+		++HoldFrames;
+		Step(0);
+		if (HoldLeft <= 0) UE_LOG(LogTemp, Display, TEXT("INN FPS %s 평균 %.1f 최장 %.0fms"), *HoldName, HoldFrames / HoldTime, HoldWorst * 1000);
+		return;
+	}
+	while (ReplayAt < Replay.Num())
+	{
+		TArray<FString> W;
+		Replay[ReplayAt++].ParseIntoArrayWS(W);
+		if (W.IsEmpty()) continue;
+		const FString& C = W[0];
+		auto Num = [&W](int32 I) { return W.IsValidIndex(I) ? FCString::Atod(*W[I]) : 0.; };
+		const inn::Str Key = W.IsValidIndex(1) ? inn::Str(TCHAR_TO_UTF8(*W[1])) : inn::Str();
+		if (C.Equals(TEXT("D"), ESearchCase::CaseSensitive)) Game->KeyDown(Key);
+		else if (C.Equals(TEXT("d"), ESearchCase::CaseSensitive)) Game->PointerDown();
+		else if (C.Equals(TEXT("U"), ESearchCase::CaseSensitive)) Game->KeyUp(Key);
+		else if (C.Equals(TEXT("u"), ESearchCase::CaseSensitive)) Game->PointerUp();
+		else if (C == TEXT("B")) Game->Blur();
+		else if (C == TEXT("P")) Game->Press(static_cast<int>(Num(1)));
+		else if (C == TEXT("M")) Game->PointerMove(Num(1), Num(2));
+		else if (C == TEXT("T")) Game->Teleport(Num(1), Num(2), Num(3));
+		else if (C == TEXT("Y")) Game->Teleport(Game->PX, Game->PZ, Num(1));
+		else if (C == TEXT("S")) Game->SetDay(Num(1));
+		else if (C == TEXT("H")) { HoldName = W[1]; HoldLeft = Num(2); HoldTime = HoldWorst = 0; HoldFrames = 0; return; }
+		else if (C == TEXT("X"))
+		{
+			FScreenshotRequest::RequestScreenshot(ShotDir / W[1] + TEXT(".png"), true, false);
+			ShotWait = 3;
+			return;
+		}
+		else if (C == TEXT("F"))
+		{
+			++ReplayFrames;
+			Step(Num(1));
+			return;
+		}
+	}
+	UE_LOG(LogTemp, Display, TEXT("INN 재생 끝: %d프레임, 엔딩 %d, 빠진 재료 %d"), ReplayFrames, Game->IsEnding() ? 1 : 0, Missing);
+	Replay.Reset();
+	UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, true);
+}

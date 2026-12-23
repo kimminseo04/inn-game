@@ -8,3 +8,5 @@ Saved/
 *.opensdf
 *.sdf
 *.suo
+Content/
+Dist/
