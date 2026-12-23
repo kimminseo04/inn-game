@@ -1,0 +1,30 @@
+STEP 1 주방 물길 ok {"notes":0,"lv":0,"night":false,"oil":3,"walked":13.6}
+STEP 2 단 ok {"notes":0,"lv":0,"night":false,"oil":3,"walked":25.5}
+STEP 3 찻상 ok {"notes":0,"lv":0,"night":false,"oil":3,"walked":40.8}
+STEP 4 연 ok {"notes":1,"lv":0,"night":false,"oil":3,"walked":45.2}
+STEP 5 무 ok {"notes":2,"lv":0,"night":false,"oil":3,"walked":51.6}
+STEP 6 단 ok {"notes":2,"lv":0,"night":false,"oil":3,"walked":62.5}
+STEP 7 찻상 ok {"notes":2,"lv":0,"night":false,"oil":3,"walked":76.9}
+STEP 8 찻상 ok {"notes":2,"lv":0,"night":false,"oil":3,"walked":76.9}
+STEP 9 찻상 ok {"notes":2,"lv":0,"night":false,"oil":3,"walked":76.9}
+STEP 10 단 ok {"notes":3,"lv":0,"night":false,"oil":3,"walked":85}
+STEP 11 단 ok {"notes":3,"lv":0,"night":false,"oil":3,"walked":85}
+STEP 12 무 ok {"notes":3,"lv":0,"night":false,"oil":3,"walked":95.8}
+STEP 13 찻상 ok {"notes":3,"lv":0,"night":false,"oil":3,"walked":95.8}
+STEP 14 연 ok {"notes":3,"lv":0,"night":false,"oil":3,"walked":100.6}
+STEP 15 칠 호실 ok {"notes":3,"lv":0,"night":false,"oil":3,"walked":110.3}
+STEP 16 봉인지 ok {"notes":4,"lv":0,"night":false,"oil":3,"walked":114.6}
+STEP 17 두 찻잔 ok {"notes":5,"lv":0,"night":false,"oil":3,"walked":116.4}
+STEP 18 봉인병 ok {"notes":6,"lv":0,"night":false,"oil":3,"walked":116.4}
+STEP 19 칠 호실 ok {"notes":6,"lv":0,"night":false,"oil":2,"walked":118.1}
+STEP 20 연 ok {"notes":7,"lv":0,"night":false,"oil":1,"walked":123.4}
+STEP 21 단 ok {"notes":7,"lv":0,"night":false,"oil":1,"walked":127.3}
+STEP 22 칠 호실 ok {"notes":8,"lv":0,"night":true,"oil":1,"walked":131.4}
+STEP 23 병풍 ok {"notes":8,"lv":0,"night":true,"oil":1,"walked":142.4}
+STEP 24 병풍 ok {"notes":8,"lv":0,"night":true,"oil":1,"walked":142.4}
+STEP 25 물독 FAIL {"notes":8,"lv":0,"night":true,"oil":0,"walked":143.3}
+FAIL caught fewer than 3 times (lamps left)
+dodges 21 hides 1 caught 7 walked m 143.3 stuck 25 물독
+FAIL reached the ending by walking
+FAIL no step where walking could not reach the target
+PASS no page errors
