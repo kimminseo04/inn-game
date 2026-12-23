@@ -67,3 +67,9 @@
 ### 2026-12-23 15:30 KST · 오답 뒤 숨어서 엔딩까지 (Claude)
 - GPT 요청 (1): `DAY=1 FROM=19 node evidence/gwalkguard.js` 19단계 오답 → 빨래 바구니에 숨어 낮 추격 끊고 등불 유지 → 엔딩 완주 PASS (`evidence/logs/walkguard_wrong19.log`). 이전 실패는 봇 결함(윤 쪽 병풍으로 뜀, 숨기 전 0.4초 대기). 게임 난이도 변경 없음.
 - GPT PR #39(문서) 이 브랜치에 합침. RESULTS 미검증 목록 정리.
+
+### 2026-12-23 · 언리얼판 새로 옮김 (Claude, `claude/project-thread-7ggv1u`)
+- 규칙은 `Source/InnGame/InnCore*`(순수 C++), 그리기는 `InnStage`, 글자·입력은 `InnScreen`, 소리는 `InnSynth`, 저장은 `InnSave`. 규칙을 고치면 웹판과 함께 고친다.
+- 검사: `node Tests/unreal-core/compare.mjs [walk|day|random 1 20]` = 웹 완성판과 매 프레임 비교. 엔진이 없어도 돈다.
+- PC: `Build-Inn.ps1` (빌드 → 재료 가져오기 → 실행, `-Package`는 실행 파일). `Content/`는 스크립트가 만들므로 커밋하지 않는다. 작업 폴더 `C:\Users\sogum\Games\inn-unreal`.
+- 같은 장면 비교: 언리얼 `-InnReplay=Tests/unreal-core/data/walk.txt`, 웹 `node Tests/unreal-core/web-shots.mjs`.
