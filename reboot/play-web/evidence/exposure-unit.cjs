@@ -4,12 +4,12 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-const start = html.indexOf('function exposure(dt)');
+const start = html.indexOf('function syncExpose()');   // syncExpose·endExpose(07007e6)도 함께 가져온다
 const end = html.indexOf('const slot=', start);
 assert(start >= 0 && end > start, 'exposure function must exist');
 const exposure = html.slice(start, end);
 const run = new Function('hidden', 'exposed', 'night', 'level', 'guard', 'oil', 'seenOil', `
- let P={x:1,z:2},alarm=1,chase=1,over=false,overShown=false;
+ let P={x:1,z:2},alarm=1,chase=1,over=false,overShown=false;const save=()=>{};
  ${exposure}
  exposure(.05);
  return {exposed,alarm,chase,guard,seenOil};
