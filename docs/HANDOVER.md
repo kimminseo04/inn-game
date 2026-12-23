@@ -50,3 +50,10 @@
 - GPT PR #38과 07007e6(낮 추격 정리·오답 노출 저장·모델 중복 방지)을 afdc8df로 합침. 브라우저 확인 gdayend·gexpdup·ghide2·grestart 통과.
 - Gemini 난이도 검수대로 밤 시작·붙잡힘 뒤 윤이 시작점 반대쪽으로 먼저 걷게(a6ba788). 경비 감지 켠 걷기 플레이(gwalkguard.js) 1단계부터 2판 모두 엔딩. Codex 문제 없음.
 - 플레이 페이지 1797991611-e0ce. 미검증: 실제 GPU FPS. 증거 `reboot/play-web/evidence/RESULTS.md`.
+
+### 2026-12-23 12:10 KST · 실제 PC FPS 측정과 최적화 (2311f2b)
+- 민서 PC(Iris Xe, 배터리)에서 evidence/fps.html로 9개 장면 측정. 여관 낮만 56fps, 0.5초마다 최장 117ms 멈춤.
+- 원인: 낮 인물 route() 재계산. 모서리 목록·모서리 간 통과 여부를 맵이 바뀔 때까지 저장(corners/link). 결과는 원래와 같음(2,866건 비교).
+- 해상도 자동 낮추기(adapt, 0e2d6f0)도 있음: 2초 평균 57fps 미만 두 번이면 px 1.
+- 결과: 여관 낮 59.6~59.9, 최장 33ms, px 1.25 유지. 나머지 60.1~60.3. Codex 검토 통과. GPT test 6/6, groutine2, gwalkguard 통과. artifact 1797995369-9094.
+- 남은 것(선택): 여관 낮 8초에 3~5번 한 프레임 빠짐. 인물별 길찾기 시점 어긋내기로 더 줄일 수 있음.
