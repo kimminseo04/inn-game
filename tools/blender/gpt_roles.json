@@ -1,0 +1,16 @@
+{
+  "_note": "GPT 3D 인물(gpt/reboot-character-rigs 725624f)을 기존 게임 인물 설정(docs/art/turnaround)에 맞춘 값. base=몸, face=얼굴을 가져올 옛 판(6cd72ca), strip=머리 위 소품 빼기, props=다른 모델 머리 소품 옮기기, 색은 sRGB hex.",
+  "clerk": {"base": "Yeon", "hair": "1a1719", "coat": "1d1b20", "under": "2b2731", "trim": "5e2630", "metal": "5a4c36", "inner": "8a8078", "eyes": "human"},
+  "keeper": {"base": "Guest", "hair": "141214", "coat": "8a99a4", "under": "1f4646", "trim": "2c3a46", "inner": "c8ccd0", "eyes": "human", "skin": "e4c3a2"},
+  "boat": {"base": "Ferryman", "hair": "161412", "coat": "ad8838", "under": "5a2a30", "trim": "3e2c22", "metal": "7a6438", "eyes": "human", "skin": "e4c3a2"},
+  "sori": {"base": "Sori", "hair": "1e1511", "coat": "e8925a", "under": "d97f45", "trim": "b8683a", "inner": "f2d2b4", "eyes": "human", "skin": "e4c3a2"},
+  "petal": {"base": "Dan", "hair": "66665a", "skin": "a6a493", "coat": "6c6a5c", "under": "57564b", "trim": "8c6a74", "keep": ["ed9a9fc", "ffc6adc", "cca461m", "579587g", "d8a858m"]},
+  "soot": {"base": "Mu", "hair": "141210", "skin": "35302c", "coat": "2a2826", "under": "1c1a19", "trim": "3a3632", "inner": "3c3a36", "metal": "4a4640"},
+  "reed": {"base": "Otter", "hair": "bcb262", "skin": "a9b06e", "coat": "7a8a3a", "under": "5a6a2a", "trim": "a39c52", "inner": "c8c48a"},
+  "stone": {"base": "Villager", "hair": "3a3a38", "skin": "5e5d59", "coat": "4a4a47", "under": "393937", "trim": "5c5a55", "metal": "6a6a66", "inner": "6e6c66"},
+  "fold": {"base": "Lodger", "hair": "b8302a", "coat": "ece0c6", "under": "b8302a", "trim": "d84a3a", "inner": "f6efe2"},
+  "spring": {"base": "Spring", "spirit": true, "hair": "24442c", "skin": "a3c7a8", "coat": "a9d4b6", "under": "8bc0a2", "trim": "e8a8b8", "inner": "f0e6e0", "props": [{"from": "Yun", "mats": ["d8a858m", "925127m"], "above": 0.12, "color": "7a5a3a"}]},
+  "summer": {"base": "Watch", "spirit": true, "hair": "2a8a86", "skin": "5f7fc4", "coat": "e6eaea", "under": "2a8a84", "trim": "d8b860", "inner": "f4f4f0"},
+  "autumn": {"base": "Ringer", "spirit": true, "hair": "4a2418", "coat": "c0602a", "under": "8a3a1c", "trim": "e0a030", "inner": "f0d8a8", "props": [{"from": "Dan", "mats": ["ed9a9fc", "ffc6adc", "cca461m", "579587g"], "above": 0.05, "color": "e8b030"}], "skin": "e8c8a4", "strip_above": -0.15},
+  "winter": {"base": "Peddler", "spirit": true, "hair": "eef3f8", "skin": "dfe7ee", "coat": "dce6ee", "under": "b2c6da", "trim": "f8f8ff", "inner": "ffffff", "metal": "c8d4e0", "strip_above": -0.15}
+}

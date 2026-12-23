@@ -1,0 +1,10 @@
+const { chromium } = require('playwright');
+const must = (ok, what) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) process.exitCode = 1; };
+(async () => { const b = await chromium.launch({ args: ['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'] });
+ const p = await b.newPage({ viewport: { width: 320, height: 180 }, deviceScaleFactor: 2 }); const errs = []; p.on('pageerror', e => errs.push(e.message));
+ await p.goto('http://localhost:8768/index.html'); await p.waitForTimeout(4000);
+ const a = await p.evaluate(() => window.__t.px()); await p.waitForTimeout(3000); const a2 = await p.evaluate(() => window.__t.px());
+ must(a === 1.6 && a2 === 1.6, 'start panel open: stays 1.6 (' + a + ',' + a2 + ')');
+ await p.click('section button'); await p.waitForTimeout(25000);
+ const c = await p.evaluate(() => window.__t.px()); must(c === 1, 'slow frames while playing: drops to 1 (' + c + ')');
+ must(errs.length === 0, 'no page errors'); await b.close(); })();
