@@ -36,6 +36,13 @@ private:
 	void Look(const FInputActionValue& Value);
 	void OnInteract();
 	void OnNotebook();
+	void OnAccuse();
+	void OnSubmit();
+	void OnRetry();
+	void PinItem();
+	void TurnItem();
+	void CompareItems();
+	void OfferItem();
 	void OnPresent(int32 Slot);
 	AActor* FindInteractable() const;
 

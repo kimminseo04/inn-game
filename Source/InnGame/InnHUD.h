@@ -16,7 +16,14 @@ public:
 	void ClearSubtitle() { SubSpeaker = FText::GetEmpty(); SubLine = FText::GetEmpty(); }
 
 	void Toast(const FText& Msg, float Seconds = 2.f);
-	void ToggleNotebook() { bNotebook = !bNotebook; }
+	FName Pinned;
+	FName Current;
+	bool bReverse = false;
+	bool bPinnedReverse = false;
+	int32 Row = 0;
+	bool bAccusing = false;
+	TArray<FName> Selected;
+	void ToggleNotebook() { bNotebook = !bNotebook; bAccusing = false; Selected.Reset(); }
 	bool IsNotebookOpen() const { return bNotebook; }
 
 	virtual void DrawHUD() override;

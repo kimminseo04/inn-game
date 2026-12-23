@@ -1,0 +1,137 @@
+#include "InnLayout.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
+
+void AInnLayout::BeginPlay()
+{
+	Super::BeginPlay();
+	if (!bDressInterior || !Blocks->GetStaticMesh()) return;
+	UStaticMesh* Cube = Blocks->GetStaticMesh();
+	UStaticMesh* Round = LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	if (!Round) return;
+	auto* Base = Cube->GetMaterial(0);
+	if (!Base) return;
+	enum EFinish { Frame, Cedar, Honey, Amber, Brass, Jade, Blue, Rose, Milk, Rock, Petal, Plum, Count };
+	const FColor Palette[] = {
+		{64,32,25},{136,69,43},{158,91,57},{255,185,82},{200,132,60},
+		{51,155,130},{49,113,148},{200,116,106},{212,182,131},{95,85,77},{255,180,163},{103,42,61}
+	};
+	static_assert(UE_ARRAY_COUNT(Palette)==Count);
+	auto Tint = [&](EFinish K)
+	{
+		auto* Mat = UMaterialInstanceDynamic::Create(Base,this);
+		Mat->SetVectorParameterValue(TEXT("Color"),FLinearColor::FromSRGBColor(Palette[K]));
+		return Mat;
+	};
+	Blocks->SetMaterial(0,Tint(Frame));
+	// Batches share geometry and materials. All movement collision stays on Blocks.
+	UInstancedStaticMeshComponent* Batches[Count][2] = {};
+	auto Piece = [&](EFinish K,FVector Center,FVector Size,bool Oval=false)
+	{
+		auto*& Batch = Batches[K][Oval ? 1 : 0];
+		if (!Batch)
+		{
+			Batch = NewObject<UInstancedStaticMeshComponent>(this);
+			Batch->SetupAttachment(Blocks);
+			Batch->SetStaticMesh(Oval ? Round : Cube);
+			Batch->SetMaterial(0,Tint(K));
+			Batch->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Batch->SetCanEverAffectNavigation(false);
+			Batch->RegisterComponent();
+		}
+		Batch->AddInstance(FTransform(FRotator::ZeroRotator,Center,Size/100.));
+	};
+	auto Lamp = [&](FVector P,float Drop)
+	{
+		Piece(Frame,P+FVector(0,0,Drop*.5),FVector(3,3,Drop));
+		Piece(Amber,P,FVector(48,48,61),true);
+		for (int32 Sign : {-1,1})
+			Piece(Brass,P+FVector(0,0,Sign*28),FVector(33,33,5));
+		for (int32 J=-2; J<=2; ++J)
+			Piece(Cedar,P+FVector(0,0,J*8),FVector(51-J*J*1.6,51-J*J*1.6,2),true);
+		auto* Light = NewObject<UPointLightComponent>(this);
+		Light->SetupAttachment(Blocks);
+		Light->SetMobility(EComponentMobility::Movable);
+		Light->SetRelativeLocation(P-FVector(0,0,43));
+		Light->SetLightColor(FLinearColor(1,.64f,.36f));
+		Light->SetAttenuationRadius(820.f);
+		Light->SetIntensity(4800.f);
+		Light->SetCastShadows(false);
+		Light->RegisterComponent();
+	};
+	FRandomStream Grain(1042);
+	for (const auto& Room : Rooms)
+	{
+		const FVector C = PlanPoint(Room.Center.X,Room.Center.Y,Room.Floor*(WallHeight+WallThickness));
+		const double W = Room.Size.X*PlanScale, D = Room.Size.Y*PlanScale;
+		if (W<100 || D<100) continue;
+		const int32 Rows = FMath::Max(1,FMath::RoundToInt(D/32.));
+		const double Pitch = D/Rows;
+		for (int32 J=0; J<Rows; ++J)
+		{
+			double X = -W*.5;
+			while (X<W*.5-1)
+			{
+				const double L = FMath::Min(W*.5-X,static_cast<double>(Grain.FRandRange(200,440)));
+				Piece(Grain.RandRange(0,3) ? Cedar : Honey,C+FVector(X+L*.5,(J+.5)*Pitch-D*.5,0),FVector(L-.65,Pitch-.65,1.2));
+				X+=L;
+			}
+		}
+		const int32 Bays = FMath::Max(1,FMath::RoundToInt(W/460.));
+		for (int32 I=0; I<=Bays; ++I)
+		{
+			const double X = W*(static_cast<double>(I)/Bays-.5);
+			Piece(Cedar,C+FVector(X,0,WallHeight-23),FVector(29,D,42));
+			for (int32 Sign : {-1,1})
+			{
+				if (FMath::Abs(X)<DoorWidth*.5+36 && (Sign>0 ? Room.bDoorE : Room.bDoorW)) continue;
+				const FVector Post = C+FVector(X,Sign*(D*.5-17),0);
+				Piece(Cedar,Post+FVector(0,0,WallHeight*.5),FVector(31,31,WallHeight));
+				Piece(Brass,Post+FVector(0,0,39),FVector(34,34,6));
+				Piece(Rock,Post+FVector(0,0,16),FVector(40,40,32));
+			}
+		}
+		const int32 NX = FMath::Max(1,FMath::CeilToInt(W/880.));
+		const int32 NY = FMath::Max(1,FMath::CeilToInt(D/880.));
+		for (int32 I=0; I<NX; ++I)
+			for (int32 J=0; J<NY; ++J)
+				Lamp(C+FVector(W*((I+.5)/NX-.5),D*((J+.5)/NY-.5),WallHeight-105),105);
+		if (Room.Name=="Bath")
+		{
+			auto Pool = [&](double X,double Y,double A,double B,EFinish K)
+			{
+				const FVector P = C+PlanPoint(X,Y,49);
+				Piece(K,P,PlanPoint(A-8,B-8,1.5));
+				for (int32 Side : {-1,1})
+				{
+					for (double U=-A/2; U<A/2; U+=26)
+						Piece(Rock,P+PlanPoint(U,Side*B/2,8),PlanPoint(33,22,Grain.FRandRange(15,25)),true);
+					for (double V=-B/2; V<B/2; V+=26)
+						Piece(Rock,P+PlanPoint(Side*A/2,V,8),PlanPoint(22,33,Grain.FRandRange(15,25)),true);
+				}
+				if (K==Rose)
+					for (int32 N=0; N<62; ++N)
+						Piece(Petal,P+PlanPoint(A*Grain.FRandRange(-.42f,.42f),B*Grain.FRandRange(-.42f,.42f),1.2),FVector(9,6,1.1),true);
+			};
+			Pool(-300,-360,380,430,Jade);
+			Pool(250,-365,270,280,Milk);
+			Pool(250,365,270,280,Blue);
+			Pool(-300,350,330,320,Rose);
+		}
+		if (Room.Name=="Hall")
+		{
+			const FVector Rack = C+PlanPoint(-295,-470,140);
+			Piece(Cedar,Rack,FVector(310,20,200));
+			for (int32 I=-4; I<=4; ++I)
+				for (int32 J=-1; J<=1; ++J)
+				{
+					const FVector Peg = Rack+FVector(I*32,15,J*57);
+					Piece(Brass,Peg,FVector(7,12,7),true);
+					Piece(Milk,Peg+FVector(0,4,-21),FVector(17,4,35));
+					Piece(Plum,Peg+FVector(0,7,-27),FVector(7,1,7));
+				}
+		}
+	}
+}
