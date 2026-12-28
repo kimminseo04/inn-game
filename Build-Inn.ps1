@@ -18,7 +18,7 @@ if ($LASTEXITCODE) { throw "빌드 실패 ($LASTEXITCODE)" }
 New-Item -ItemType Directory -Force "$root\Content\Fonts", "$root\Saved" | Out-Null
 Copy-Item "$root\RawAssets\fonts\*" "$root\Content\Fonts" -Force
 
-$files = Get-ChildItem "$root\RawAssets\meshes", "$root\RawAssets\textures", "$root\reboot\play-web\cast", "$root\tools\unreal\import_assets.py" -Recurse -File | Sort-Object FullName
+$files = Get-ChildItem "$root\RawAssets\meshes", "$root\RawAssets\textures", "$root\reboot\play-web\cast", "$root\tools\unreal\import_assets.py", "$root\tools\unreal\merge_cast.py" -Recurse -File | Sort-Object FullName
 $stamp = ($files | ForEach-Object { (Get-FileHash $_.FullName -Algorithm SHA1).Hash }) -join ''
 $stampFile = "$root\Saved\InnImport.stamp"
 $done = "$root\Saved\InnImport.txt"

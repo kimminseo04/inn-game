@@ -1,13 +1,17 @@
 # 언리얼 에디터 파이썬: RawAssets/와 reboot/play-web/cast/*.glb를 /Game/Inn으로 가져오고 재질을 만든다.
 # 실행: UnrealEditor-Cmd.exe InnGame.uproject -run=pythonscript -script="<이 파일>" (Build-Inn.ps1이 부른다)
 # 성공하면 Saved/InnImport.txt에 OK를 남긴다. 하나라도 어긋나면 오류로 끝난다.
-import json, os, struct, traceback
+import os, sys, traceback
 import unreal
 
 ROOT = os.path.abspath(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))
 RAW = os.path.join(ROOT, "RawAssets")
 CAST = os.path.join(ROOT, "reboot", "play-web", "cast")
+sys.path.insert(0, os.path.join(ROOT, "tools", "unreal"))
+import merge_cast
+
 DONE = os.path.join(ROOT, "Saved", "InnImport.txt")
+MERGED = os.path.join(ROOT, "Intermediate", "InnCast")
 TOOLS = unreal.AssetToolsHelpers.get_asset_tools()
 LIB = unreal.EditorAssetLibrary
 MEL = unreal.MaterialEditingLibrary
@@ -93,16 +97,23 @@ def lit(name, skin):
     mat.set_editor_property("two_sided", skin)
     mat.set_editor_property("used_with_skeletal_mesh" if skin else "used_with_instanced_static_meshes", True)
     g = Graph(mat)
-    color, tex, metal = g.vec("Color"), g.map(), g.num("Metal", 0)
-    base = g.code("return C.rgb*M.rgb;", F3, C=color, M=(tex, "RGB"))
+    if skin:
+        # 합친 인물(merge_cast.py)은 색과 재질 값을 UV 네 벌에 담고 있다. y가 .75로 읽히면 엔진이 V를 뒤집은 것이다.
+        uv = [g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=i) for i in range(4)]
+        base = g.code("return float3(A.x,F.y>.5?1-A.y:A.y,B.x);", F3, A=uv[0], B=uv[1], F=uv[3])
+        metal = g.code("return F.y>.5?1-B.y:B.y;", F1, B=uv[1], F=uv[3])
+        rough, spec = g.code("return R.x;", F1, R=uv[2]), g.code("return S.x;", F1, S=uv[3])
+    else:
+        color, tex, metal, rough, spec = g.vec("Color"), g.map(), g.num("Metal", 0), g.num("Rough", .52), g.num("Spec", .5)
+        base = g.code("return C.rgb*M.rgb;", F3, C=color, M=(tex, "RGB"))
     normal = g.node(unreal.MaterialExpressionPixelNormalWS)
     glow = g.code("return G.rgb+B*(1-M)*lerp(Lo.rgb,Hi.rgb,saturate(N.z*.5+.5));", F3,
                   G=g.vec("Glow", (0, 0, 0, 1)), B=base, M=metal, Lo=g.vec("Ground", (0, 0, 0, 1)), Hi=g.vec("Sky", (0, 0, 0, 1)), N=normal)
     g.out(base, MP.MP_BASE_COLOR)
     g.out(glow, MP.MP_EMISSIVE_COLOR)
     g.out(metal, MP.MP_METALLIC)
-    g.out(g.num("Rough", .52), MP.MP_ROUGHNESS)
-    g.out(g.num("Spec", .5), MP.MP_SPECULAR)
+    g.out(rough, MP.MP_ROUGHNESS)
+    g.out(spec, MP.MP_SPECULAR)
     return g.done()
 
 
@@ -154,29 +165,17 @@ def screen():
     return g.done()
 
 
-def glb_materials(path):
-    data = open(path, "rb").read()
-    n = struct.unpack("<I", data[12:16])[0]
-    out = {}
-    for m in json.loads(data[20:20 + n])["materials"]:
-        p, x = m.get("pbrMetallicRoughness", {}), m.get("extensions", {})
-        s, tint = x.get("KHR_materials_specular", {}), x.get("KHR_materials_specular", {}).get("specularColorFactor", [1, 1, 1])
-        k = x.get("KHR_materials_emissive_strength", {}).get("emissiveStrength", 1)
-        out[m["name"]] = dict(color=p.get("baseColorFactor", [1, 1, 1, 1]), metal=p.get("metallicFactor", 1), rough=p.get("roughnessFactor", 1),
-                              spec=.5 * min(1, s.get("specularFactor", 1) * (.2126 * tint[0] + .7152 * tint[1] + .0722 * tint[2])),
-                              glow=[v * k for v in m.get("emissiveFactor", [0, 0, 0])])
-    return out
-
-
 def cast(key, base):
     folder = "/Game/Inn/Cast/" + key
     if LIB.does_directory_exist(folder):
         LIB.delete_directory(folder)
-    assets = bring(os.path.join(CAST, key + ".glb"), folder)
-    table = glb_materials(os.path.join(CAST, key + ".glb"))
+    os.makedirs(MERGED, exist_ok=True)
+    one = os.path.join(MERGED, key + ".glb")
+    table = merge_cast.merge(os.path.join(CAST, key + ".glb"), one)
+    assets = bring(one, folder)
     meshes = [p for p in assets if kind(p) == "SkeletalMesh"]
     clips = [p for p in assets if kind(p) == "AnimSequence"]
-    if not meshes or len(clips) != 1:
+    if len(meshes) != 1 or len(clips) != 1:
         raise RuntimeError("%s: 몸 %d개, 동작 %d개" % (key, len(meshes), len(clips)))
     made, used = {}, 0
     for path in meshes:
@@ -188,13 +187,9 @@ def cast(key, base):
             if not name:
                 raise RuntimeError("%s: 모르는 재질 %s / %s" % (key, slot.get_editor_property("material_slot_name"), old))
             if name not in made:
-                v = table[name]
                 mi = TOOLS.create_asset("MI_" + name, folder + "/Skin", unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
                 MEL.set_material_instance_parent(mi, base)
-                MEL.set_material_instance_vector_parameter_value(mi, "Color", unreal.LinearColor(*v["color"]))
-                MEL.set_material_instance_vector_parameter_value(mi, "Glow", unreal.LinearColor(*v["glow"], 1))
-                for p, k in (("Metal", "metal"), ("Rough", "rough"), ("Spec", "spec")):
-                    MEL.set_material_instance_scalar_parameter_value(mi, p, v[k])
+                MEL.set_material_instance_vector_parameter_value(mi, "Glow", unreal.LinearColor(*table[name], 1))
                 LIB.save_loaded_asset(mi)
                 made[name] = mi
             slot.set_editor_property("material_interface", made[name])

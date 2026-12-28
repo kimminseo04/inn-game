@@ -10,3 +10,4 @@ Saved/
 *.suo
 Content/
 Dist/
+__pycache__/
