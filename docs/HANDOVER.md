@@ -73,3 +73,6 @@
 - 검사: `node Tests/unreal-core/compare.mjs [walk|day|random 1 20]` = 웹 완성판과 매 프레임 비교. 엔진이 없어도 돈다.
 - PC: `Build-Inn.ps1` (빌드 → 재료 가져오기 → 실행, `-Package`는 실행 파일). `Content/`는 스크립트가 만들므로 커밋하지 않는다. 작업 폴더 `C:\Users\sogum\Games\inn-unreal`.
 - 같은 장면 비교: 언리얼 `-InnReplay=Tests/unreal-core/data/walk.txt`, 웹 `node Tests/unreal-core/web-shots.mjs`.
+- 인물은 가져올 때 `tools/unreal/merge_cast.py`가 한 몸으로 합친다(색은 UV에 담음). 원본과 같은지는 `node Tests/unreal-core/merge-check.mjs`.
+- 속도: `-InnReplay=Tests/unreal-core/data/play-day.txt -InnAdapt` (로그 `INN FPS`). 60fps로 묶었고, 느리면 해상도를 75%, 60%로 낮춘다.
+- 2026-12-28 PC 확인: 빌드·패키징 오류 0, 실행 파일이 처음부터 엔딩까지 59~60fps(1280x720), 48장면이 웹판과 거의 같음. 전체 화면에서 오래 돌린 속도와 실제 키보드·마우스·소리는 아직.
