@@ -161,6 +161,7 @@ void AInnStage::MakeCast()
 {
 	UMaterialInstanceDynamic* Shade = UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Inn/Materials/M_Fade.M_Fade")), this);
 	Shade->SetTextureParameterValue(TEXT("Map"), LoadObject<UTexture2D>(nullptr, TEXT("/Game/Inn/Textures/Shade.Shade")));
+	Shade->SetScalarParameterValue(TEXT("Curve"), 2.2f);   // 웹판은 sRGB에서, 언리얼은 선형에서 섞으므로 어둡기를 맞춘다
 	const TPair<const TCHAR*, const char*> Names[] = {{TEXT("Yeon"), "연"}, {TEXT("Mu"), "무"}, {TEXT("Dan"), "단"}, {TEXT("Yun"), "윤"}, {TEXT("Sori"), ""}};
 	for (const auto& N : Names)
 	{
@@ -228,6 +229,7 @@ void AInnStage::MakeCup()
 	for (int32 I = 0; I < 8; ++I)
 	{
 		UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Inn/Materials/M_Fade.M_Fade")), this);
+		M->SetVectorParameterValue(TEXT("Color"), FLinearColor(.2f, .2f, .2f));   // 위와 같은 이유로 김은 옅게
 		Puffs.Add(AddMesh(Cup, TEXT("Ball"), M, FTransform::Identity));
 	}
 }

@@ -117,7 +117,7 @@ def unlit(name, fade):
     color, tex = g.vec("Color"), g.map()
     g.out(g.code("return C.rgb*M.rgb;", F3, C=color, M=(tex, "RGB")), MP.MP_EMISSIVE_COLOR)
     if fade:
-        g.out(g.code("return A*O;", F1, A=(tex, "A"), O=g.num("Opacity", 1)), MP.MP_OPACITY)
+        g.out(g.code("return 1-pow(saturate(1-A*O),P);", F1, A=(tex, "A"), O=g.num("Opacity", 1), P=g.num("Curve", 1)), MP.MP_OPACITY)
     return g.done()
 
 
