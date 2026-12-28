@@ -23,6 +23,8 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "RHI.h"
+#include "Styling/CoreStyle.h"
+#include "Widgets/Images/SImage.h"
 #include "RenderTimer.h"
 #if WITH_EDITOR
 #include "ShaderCompiler.h"
@@ -271,7 +273,9 @@ void AInnStage::BeginPlay()
 	FSlateApplication::Get().SetKeyboardFocus(Hud);
 	Step(0);
 #if WITH_EDITOR
-	if (GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation();   // 덜 된 재질이 첫 화면에 보이지 않게
+	GAreScreenMessagesEnabled = false;
+	Cover = SNew(SImage).Image(FCoreStyle::Get().GetBrush("WhiteBrush")).ColorAndOpacity(FLinearColor::Black);
+	if (GEngine && GEngine->GameViewport) GEngine->GameViewport->AddViewportWidgetContent(Cover.ToSharedRef(), 20);
 #endif
 	UE_LOG(LogTemp, Display, TEXT("INN 시작, 빠진 재료 %d"), Missing);
 }
@@ -279,6 +283,8 @@ void AInnStage::BeginPlay()
 void AInnStage::EndPlay(const EEndPlayReason::Type Reason)
 {
 	if (Hud && GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Hud.ToSharedRef());
+	if (Cover && GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Cover.ToSharedRef());
+	Cover.Reset();
 	Hud.Reset();
 	Super::EndPlay(Reason);
 }
@@ -429,9 +435,28 @@ void AInnStage::Adapt(double Dt)
 		if (Scale->GetFloat() <= 0 || Scale->GetFloat() > 75) Scale->Set(75.f, ECVF_SetByGameSetting);
 }
 
+bool AInnStage::Warming()
+{
+	if (!Cover) return false;
+#if WITH_EDITOR
+	const double From = FPlatformTime::Seconds();
+	const bool bBusy = GShaderCompilingManager && GShaderCompilingManager->IsCompiling();
+	if (bBusy) GShaderCompilingManager->FinishAllCompilation();
+	WarmCalm = bBusy ? 0 : WarmCalm + 1;
+	WarmTime += FPlatformTime::Seconds() - From;
+	if (WarmCalm < 20 && WarmTime < 180) return true;   // 새로 만들 것이 20프레임 동안 없으면 끝
+	UE_LOG(LogTemp, Display, TEXT("INN 재질 준비 %.1f초"), WarmTime);
+	GAreScreenMessagesEnabled = true;
+#endif
+	if (GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Cover.ToSharedRef());
+	Cover.Reset();
+	return false;
+}
+
 void AInnStage::Tick(float Dt)
 {
 	Super::Tick(Dt);
+	if (Warming()) return;
 	if (!Replay.IsEmpty()) { RunReplay(Dt); return; }
 	if (!Hud->HasKeyboardFocus() && FSlateApplication::Get().IsActive() && !Hud->HasFocusedDescendants()) FSlateApplication::Get().SetKeyboardFocus(Hud);
 	Step(Dt);

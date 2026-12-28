@@ -74,6 +74,11 @@ private:
 	FString HoldName, ShotDir;
 	int32 ShotWait = 0;
 
+	// 에디터 실행에서는 재질이 처음 그려질 때 만들어진다. 다 될 때까지 검은 막으로 가린다
+	TSharedPtr<SWidget> Cover;
+	int32 WarmCalm = 0;
+	double WarmTime = 0;
+
 	UStaticMesh* FindMesh(const FString& Name);
 	UTexture2D* FindSign(const inn::Str& Label);
 	UMaterialInstanceDynamic* Material(const char* Color, bool bProp = false);
@@ -86,5 +91,6 @@ private:
 	void Step(double Dt);
 	void RunReplay(double Dt);
 	void ReadPreset();
+	bool Warming();
 	void Adapt(double Dt);
 };

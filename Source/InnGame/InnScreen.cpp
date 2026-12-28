@@ -124,7 +124,12 @@ void SInnScreen::Construct(const FArguments&, TSharedRef<inn::Game> InGame)
 			[
 				SNew(SBox)
 				.WidthOverride_Lambda([this] { return FOptionalSize(FMath::Min(630.f, static_cast<float>(Area().X) * .72f)); })
-				.MaxDesiredHeight_Lambda([this] { return FOptionalSize(static_cast<float>(Area().Y) * .46f); })
+				.MaxDesiredHeight_Lambda([this] { 
+					// 웹판처럼 위아래 여백 8vw 안에 제목과 버튼(148px)이 들어가고 남는 만큼만
+					const float W = static_cast<float>(Area().X), H = static_cast<float>(Area().Y);
+					const float Rest = H - .16f * W - 1.36f * FMath::Clamp(W * .05f, 32.f, 76.f) - 148.f;
+					return FOptionalSize(FMath::Clamp(Rest, 58.f, H * .46f));
+				})
 				[
 					SNew(SScrollBox)
 					+ SScrollBox::Slot()
@@ -161,13 +166,13 @@ void SInnScreen::Refresh()
 	if (SeenPanel == Game->PanelId) return;
 	SeenPanel = Game->PanelId;
 	Title = ToText(Game->Title());
-	Body = ToText(Game->Text());
+	Body = FText::FromString(ToText(Game->Text()).ToString().Replace(TEXT("…"), TEXT("...")));   // 이 글꼴의 …는 가운데에 찍힌다
 	Row->ClearChildren();
 	for (int32 I = 0; I < static_cast<int32>(Game->Choices().size()); ++I)
 	{
 		Row->AddSlot().AutoWidth().Padding(4)
 		[
-			SNew(SButton).ButtonStyle(&ButtonStyle).IsFocusable(false).ContentPadding(FMargin(24, 12)).IsEnabled(!bLocked)
+			SNew(SButton).ButtonStyle(&ButtonStyle).IsFocusable(false).ContentPadding(FMargin(24, 12)).Visibility(bLocked ? EVisibility::HitTestInvisible : EVisibility::Visible)
 			.OnClicked_Lambda([this, I] { Game->Press(I); return FReply::Handled(); })
 			[
 				SNew(STextBlock).Text(ToText(Game->Choices()[I].Label)).Font(Font(Sans, 15)).ColorAndOpacity(Hex(TEXT("ffe4b6")))
