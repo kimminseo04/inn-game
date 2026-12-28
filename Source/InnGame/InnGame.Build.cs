@@ -6,6 +6,6 @@ public class InnGame : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		bUseUnity = false;
-		PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore", "Slate", "SlateCore", "AudioMixer", "AssetRegistry", "ApplicationCore" });
+		PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore", "Slate", "SlateCore", "AudioMixer", "AssetRegistry", "ApplicationCore", "RHI", "RenderCore" });
 	}
 }

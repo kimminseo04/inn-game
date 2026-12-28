@@ -22,6 +22,11 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "RHI.h"
+#include "RenderTimer.h"
+#if WITH_EDITOR
+#include "ShaderCompiler.h"
+#endif
 #include "UnrealClient.h"
 
 namespace
@@ -236,6 +241,7 @@ void AInnStage::BeginPlay()
 		Disk.Slot = TEXT("InnReplay");   // 사람의 저장은 건드리지 않는다
 		Disk.Clear();
 		if (!FFileHelper::LoadFileToStringArray(Replay, *File)) UE_LOG(LogTemp, Error, TEXT("INN 재생 파일 없음 %s"), *File);
+		ReadPreset();
 		ShotDir = FPaths::ProjectSavedDir() / TEXT("InnShots");
 	}
 	Game = MakeShared<inn::Game>(Disk);
@@ -262,6 +268,9 @@ void AInnStage::BeginPlay()
 	if (GEngine && GEngine->GameViewport) GEngine->GameViewport->AddViewportWidgetContent(Hud.ToSharedRef(), 10);
 	FSlateApplication::Get().SetKeyboardFocus(Hud);
 	Step(0);
+#if WITH_EDITOR
+	if (GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation();   // 덜 된 재질이 첫 화면에 보이지 않게
+#endif
 	UE_LOG(LogTemp, Display, TEXT("INN 시작, 빠진 재료 %d"), Missing);
 }
 
@@ -427,6 +436,24 @@ void AInnStage::Tick(float Dt)
 	if (!Game->PanelOpen()) Adapt(Dt);
 }
 
+// 첫 줄이 V면 그 저장에서 시작한다 (V 장소 밤 찻잔 등불 빗장 노출 수첩…, 탭으로 나눔. runner.cpp와 같다)
+void AInnStage::ReadPreset()
+{
+	TArray<FString> W;
+	if (Replay.IsEmpty() || !Replay[0].StartsWith(TEXT("V"))) return;
+	Replay[0].ParseIntoArray(W, TEXT("\t"));
+	if (W.Num() < 7) return;
+	inn::SaveData D;
+	D.Level = FCString::Atoi(*W[1]);
+	D.Night = W[2] == TEXT("1");
+	D.Tea = FCString::Atoi(*W[3]);
+	D.Oil = FCString::Atoi(*W[4]);
+	D.Unlocked = W[5] == TEXT("1");
+	D.Exposed = FCString::Atod(*W[6]);
+	for (int32 I = 7; I < W.Num(); ++I) D.Notes.push_back({TCHAR_TO_UTF8(*W[I]), TCHAR_TO_UTF8(*W[I])});
+	Disk.Save(D);
+}
+
 // 명령: D/U/B/P/d/u/M/T/Y/S/F는 compare.mjs와 같다. X 이름 = 화면 저장, H 이름 초 = 게임 시간을 멈추고 그리면서 FPS 재기
 void AInnStage::RunReplay(double Dt)
 {
@@ -437,8 +464,13 @@ void AInnStage::RunReplay(double Dt)
 		HoldTime += Dt;
 		HoldWorst = FMath::Max(HoldWorst, Dt);
 		++HoldFrames;
+		HoldGame += FPlatformTime::ToMilliseconds(GGameThreadTime);
+		HoldRender += FPlatformTime::ToMilliseconds(GRenderThreadTime);
+		HoldRhi += FPlatformTime::ToMilliseconds(GRHIThreadTime);
+		HoldGpu += FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles());
 		Step(0);
-		if (HoldLeft <= 0) UE_LOG(LogTemp, Display, TEXT("INN FPS %s 평균 %.1f 최장 %.0fms"), *HoldName, HoldFrames / HoldTime, HoldWorst * 1000);
+		if (HoldLeft <= 0) UE_LOG(LogTemp, Display, TEXT("INN FPS %s 평균 %.1f 최장 %.0fms | 게임 %.1f 렌더 %.1f RHI %.1f GPU %.1fms"), *HoldName, HoldFrames / HoldTime, HoldWorst * 1000,
+			HoldGame / HoldFrames, HoldRender / HoldFrames, HoldRhi / HoldFrames, HoldGpu / HoldFrames);
 		return;
 	}
 	while (ReplayAt < Replay.Num())
@@ -459,7 +491,7 @@ void AInnStage::RunReplay(double Dt)
 		else if (C == TEXT("T")) Game->Teleport(Num(1), Num(2), Num(3));
 		else if (C == TEXT("Y")) Game->Teleport(Game->PX, Game->PZ, Num(1));
 		else if (C == TEXT("S")) Game->SetDay(Num(1));
-		else if (C == TEXT("H")) { HoldName = W[1]; HoldLeft = Num(2); HoldTime = HoldWorst = 0; HoldFrames = 0; return; }
+		else if (C == TEXT("H")) { HoldName = W[1]; HoldLeft = Num(2); HoldTime = HoldWorst = HoldGame = HoldRender = HoldRhi = HoldGpu = 0; HoldFrames = 0; return; }
 		else if (C == TEXT("X"))
 		{
 			FScreenshotRequest::RequestScreenshot(ShotDir / W[1] + TEXT(".png"), true, false);

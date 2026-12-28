@@ -10,6 +10,7 @@ fs.mkdirSync(out, { recursive: true })
 let html = fs.readFileSync(path.join(web, 'index.html'), 'utf8')
 const swap = (a, b) => { if (!html.includes(a)) throw Error('못 찾음 ' + a); html = html.replace(a, () => b) }
 swap('r.render(scene,cam);requestAnimationFrame(frame)}', '}')
+swap('Math.random()', '.5')   // 게임 안의 난수만 고정한다. 전체를 고정하면 three.js 재질 번호가 겹쳐 인물 색이 섞인다
 swap('\nrequestAnimationFrame(frame)', `
 window.__ready=()=>Object.keys(loading).length===0
 let __ms=0
@@ -22,7 +23,6 @@ const srv = http.createServer((q, s) => { const f = decodeURI(q.url.split('?')[0
 const { chromium } = createRequire(import.meta.url)('playwright')
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 const p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.on('pageerror', e => { console.log('오류', e.message); process.exitCode = 1 })
-await p.addInitScript(() => { Math.random = () => .5 })
 await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForFunction(() => window.__ready?.())
 let list = [], n = 0
 for (const l of fs.readFileSync(trace, 'utf8').trim().split('\n')) {

@@ -3,7 +3,7 @@
 #   .\Build-Inn.ps1 -NoRun     빌드와 가져오기만
 #   .\Build-Inn.ps1 -Import    재료를 강제로 다시 가져오기
 #   .\Build-Inn.ps1 -Package   에디터 없이 도는 실행 파일을 Dist\에 만들기
-param([switch]$NoRun, [switch]$Import, [switch]$Package, [string]$Engine = $env:UE_ROOT)
+param([switch]$NoRun, [switch]$Import, [switch]$Package, [string]$Config = "Shipping", [string]$Engine = $env:UE_ROOT)
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $project = Join-Path $root 'InnGame.uproject'
@@ -30,7 +30,7 @@ if ($Import -or !(Test-Path $done) -or !(Test-Path $stampFile) -or (Get-Content 
 }
 
 if ($Package) {
-    & "$Engine\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$project" -noP4 -platform=Win64 -clientconfig=Shipping -build -cook -stage -pak -archive "-archivedirectory=$root\Dist" -unattended
+    & "$Engine\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$project" -noP4 -platform=Win64 "-clientconfig=$Config" -build -cook -stage -pak -archive "-archivedirectory=$root\Dist" -unattended
     if ($LASTEXITCODE) { throw "실행 파일 만들기 실패 ($LASTEXITCODE)" }
 }
 if (!$NoRun -and !$Package) { Start-Process "$Engine\Engine\Binaries\Win64\UnrealEditor.exe" -ArgumentList "`"$project`" -game -nosplash" }

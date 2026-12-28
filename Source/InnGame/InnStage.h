@@ -69,6 +69,7 @@ private:
 	TArray<FString> Replay;
 	int32 ReplayAt = 0, ReplayFrames = 0;
 	double HoldLeft = 0, HoldTime = 0, HoldWorst = 0;
+	double HoldGame = 0, HoldRender = 0, HoldRhi = 0, HoldGpu = 0;
 	int32 HoldFrames = 0;
 	FString HoldName, ShotDir;
 	int32 ShotWait = 0;
@@ -84,5 +85,6 @@ private:
 	void Paint();
 	void Step(double Dt);
 	void RunReplay(double Dt);
+	void ReadPreset();
 	void Adapt(double Dt);
 };
