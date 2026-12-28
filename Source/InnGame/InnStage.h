@@ -73,6 +73,7 @@ private:
 	int32 HoldFrames = 0;
 	FString HoldName, ShotDir;
 	int32 ShotWait = 0;
+	bool bAdaptReplay = false;   // -InnAdapt: 속도를 잴 때도 해상도 자동 낮추기를 켠다
 
 	// 에디터 실행에서는 재질이 처음 그려질 때 만들어진다. 다 될 때까지 검은 막으로 가린다
 	TSharedPtr<SWidget> Cover;

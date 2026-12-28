@@ -246,6 +246,7 @@ void AInnStage::BeginPlay()
 		Disk.Clear();
 		if (!FFileHelper::LoadFileToStringArray(Replay, *File)) UE_LOG(LogTemp, Error, TEXT("INN 재생 파일 없음 %s"), *File);
 		ReadPreset();
+		bAdaptReplay = FParse::Param(FCommandLine::Get(), TEXT("InnAdapt"));
 		ShotDir = FPaths::ProjectSavedDir() / TEXT("InnShots");
 	}
 	Game = MakeShared<inn::Game>(Disk);
@@ -430,9 +431,17 @@ void AInnStage::Adapt(double Dt)
 	if (AdaptTime < 2) return;
 	AdaptBad = AdaptFrames / AdaptTime < 57 ? AdaptBad + 1 : 0;
 	AdaptTime = AdaptFrames = 0;
-	if (AdaptBad != 2) return;
+	if (AdaptBad < 2) return;
 	if (IConsoleVariable* Scale = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage")))
-		if (Scale->GetFloat() <= 0 || Scale->GetFloat() > 75) Scale->Set(75.f, ECVF_SetByGameSetting);
+	{
+		// 100 → 75 → 60. 그래도 느리면 더는 흐리게 하지 않는다
+		const float Now = Scale->GetFloat();
+		const float Next = Now <= 0 || Now > 75 ? 75.f : 60.f;
+		AdaptBad = 0;
+		if (Next == Now) return;
+		Scale->Set(Next, ECVF_SetByGameSetting);
+		UE_LOG(LogTemp, Display, TEXT("INN 해상도 %.0f%%"), Next);
+	}
 }
 
 bool AInnStage::Warming()
@@ -488,6 +497,7 @@ void AInnStage::RunReplay(double Dt)
 	if (HoldLeft > 0)
 	{
 		HoldLeft -= Dt;
+		if (bAdaptReplay) Adapt(Dt);
 		HoldTime += Dt;
 		HoldWorst = FMath::Max(HoldWorst, Dt);
 		++HoldFrames;
