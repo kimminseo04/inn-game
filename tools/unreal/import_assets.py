@@ -221,7 +221,7 @@ def main():
         if f != "Boards.png":
             tex.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_UI if f.startswith("Shade") else unreal.TextureGroup.TEXTUREGROUP_WORLD)
         tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_EDITOR_ICON)   # 압축 얼룩 없이
-        tex.set_editor_property("srgb", True)
+        tex.set_editor_property("srgb", not f.startswith("Shade"))   # 웹판의 발밑 그늘은 색 공간 표시가 없는 그림이라 값을 그대로 쓴다
         LIB.save_loaded_asset(tex)
     folder = os.path.join(RAW, "meshes")
     for f in sorted(os.listdir(folder)):

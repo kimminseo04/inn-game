@@ -163,7 +163,7 @@ void AInnStage::MakeCast()
 {
 	UMaterialInstanceDynamic* Shade = UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Inn/Materials/M_Fade.M_Fade")), this);
 	Shade->SetTextureParameterValue(TEXT("Map"), LoadObject<UTexture2D>(nullptr, TEXT("/Game/Inn/Textures/Shade.Shade")));
-	Shade->SetScalarParameterValue(TEXT("Curve"), 2.2f);   // 웹판은 sRGB에서, 언리얼은 선형에서 섞으므로 어둡기를 맞춘다
+	Shade->SetScalarParameterValue(TEXT("Curve"), 1.35f);   // 웹판은 sRGB에서, 언리얼은 선형에서 섞으므로 어둡기를 맞춘다
 	const TPair<const TCHAR*, const char*> Names[] = {{TEXT("Yeon"), "연"}, {TEXT("Mu"), "무"}, {TEXT("Dan"), "단"}, {TEXT("Yun"), "윤"}, {TEXT("Sori"), ""}};
 	for (const auto& N : Names)
 	{
