@@ -24,7 +24,7 @@ $stampFile = "$root\Saved\InnImport.stamp"
 $done = "$root\Saved\InnImport.txt"
 if ($Import -or !(Test-Path $done) -or !(Test-Path $stampFile) -or (Get-Content $stampFile -Raw).Trim() -ne $stamp) {
     Remove-Item $done -ErrorAction SilentlyContinue
-    & "$Engine\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" $project -run=pythonscript "-script=$root\tools\unreal\import_assets.py" -unattended -nosplash -stdout | Select-String 'INN |Error:'
+    & "$Engine\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" $project -run=pythonscript "-script=$root\tools\unreal\import_assets.py" -AllowCommandletRendering -unattended -nosplash -stdout | Select-String 'INN |Error:'
     if (!(Test-Path $done)) { throw '재료 가져오기 실패. Saved\Logs\InnGame.log를 보세요.' }
     Set-Content $stampFile $stamp
 }

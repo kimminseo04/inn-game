@@ -182,7 +182,7 @@ def cast(key, base):
     for path in meshes:
         mesh = unreal.load_asset(path)
         slots = mesh.get_editor_property("materials")
-        for slot in slots:
+        for i, slot in enumerate(slots):
             old = slot.get_editor_property("material_interface")
             name = next((n for n in (str(slot.get_editor_property("material_slot_name")), old.get_name() if old else "") if n in table), None)
             if not name:
@@ -198,8 +198,11 @@ def cast(key, base):
                 LIB.save_loaded_asset(mi)
                 made[name] = mi
             slot.set_editor_property("material_interface", made[name])
+            slots[i] = slot   # 목록에서 꺼낸 것은 복사본이라 다시 넣어야 남는다
             used += 1
         mesh.set_editor_property("materials", slots)
+        if any(s.get_editor_property("material_interface") not in made.values() for s in mesh.get_editor_property("materials")):
+            raise RuntimeError("%s: 재질이 붙지 않음 %s" % (key, path))
         LIB.save_loaded_asset(mesh)
     for p in assets:
         if kind(p).startswith("Material"):

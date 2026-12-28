@@ -73,7 +73,10 @@ void SInnScreen::Construct(const FArguments&, TSharedRef<inn::Game> InGame)
 	Game = InGame;
 	auto Face = [](const TCHAR* File) -> TSharedPtr<const FCompositeFont>
 	{
-		return MakeShared<FStandaloneCompositeFont>(NAME_None, FPaths::ProjectContentDir() / TEXT("Fonts") / File, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+		TSharedRef<FStandaloneCompositeFont> Out = MakeShared<FStandaloneCompositeFont>(NAME_None, FPaths::ProjectContentDir() / TEXT("Fonts") / File, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+		// 나눔 글꼴에 없는 한자(〇四二)는 엔진에 든 글꼴로 그린다
+		Out->FallbackTypeface.Typeface = FTypeface(NAME_None, FPaths::EngineContentDir() / TEXT("Slate/Fonts/DroidSansFallback.ttf"), EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+		return Out;
 	};
 	Serif = Face(TEXT("NanumMyeongjo.ttf"));
 	Sans = Face(TEXT("NanumGothic.ttf"));
