@@ -63,7 +63,8 @@ private:
 
 	// 해상도 자동 낮추기 (웹판 adapt와 같은 기준)
 	double AdaptTime = 0;
-	int32 AdaptFrames = 0, AdaptBad = 0;
+	int32 AdaptFrames = 0, AdaptBad = 0, AdaptGood = 0;
+	int32 AdaptStep = 0, AdaptTop = 0, AdaptTrial = 0;   // 지금 단계, 올릴 수 있는 가장 높은 단계, 올려 본 뒤 지켜보는 횟수
 
 	// 시험 재생: -InnReplay=<파일>. Tests/unreal-core/compare.mjs가 만든 입력을 그대로 다시 넣는다
 	TArray<FString> Replay;
