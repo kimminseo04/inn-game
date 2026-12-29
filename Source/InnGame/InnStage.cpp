@@ -424,6 +424,7 @@ void AInnStage::Step(double Dt)
 }
 
 // 2초 평균이 57fps 아래로 두 번 이어지면 그리는 해상도를 한 번만 낮춘다
+static const float AdaptSteps[] = {100.f, 75.f, 60.f};
 void AInnStage::Adapt(double Dt)
 {
 	// 덮개를 닫았거나 다른 창을 보는 동안, 장면을 불러오는 한순간은 세지 않는다
@@ -432,12 +433,12 @@ void AInnStage::Adapt(double Dt)
 	++AdaptFrames;
 	if (AdaptTime < 2) return;
 	const bool bSlow = AdaptFrames / AdaptTime < 57;
+	UE_LOG(LogTemp, Log, TEXT("INN 실제 %s %s %.1ffps 해상도 %.0f%%"), UTF8_TO_TCHAR(inn::Game::Place(Game->LevelIndex())), Game->IsNight() ? TEXT("밤") : TEXT("낮"), AdaptFrames / AdaptTime, AdaptSteps[AdaptStep]);
 	AdaptTime = AdaptFrames = 0;
 	AdaptBad = bSlow ? AdaptBad + 1 : 0;
 	AdaptGood = bSlow ? 0 : AdaptGood + 1;
 
 	// 100 → 75 → 60. 1분 동안 매끄러우면 한 단계 올려 보고, 1분 안에 다시 느려지면 그 단계로는 더 올리지 않는다
-	static const float Steps[] = {100.f, 75.f, 60.f};
 	int32 Next = AdaptStep;
 	if (AdaptBad >= 2 && AdaptStep < 2)
 	{
@@ -454,8 +455,8 @@ void AInnStage::Adapt(double Dt)
 	if (Next == AdaptStep) return;
 	AdaptStep = Next;
 	AdaptBad = AdaptGood = 0;
-	if (IConsoleVariable* Scale = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"))) Scale->Set(Steps[Next], ECVF_SetByGameSetting);
-	UE_LOG(LogTemp, Display, TEXT("INN 해상도 %.0f%%"), Steps[Next]);
+	if (IConsoleVariable* Scale = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"))) Scale->Set(AdaptSteps[Next], ECVF_SetByGameSetting);
+	UE_LOG(LogTemp, Display, TEXT("INN 해상도 %.0f%%"), AdaptSteps[Next]);
 }
 
 bool AInnStage::Warming()
