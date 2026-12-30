@@ -141,7 +141,7 @@ def world():
     mat, g = bare("M_Sky", True)
     g.out(g.code("float3 d=normalize(float3(P_.y,P_.z,-P_.x));return pow(max(Texture2DSampleLevel(tSky,tSkySampler,float2(.5+atan2(-d.z,-d.x)*.1591549,.5-asin(clamp(d.y,-1,1))*.3183099),0).rgb,0),2.2)*Scale;", F3,
                  P_=g.node(unreal.MaterialExpressionWorldPosition, world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE_NO_OFFSETS),
-                 tSky=g.node(unreal.MaterialExpressionTextureObjectParameter, parameter_name="Sky", texture=unreal.load_asset(WT + "sky_night"), sampler_type=LINEAR), Scale=g.num("Scale", 2)), MP.MP_EMISSIVE_COLOR)
+                 tSky=g.node(unreal.MaterialExpressionTextureObjectParameter, parameter_name="Sky", texture=unreal.load_asset(WT + ("sky_night" if LIB.does_asset_exist(WT + "sky_night") else "inn_day_around")), sampler_type=LINEAR), Scale=g.num("Scale", 2)), MP.MP_EMISSIVE_COLOR)
     g.done()
 
 
@@ -260,7 +260,8 @@ def places():
 
 def models():
     mat = unreal.load_asset("/Game/Inn/Materials/M_World")
-    sub = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+    # -run=pythonscript에서는 이 도구가 준비되지 않아 None이다. 함수뿐이라 직접 만들어 써도 같다
+    sub = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.new_object(unreal.StaticMeshEditorSubsystem)
     for f in sorted(os.listdir(WORLD)):
         if not f.endswith(".glb"):
             continue
@@ -272,6 +273,10 @@ def models():
         if len(found) != 1:
             raise RuntimeError("배경 %s: 모형 %d개" % (f, len(found)))
         mesh = unreal.load_asset(found[0])
+        # 가져오면 Nanite가 켜지는데, DX11에서는 단순하게 줄인 대체 모형이 그려져 등롱과 문살이 뭉개진다
+        nano = mesh.get_editor_property("nanite_settings")
+        nano.set_editor_property("enabled", False)
+        mesh.set_editor_property("nanite_settings", nano)
         opt = sub.get_lod_build_settings(mesh, 0)
         for k, v in (("use_full_precision_u_vs", True), ("generate_lightmap_u_vs", False), ("recompute_normals", False), ("recompute_tangents", False), ("remove_degenerates", False)):
             opt.set_editor_property(k, v)

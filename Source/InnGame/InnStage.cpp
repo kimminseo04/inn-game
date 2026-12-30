@@ -150,6 +150,7 @@ void AInnStage::MakeCast()
 	}
 	UMaterialInstanceDynamic* Shade = UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Inn/Materials/M_Fade.M_Fade")), this);
 	Shade->SetTextureParameterValue(TEXT("Map"), LoadObject<UTexture2D>(nullptr, TEXT("/Game/Inn/Textures/Shade.Shade")));
+	Shade->SetVectorParameterValue(TEXT("Color"), FLinearColor::Black);   // 그림의 남색은 새 노출에서 바닥보다 밝아 빛나 보인다
 	Shade->SetScalarParameterValue(TEXT("Curve"), 1.35f);   // 웹판은 sRGB에서, 언리얼은 선형에서 섞으므로 어둡기를 맞춘다
 	const TPair<const TCHAR*, const char*> Names[] = {{TEXT("Yeon"), "연"}, {TEXT("Mu"), "무"}, {TEXT("Dan"), "단"}, {TEXT("Yun"), "윤"}, {TEXT("Sori"), ""}};
 	for (const auto& N : Names)
@@ -319,7 +320,7 @@ void AInnStage::Rebuild()
 	AddPlace(Room, Name, FVector::ZeroVector);
 	if (bInn && !Game->IsUnlocked()) AddPlace(TEXT("door"), TEXT("door"), FVector::ZeroVector);
 	if (Game->GatePart >= 0) Gate = AddPlace(TEXT("gate"), TEXT("gate"), FVector::ZeroVector);
-	if (bInn) AddPool(Put(-6.2, .31, 1, 2.3, 1, 2.75), bNight ? FLinearColor(.006f, .012f, .012f) : FLinearColor(.03f, .05f, .048f), .03f, 9);
+	if (bInn) AddPool(Put(-6.2, .3, 1, 2.3, .02, 2.75), bNight ? FLinearColor(.006f, .012f, .012f) : FLinearColor(.03f, .05f, .048f), .03f, 9);
 	else
 	{
 		Water = AddPool(FTransform::Identity, bNight ? FLinearColor(.0015f, .0035f, .0045f) : FLinearColor(.035f, .055f, .056f), .035f, 40);
