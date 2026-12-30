@@ -1,6 +1,6 @@
 """굽기가 끝난 뒤: 모델 질감을 같은 꼴로 묶고, 재질표와 빛 표본을 world.json 하나로 모은다.
 python3 finish.py <작업 폴더>"""
-import glob, json, math, os, pickle, sys
+import glob, json, math, os, pickle, shutil, sys
 import numpy as np
 from PIL import Image, ImageFilter
 import look, kit
@@ -45,6 +45,8 @@ for p in glob.glob(os.path.join(W, "*_light.jpg")):
     if (a[..., 1][hot >= 1] > 212).sum() > 50:
         new = np.minimum(a, top); a = np.clip(a * (1 - hot[..., None]) + new * hot[..., None] + .5, 0, 255).astype(np.uint8); Image.fromarray(a).save(p, quality=92, subsampling=0); print("등불 옆 색 고침", os.path.basename(p))
     open(done, "w").close()
+# 큰 종 바로 아래에서 찍은 둘레 그림은 종이 반을 가려 물이 푸르게 비친다. 풍경이 같은 첫 장소의 것을 쓴다
+if os.path.exists(os.path.join(W, "p1_around.jpg")): shutil.copyfile(os.path.join(W, "p1_around.jpg"), os.path.join(W, "p4_around.jpg"))
 places = {}
 for s in ("inn_day", "inn_night", "p1", "p2", "p3_day", "p3_night", "p4", "p5"):
     p = os.path.join(work, s + "_meta.json")

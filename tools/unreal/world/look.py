@@ -6,7 +6,7 @@ h = lambda c: tuple(float(v) for v in lin(np.array([int(c[i:i + 2], 16) for i in
 MATS = {k: (k, (1, 1, 1), 1.0, 0.0) for k in SET}
 MATS["brass"] = ("brass", (1.25, 1.2, 1.1), 1.0, 1.0)
 MATS["iron"] = ("iron", (1.6, 1.6, 1.6), 1.0, .85)
-MATS["bronze"] = ("bronze", (1.1, 1.1, 1.0), 1.0, .7)
+MATS["bronze"] = ("bronze", (.86, .74, .66), 1.0, .7)
 MATS.update({
     "carpet": ("carpet", (.9, 1.25, 1.2), 1, 0), "lacquer": ("lacquer", (.85, 1.1, 1.05), 1, 0),
     "trimcloth": ("cloth", (.17, .25, .22), 1, 0), "goldcloth": ("cloth", (1.35, .95, .38), 1, 0),
