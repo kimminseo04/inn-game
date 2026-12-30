@@ -61,6 +61,7 @@ struct SaveData
 	int Tea = 0, Oil = 3;
 	bool Unlocked = false;
 	double Exposed = 0;
+	int Diff = 1;   // 0 쉬움, 1 보통, 2 어려움. 없던 옛 기록은 보통
 	bool Valid() const;
 };
 
@@ -146,7 +147,9 @@ public:
 
 	static const Profile& ProfileOf(Difficulty D);
 	const Profile& Rules() const { return ProfileOf(Mode); }
-	Difficulty Mode = Difficulty::Normal;   // 기본 보통. 저장 직렬화와 UI는 따로
+	Difficulty Mode = Difficulty::Normal;   // 기본 보통
+	void StartNew(Difficulty D);             // 선택한 난이도로 새 게임을 시작하고 기록을 지운다 (UI 단계에서 사용)
+	bool SetDifficulty(Difficulty D);        // 낮추기만 허용. 성공하면 true
 
 	static double BodyRadius(const Str& Key);
 	static const char* Place(int Index);

@@ -53,7 +53,9 @@ const Profile& Game::ProfileOf(Difficulty D)
 
 bool SaveData::Valid() const
 {
-	return Level >= 0 && Level < PlaceCount && Tea >= 0 && Tea <= 3 && Oil >= 0 && Oil <= 5;
+	if (Diff < 0 || Diff > 2) return false;
+	return Level >= 0 && Level < PlaceCount && Tea >= 0 && Tea <= 3 && Oil >= 0 && Oil <= Game::ProfileOf(static_cast<Difficulty>(Diff)).Oil
+		&& Exposed >= 0;
 }
 
 Game::Game(Store& InStore) : Random([] { return .5; }), Disk(InStore)
@@ -135,7 +137,7 @@ SaveData Game::Snapshot() const
 	SaveData D;
 	D.Level = Level; D.Night = Night; D.Notes = Notes;
 	D.Tea = Tea == 2 ? 1 : Tea;
-	D.Oil = Oil; D.Unlocked = Unlocked;
+	D.Oil = Oil; D.Unlocked = Unlocked; D.Diff = static_cast<int>(Mode);
 	D.Exposed = !Level && Exposed > 0 ? std::ceil(Exposed) : 0;
 	return D;
 }
@@ -149,14 +151,37 @@ void Game::Save()
 
 void Game::ClearSave() { Disk.Clear(); }
 
+void Game::StartNew(Difficulty D)
+{
+	Mode = D;
+	Reset();
+	Build();
+	Booted = true;
+	ClearSave();
+	Save();
+}
+
+bool Game::SetDifficulty(Difficulty D)
+{
+	if (static_cast<int>(D) >= static_cast<int>(Mode)) return false;   // 올리기와 같은 값은 거절
+	const int Gain = ProfileOf(D).Oil - Rules().Oil;                    // 새 최대치 - 옛 최대치
+	Oil = std::max(0, Oil + Gain);                                       // 이미 쓴 등불은 되살리지 않는다
+	SeenOil = std::max(0, SeenOil + Gain);                               // 늘어난 등불이 오답 노출로 읽히지 않게 함께 맞춘다
+	Mode = D;
+	Exposed = std::min(Exposed, Rules().Exposure);
+	Save();
+	return true;
+}
+
 void Game::Restore(const SaveData& D)
 {
+	Mode = static_cast<Difficulty>(D.Diff);
 	Level = D.Level; Night = D.Night; Notes = D.Notes;
 	Tea = D.Tea; Oil = SeenOil = D.Oil; Unlocked = D.Unlocked;
 	ServeTime = 0;
 	Hidden.clear();
 	Build();
-	Exposed = !Level ? Clamp(D.Exposed, 0, 15) : 0;
+	Exposed = !Level ? Clamp(D.Exposed, 0, Rules().Exposure) : 0;
 }
 
 // ───────── 이야기

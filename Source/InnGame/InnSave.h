@@ -17,6 +17,7 @@ public:
 	UPROPERTY() int32 Oil = 3;
 	UPROPERTY() bool bUnlocked = false;
 	UPROPERTY() double Exposed = 0;
+	UPROPERTY() int32 Diff = 1;   // 옛 저장에는 없으므로 보통으로 읽힌다
 };
 
 // 저장 파일은 Saved/SaveGames/<Slot>.sav
