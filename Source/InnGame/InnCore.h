@@ -117,6 +117,8 @@ public:
 
 	double PX = 0, PY = 1.55, PZ = 7, Yaw = 0, Pitch = -.07;
 	double AnimTime(const Str& Key) const;
+	bool Talking(const Str& Key) const;              // 말하는 중 (화면의 손짓용)
+	double Serving() const { return ServeTime > 0 && !bPanel ? 1 - ServeTime / 1.3 : 0; }   // 단이 찻잔을 주고받는 0~1
 
 	// 손에 든 찻잔
 	bool CupVisible = false, CupHeld = false;

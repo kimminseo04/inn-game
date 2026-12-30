@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "InnCore.h"
+#include "InnMotion.h"
 #include "InnSave.h"
 #include "InnStage.generated.h"
 
@@ -12,7 +13,7 @@ class UInnSynth;
 class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
-class USkeletalMeshComponent;
+class UPoseableMeshComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 class UTexture2D;
@@ -22,8 +23,12 @@ struct FInnActor
 {
 	GENERATED_BODY()
 	UPROPERTY() TObjectPtr<USceneComponent> Root;
-	UPROPERTY() TArray<TObjectPtr<USkeletalMeshComponent>> Bodies;
+	UPROPERTY() TObjectPtr<UPoseableMeshComponent> Body;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Label;
+	TSharedPtr<inn::Actor> Motion;
+	TArray<int32> Bones;            // 움직임 자료의 뼈 → 모델의 뼈
+	TArray<FTransform> Rest;        // 모델이 처음 선 자세
+	double Height = .9;             // 골반 높이 (m)
 };
 
 // inn::Game을 돌리고 그 상태를 그대로 그린다. 규칙은 여기에 두지 않는다.
@@ -59,6 +64,7 @@ private:
 	FInnDisk Disk;
 	TSharedPtr<inn::Game> Game;
 	TSharedPtr<SInnScreen> Hud;
+	inn::MotionData Motions;
 	int32 SeenBuild = -1, Missing = 0;
 
 	// 해상도 자동 낮추기 (웹판 adapt와 같은 기준)
@@ -89,7 +95,8 @@ private:
 	void MakeCast();
 	void MakeCup();
 	void Rebuild();
-	void Paint();
+	void Paint(double Dt);
+	void Move(const FString& Key, FInnActor& A, const inn::Target& T, double Dt);
 	void Step(double Dt);
 	void RunReplay(double Dt);
 	void ReadPreset();

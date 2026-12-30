@@ -15,7 +15,54 @@ def values(m):
     return (c[0], c[1], c[2], p.get("metallicFactor", 1), p.get("roughnessFactor", 1), .25, spec, .25), tuple(v * k for v in m.get("emissiveFactor", [0, 0, 0]))
 
 
-def merge(source, target):
+def soften(verts, start, index, names):
+    """치마 자락이 무릎 아래 뼈를 그대로 따라가 걸을 때 뒤집히던 것을, 허벅지와 골반이 나눠 끌게 바꾼다. 모양은 그대로다."""
+    count = len(verts) // 76
+    root, same = list(range(count)), {}
+
+    def find(i):
+        while root[i] != i:
+            root[i] = root[root[i]]
+            i = root[i]
+        return i
+
+    points = {}
+    for i in range(start, count):
+        p = struct.unpack_from("<3f", verts, i * 76)
+        points[i] = p
+        root[i] = same.setdefault(tuple(round(v, 4) for v in p), i)
+    for k in range(0, len(index), 3):
+        a = find(index[k])
+        root[find(index[k + 1])] = a
+        root[find(index[k + 2])] = a
+    box = {}
+    for i in range(start, count):
+        b = box.setdefault(find(i), [9, -9])
+        b[0], b[1] = min(b[0], points[i][2]), max(b[1], points[i][2])
+    pelvis = names.index("Pelvis")
+    follow = {}
+    for s in "LR":
+        shin, thigh = names.index("Shin." + s), names.index("Thigh." + s)
+        follow[shin] = (shin, .4), (thigh, .5), (pelvis, .1)
+        follow[thigh] = (thigh, .93), (pelvis, .07)
+    for i in range(start, count):
+        lo, hi = box[find(i)]
+        if lo < -.03 and hi > .03:   # 다리를 빙 두르는 바지와 장화
+            continue
+        joints, weights = struct.unpack_from("<4B", verts, i * 76 + 24), struct.unpack_from("<4f", verts, i * 76 + 28)
+        if not any(j in follow and w > 0 for j, w in zip(joints, weights)):
+            continue
+        mix = {}
+        for j, w in zip(joints, weights):
+            for to, part in (follow.get(j, ((j, 1),))):
+                mix[to] = mix.get(to, 0) + w * part
+        best = sorted(((w, j) for j, w in mix.items() if w > 0), reverse=True)[:4]
+        total = sum(w for w, _ in best)
+        best += [(0, 0)] * (4 - len(best))
+        struct.pack_into("<4B4f", verts, i * 76 + 24, *(j for _, j in best), *(w / total for w, _ in best))
+
+
+def merge(source, target, soft=True):
     """합친 GLB를 쓰고 {재질칸 이름: 빛 색}을 돌려준다"""
     data = open(source, "rb").read()
     n = struct.unpack("<I", data[12:16])[0]
@@ -44,6 +91,7 @@ def merge(source, target):
     bodies = [node for node in g["nodes"] if "mesh" in node]
     if len({node["skin"] for node in bodies}) != 1 or any(k in node for node in bodies for k in ("matrix", "translation", "rotation", "scale")):
         raise RuntimeError(source + ": 몸마다 뼈대나 자리가 달라 합칠 수 없음")
+    names = [g["nodes"][j]["name"] for j in g["skins"][0]["joints"]]
     for node in bodies:
         for p in g["meshes"][node["mesh"]]["primitives"]:
             look, glow = values(g["materials"][p["material"]])
@@ -64,7 +112,10 @@ def merge(source, target):
             a, start, _ = at(p["indices"])
             part = array("H" if a["componentType"] == 5123 else "I")
             part.frombytes(bytes(old[start:start + a["count"] * part.itemsize]))
-            index.extend(first + v for v in part)
+            part = [first + v for v in part]
+            index.extend(part)
+            if soft and node["name"].endswith("_Wardrobe"):
+                soften(verts, first, part, names)
 
     keep, materials, prims, slots = {}, [], [], {}
 
@@ -136,4 +187,4 @@ def merge(source, target):
 
 if __name__ == "__main__":
     import sys
-    print(merge(sys.argv[1], sys.argv[2]))
+    print(merge(sys.argv[1], sys.argv[2], "--exact" not in sys.argv))

@@ -16,7 +16,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cast-'))
 const spec = m => .5 * Math.min(1, (m.specularIntensity ?? 1) * (m.specularColor ? .2126 * m.specularColor.r + .7152 * m.specularColor.g + .0722 * m.specularColor.b : 1))
 let bad = 0
 for (const key of ['Yeon', 'Mu', 'Dan', 'Yun', 'Sori']) {
-  execFileSync('python3', [path.join(root, 'tools/unreal/merge_cast.py'), path.join(root, 'reboot/play-web/cast', key + '.glb'), path.join(tmp, key + '.glb')])
+  execFileSync('python3', [path.join(root, 'tools/unreal/merge_cast.py'), path.join(root, 'reboot/play-web/cast', key + '.glb'), path.join(tmp, key + '.glb'), '--exact'])
   const [a, b] = await Promise.all([read(path.join(root, 'reboot/play-web/cast', key + '.glb')), read(path.join(tmp, key + '.glb'))])
   const list = (g, merged) => {
     const mix = new T.AnimationMixer(g.scene), out = new Map(), v = new T.Vector3()

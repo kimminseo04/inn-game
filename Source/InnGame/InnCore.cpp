@@ -787,6 +787,12 @@ double Game::AnimTime(const Str& Key) const
 	return Acting(Key, Near >= 0 && Targets[Near].Key == Key);
 }
 
+bool Game::Talking(const Str& Key) const
+{
+	if (bPanel) return Near >= 0 && Targets[Near].Key == Key;
+	return Exchange > 0 && Key == (Exchange > 2.5 ? "Yeon" : "Dan");
+}
+
 Str Game::Status() const
 {
 	Str S = Str(Places[Level]) + "　/　" + (Night ? Str("밤") : !Level ? Str("낮 · ") + Slots[Slot()] : Str("낮")) + "　";

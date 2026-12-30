@@ -1,13 +1,12 @@
 ﻿#include "InnStage.h"
 #include "InnScreen.h"
 #include "InnSynth.h"
-#include "Animation/AnimSequence.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Camera/CameraComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
-#include "Components/SkeletalMeshComponent.h"
+#include "Components/PoseableMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -76,7 +75,8 @@ template <class T> TArray<T*> LoadAll(const FString& Folder)
 	return Out;
 }
 
-void SetAnimTime(USkeletalMeshComponent* Body, double Seconds) { Body->SetPosition(static_cast<float>(Seconds), false); }
+// 뼈의 회전을 웹 좌표에서 가져온 모델의 좌표(x, z, y)로
+FQuat BoneTurn(const inn::Quat& Q) { return FQuat(-Q.X, -Q.Z, -Q.Y, Q.W); }
 }
 
 AInnStage::AInnStage()
@@ -161,6 +161,12 @@ UStaticMeshComponent* AInnStage::AddSign(USceneComponent* Parent, const inn::Str
 
 void AInnStage::MakeCast()
 {
+	TArray<uint8> Bytes;
+	if (!FFileHelper::LoadFileToArray(Bytes, *(FPaths::ProjectContentDir() / TEXT("Motion/motion.bin"))) || !Motions.Load(Bytes.GetData(), Bytes.Num()))
+	{
+		++Missing;
+		UE_LOG(LogTemp, Error, TEXT("INN 움직임 자료 없음"));
+	}
 	UMaterialInstanceDynamic* Shade = UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Inn/Materials/M_Fade.M_Fade")), this);
 	Shade->SetTextureParameterValue(TEXT("Map"), LoadObject<UTexture2D>(nullptr, TEXT("/Game/Inn/Textures/Shade.Shade")));
 	Shade->SetScalarParameterValue(TEXT("Curve"), 1.35f);   // 웹판은 sRGB에서, 언리얼은 선형에서 섞으므로 어둡기를 맞춘다
@@ -172,27 +178,38 @@ void AInnStage::MakeCast()
 		A.Root->SetupAttachment(RootComponent);
 		A.Root->RegisterComponent();
 		const FString Folder = FString(TEXT("/Game/Inn/Cast/")) + N.Key;
-		const TArray<UAnimSequence*> Clips = LoadAll<UAnimSequence>(Folder);
 		const TArray<USkeletalMesh*> Found = LoadAll<USkeletalMesh>(Folder);
-		if (Clips.IsEmpty() || Found.IsEmpty()) { ++Missing; UE_LOG(LogTemp, Error, TEXT("INN 인물 없음 %s"), N.Key); }
-		for (USkeletalMesh* Mesh : Found)
+		if (Found.IsEmpty()) { ++Missing; UE_LOG(LogTemp, Error, TEXT("INN 인물 없음 %s"), N.Key); }
+		else
 		{
-			USkeletalMeshComponent* B = NewObject<USkeletalMeshComponent>(this);
+			UPoseableMeshComponent* B = NewObject<UPoseableMeshComponent>(this);
 			B->SetupAttachment(A.Root);
-			B->SetSkeletalMesh(Mesh);
+			B->SetSkinnedAssetAndUpdate(Found[0]);
 			B->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			B->SetCastShadow(false);
 			B->SetBoundsScale(1.5f);
-			B->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 			B->SetRelativeRotation(Base);
 			B->RegisterComponent();
-			if (!Clips.IsEmpty())
-			{
-				B->PlayAnimation(Clips[0], false);
-				B->Stop();   // 시간은 매 프레임 직접 정한다
-			}
 			for (int32 I = 0; I < B->GetNumMaterials(); ++I) Skins.Add(B->CreateDynamicMaterialInstance(I));
-			A.Bodies.Add(B);
+			A.Body = B;
+
+			// 뼈를 이름으로 잇고, 두 뼈대의 처음 자세가 정말 같은지 확인한다
+			const FReferenceSkeleton& Ref = Found[0]->GetRefSkeleton();
+			A.Rest = Ref.GetRefBonePose();
+			double Off = 0;
+			for (const inn::MotionData::Bone& Bone : Motions.Bones)
+			{
+				const FString Name = UTF8_TO_TCHAR(Bone.Name.c_str());
+				int32 At = Ref.FindBoneIndex(FName(*Name));
+				if (At < 0) At = Ref.FindBoneIndex(FName(*Name.Replace(TEXT("."), TEXT("_"))));
+				A.Bones.Add(At);
+				if (At < 0) { ++Missing; UE_LOG(LogTemp, Error, TEXT("INN %s 뼈 없음 %s"), N.Key, *Name); continue; }
+				Off = FMath::Max(Off, FMath::RadiansToDegrees(A.Rest[At].GetRotation().AngularDistance(BoneTurn(Bone.Bind))));
+				if (Bone.Name == "Pelvis") A.Height = A.Rest[At].GetTranslation().Size() / 100;
+			}
+			if (Off > 1) { ++Missing; UE_LOG(LogTemp, Error, TEXT("INN %s 뼈대가 %.1f도 어긋남"), N.Key, Off); }
+			UE_LOG(LogTemp, Display, TEXT("INN 뼈대 %s 골반 %.3fm 차이 %.2f도"), N.Key, A.Height, Off);
+			A.Motion = MakeShared<inn::Actor>(Motions, inn::Str(TCHAR_TO_UTF8(N.Key)), A.Height);
 		}
 		AddMesh(A.Root, TEXT("Card"), Shade, Put(0, .028, 0, 1.12, .8, 1, -UE_DOUBLE_HALF_PI));
 		if (N.Value[0]) A.Label = AddSign(RootComponent, N.Value);
@@ -293,6 +310,7 @@ void AInnStage::EndPlay(const EEndPlayReason::Type Reason)
 void AInnStage::Rebuild()
 {
 	SeenBuild = Game->BuildId;
+	for (auto& C : People) if (C.Value.Motion) C.Value.Motion->Jump();
 	for (USceneComponent* C : Built) if (C) C->DestroyComponent();
 	Built.Reset();
 	Lamps.Reset();
@@ -367,7 +385,34 @@ void AInnStage::Rebuild()
 	Screen->SetScalarParameterValue(TEXT("FogDensity"), bNight ? .055f : .035f);
 }
 
-void AInnStage::Paint()
+// 규칙이 정한 자리와 방향은 그대로 두고, 그 사이의 몸짓만 만든다
+void AInnStage::Move(const FString& Key, FInnActor& A, const inn::Target& T, double Dt)
+{
+	if (!A.Motion || !A.Body) return;
+	const inn::Str Name = TCHAR_TO_UTF8(*Key);
+	const bool bGuard = Game->Guard >= 0 && &Game->Targets[Game->Guard] == &T && Game->IsNight();
+	inn::Doing Now;
+	Now.X = T.X; Now.Z = T.Z; Now.Rot = T.Rot;
+	Now.EyeX = Game->PX; Now.EyeY = Game->PY; Now.EyeZ = Game->PZ;
+	Now.Look = !Game->IsHidden() && (bGuard ? Game->Alarmed() : FMath::Square(Game->PX - T.X) + FMath::Square(Game->PZ - T.Z) < 3.6 * 3.6);
+	Now.Talk = Game->Talking(Name);
+	Now.Serve = Name == "Dan" ? FMath::Sin(Game->Serving() * UE_DOUBLE_PI) : 0;
+	A.Motion->Step(Now, Dt);
+	A.Root->SetRelativeLocationAndRotation(Pos(T.X, 0, T.Z), Turn(0, A.Motion->Yaw, 0));
+	if (A.Body->BoneSpaceTransforms.Num() != A.Rest.Num()) return;
+	for (int32 I = 0; I < A.Bones.Num() && I < static_cast<int32>(A.Motion->Pose.size()); ++I)
+	{
+		const int32 At = A.Bones[I];
+		if (At < 0) continue;
+		FTransform& B = A.Body->BoneSpaceTransforms[At];
+		B = A.Rest[At];
+		B.SetRotation(BoneTurn(A.Motion->Pose[I]));
+		if (Motions.Bones[I].Name == "Pelvis") B.SetTranslation(FVector(A.Motion->Hip[0], A.Motion->Hip[2], A.Motion->Hip[1]) * A.Height * 100);
+	}
+	A.Body->RefreshBoneTransforms();
+}
+
+void AInnStage::Paint(double Dt)
 {
 	const FQuat Eye = Turn(0, Game->Yaw, 0) * Turn(Game->Pitch, 0, 0);
 	Camera->SetWorldLocationAndRotation(Pos(Game->PX, Game->PY, Game->PZ), Eye);
@@ -390,8 +435,7 @@ void AInnStage::Paint()
 			if (T) C.Value.Label->SetWorldTransform(FTransform(Eye * Base, Pos(T->X, Key == "Yun" ? 2.22 : 2.02, T->Z), FVector(1.65 * .34, 1, .4125 * .5)));
 		}
 		if (!T) continue;
-		C.Value.Root->SetRelativeLocationAndRotation(Pos(T->X, 0, T->Z), Turn(0, T->Rot, 0));
-		for (USkeletalMeshComponent* B : C.Value.Bodies) SetAnimTime(B, Game->AnimTime(Key));
+		Move(C.Key, C.Value, *T, Dt);
 	}
 	Glow->SetVisibility(Game->IsNight() && !Game->LevelIndex());
 	Glow->SetIntensity(static_cast<float>(Game->GlowCandela));
@@ -419,7 +463,7 @@ void AInnStage::Step(double Dt)
 	if (SeenBuild != Game->BuildId) Rebuild();
 	for (const inn::Tone& T : Game->Tones) Synth->Add(T);
 	Game->Tones.clear();
-	Paint();
+	Paint(Dt);
 	Hud->Refresh();
 }
 
