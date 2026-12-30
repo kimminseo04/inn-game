@@ -56,7 +56,7 @@ private:
 	int Pelvis, Chest, Neck, Head;
 	std::vector<char> Upper;
 	bool bFresh = true, bWasLooking = false;
-	double Time = 0, Phase = 0, WalkMix = 0, TalkMix = 0, TalkTime = 0, GreetTime = -1, GreetRest = 0, LookMix = 0, LookYaw = 0, LookPitch = 0;
+	double Time = 0, Phase = 0, WalkMix = 0, TalkMix = 0, TalkTime = 0, GreetTime = -1, GreetKeep = 1, GreetRest = 0, LookMix = 0, LookYaw = 0, LookPitch = 0;
 	double LastX = 0, LastZ = 0, Pace = 0, Spin = 0, Facing = 0;
 
 	void Sample(const Clip& C, double At, std::vector<Quat>& Out, double* OutHip) const;

@@ -46,6 +46,21 @@ int main(int, char** V)
 		}
 		O << "]";
 		// 사람 관절은 초당 15라디안을 거의 넘지 않는다. 넘으면 동작이 튄 것이다
+		// 인사하는 도중에 말을 걸어도 튀지 않아야 한다
+		for (double From = 3.1; From < 6; From += .1)
+		{
+			Actor B2(D, C.Key, C.Hip);
+			Doing M;
+			std::vector<Quat> Was;
+			for (int F = 0; F < 7 * 60; F++)
+			{
+				const double T = F / 60.;
+				M.EyeX = 1.2; M.EyeZ = 1.7; M.Look = T > 3; M.Talk = T > From;
+				B2.Step(M, 1 / 60.);
+				for (size_t I = 0; I < Was.size(); I++) { const Quat &P = Was[I], &Q = B2.Pose[I]; Top = std::max(Top, 2 * std::acos(std::min(1., std::fabs(P.X * Q.X + P.Y * Q.Y + P.Z * Q.Z + P.W * Q.W))) * 60); }
+				Was = B2.Pose;
+			}
+		}
 		printf("%s 가장 빠른 관절 %.1f rad/s\n", C.Key, Top);
 		if (Top > 16) Bad++;
 	}

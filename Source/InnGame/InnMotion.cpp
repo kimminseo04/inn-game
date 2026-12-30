@@ -184,17 +184,18 @@ void Actor::Step(const Doing& Now, double Dt)
 
 	// 다가오면 한 번 인사한다
 	GreetRest -= Dt;
-	if (Now.Look && !bWasLooking && Greet && GreetTime < 0 && GreetRest <= 0 && !Now.Talk && Pace < .1) { GreetTime = 0; GreetRest = 45; }
+	if (Now.Look && !bWasLooking && Greet && GreetTime < 0 && GreetRest <= 0 && !Now.Talk && Pace < .1) { GreetTime = 0; GreetKeep = 1; GreetRest = 45; }
 	bWasLooking = Now.Look;
 	double Bowing = 0;
 	if (GreetTime >= 0)
 	{
 		const double Long = Greet->Frames / Greet->Fps;
 		GreetTime += Dt;
-		if (GreetTime >= Long || Now.Talk) GreetTime = Now.Talk && GreetTime < Long - .3 ? std::max(GreetTime, Long - .3) : -1;
+		if (Now.Talk) GreetKeep -= Dt / .5;   // 말을 걸면 인사를 이어 가며 서서히 푼다
+		if (GreetTime >= Long || GreetKeep <= 0) GreetTime = -1;
 		if (GreetTime >= 0)
 		{
-			Bowing = Ease(GreetTime / .35) * Ease((Long - GreetTime) / .45);
+			Bowing = Ease(GreetTime / .35) * Ease((Long - GreetTime) / .45) * Ease(GreetKeep);
 			Sample(*Greet, GreetTime, Other, Side);
 			const double Deep = Key == "Sori" ? 1 : .45;   // 인사는 얕게
 			for (const int I : Data.Body) if (Upper[I])
