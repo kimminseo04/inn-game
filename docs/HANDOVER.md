@@ -79,3 +79,5 @@
 - 2026-12-30 움직임: `tools/unreal/motion/`이 CMU 모션캡처(자유 이용)를 우리 뼈대로 옮겨 `RawAssets/motion/motion.bin`을 만들고, `InnMotion`이 섞는다. 확인: `Tests/unreal-core/motion-runner.cpp`. 생김새는 그대로다.
 - 2026-12-30 실사 배경: `tools/unreal/world/`. `textures.py`(Poly Haven CC0 재질을 Gemini 색 기준으로 맞춤) → `build_world.py <장소> <작업 폴더> --bake 4096 48`, `--pano`(Blender `pip install bpy`로 짓고 빛을 구움) → `finish.py`. 자리와 부딪힘은 `InnCoreMap.cpp` 그대로다.
 - 배경 재질 식은 `world.hlsl`, `water.hlsl`, `skin.hlsl`, `screen.hlsl`. 엔진 없이 보기: `preview.mjs`. 실시간 등불은 없고, 인물은 구울 때 얻은 여섯 방향 빛을 받는다. 짙기와 노출은 `look.py`의 MOOD.
+- 색과 노출만 바꿀 때는 다시 굽지 않는다: `look.py`를 고치고 `python3 finish.py baked`(폴더 `tools/unreal/world/baked`에 구운 기록이 있다. `.done`은 등불 옆 색을 이미 고쳤다는 표시라, 새로 구우면 지운다). 한 장면 굽기는 CPU 4개로 15~30분.
+- `make_motion.py`를 다시 돌리면 `straighten.py`도 한 번 돌린다.
