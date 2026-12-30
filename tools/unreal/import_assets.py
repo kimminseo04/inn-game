@@ -91,29 +91,74 @@ F1 = unreal.CustomMaterialOutputType.CMOT_FLOAT1
 F3 = unreal.CustomMaterialOutputType.CMOT_FLOAT3
 
 
-def lit(name, skin):
-    # three.js MeshStandardMaterial + HemisphereLight와 같은 식. 하늘빛은 재질에서 바로 더해 그림자맵·반사 없이도 색이 맞는다.
+WORLD = os.path.join(RAW, "world")
+WT = "/Game/Inn/World/Tex/"
+LINEAR = unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR
+# 언리얼 좌표를 웹판 좌표로. 배경 식은 tools/unreal/world/*.hlsl에 있고 미리보기와 같은 글을 쓴다
+HEAD = """#define AROUND(u,l) Texture2DSampleLevel(tAround,tAroundSampler,u,l).rgb
+float3 P=float3(P_.y,P_.z,-P_.x)*0.01, N=float3(N_.y,N_.z,-N_.x);
+"""
+
+
+def formula(g, name, four=(), extra="", **inputs):
+    """world/<name>.hlsl을 재질 식으로. four는 네 값을 다 쓰는 값들의 이름"""
+    text = open(os.path.join(ROOT, "tools", "unreal", "world", name + ".hlsl"), encoding="utf-8").read()
+    text = "\n".join(l for l in text.splitlines() if not l.startswith("//"))
+    head = "" if name == "screen" else HEAD
+    for k, v in four:
+        e = g.vec(k, v); inputs[k + "_"] = e; inputs[k + "_a"] = (e, "A"); head += "float4 %s=float4(%s_.rgb,%s_a);\n" % (k, k, k)
+    if name != "screen":
+        inputs["P_"] = g.node(unreal.MaterialExpressionWorldPosition, world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE_NO_OFFSETS)
+        inputs["N_"] = g.node(unreal.MaterialExpressionVertexNormalWS)
+        inputs["tAround"] = g.node(unreal.MaterialExpressionTextureObjectParameter, parameter_name="Around", texture=unreal.load_asset(WT + "inn_day_around"), sampler_type=LINEAR)
+    return g.code(head + extra + text + "\nreturn result;", F3, **inputs)
+
+
+def picture(g, name, default, channel, kind):
+    uv = g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=channel)
+    e = g.node(unreal.MaterialExpressionTextureSampleParameter2D, parameter_name=name, texture=unreal.load_asset(WT + default), sampler_type=kind)
+    if not MEL.connect_material_expressions(uv, "", e, "UVs"):
+        raise RuntimeError("좌표 연결 실패 " + name)
+    return (e, "RGB")
+
+
+def bare(name, two_sided=False):
     mat = fresh(name)
-    mat.set_editor_property("two_sided", skin)
-    mat.set_editor_property("used_with_skeletal_mesh" if skin else "used_with_instanced_static_meshes", True)
-    g = Graph(mat)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("two_sided", two_sided)
+    return mat, Graph(mat)
+
+
+def world():
+    mat, g = bare("M_World")
+    at = lambda i: g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=i)
+    g.out(formula(g, "world", (("Eye", (0, 0, 0, 0)), ("Color", (1, 1, 1, 1)), ("Glow", (0, 0, 0, 1)), ("Yun", (0, -99, 0, 0)), ("YunLight", (0, 0, 0, 0)), ("K", (1, 1, 1, 0)), ("Room", (8, 2.05, 8.85, 0)), ("Mean", (.1, .9, 0, 0))),
+                  A=picture(g, "Map", "plain_a", 0, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR), T=picture(g, "Relief", "plain_n", 0, LINEAR), S=picture(g, "Light", "inn_day_light", 1, LINEAR), Q=at(0), G=at(2)), MP.MP_EMISSIVE_COLOR)
+    g.done()
+    mat, g = bare("M_Water")
+    g.out(formula(g, "water", (("Eye", (0, 0, 0, 0)), ("Deep", (0, 0, 0, 1)), ("K", (1, .035, 40, 0))), Time=g.node(unreal.MaterialExpressionTime)), MP.MP_EMISSIVE_COLOR)
+    g.done()
+    mat, g = bare("M_Sky", True)
+    g.out(g.code("float3 d=normalize(float3(P_.y,P_.z,-P_.x));return pow(max(Texture2DSampleLevel(tSky,tSkySampler,float2(.5+atan2(-d.z,-d.x)*.1591549,.5-asin(clamp(d.y,-1,1))*.3183099),0).rgb,0),2.2)*Scale;", F3,
+                 P_=g.node(unreal.MaterialExpressionWorldPosition, world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE_NO_OFFSETS),
+                 tSky=g.node(unreal.MaterialExpressionTextureObjectParameter, parameter_name="Sky", texture=unreal.load_asset(WT + "sky_night"), sampler_type=LINEAR), Scale=g.num("Scale", 2)), MP.MP_EMISSIVE_COLOR)
+    g.done()
+
+
+def lit(name, skin):
+    # 배경을 구울 때 얻은 여섯 방향의 빛을 받는다. 실시간 등불이 없어 가볍고, 배경과 같은 빛을 받는다
+    mat, g = bare(name, skin)
     if skin:
+        mat.set_editor_property("used_with_skeletal_mesh", True)
         # 합친 인물(merge_cast.py)은 색과 재질 값을 UV 네 벌에 담고 있다. y가 .75로 읽히면 엔진이 V를 뒤집은 것이다.
         uv = [g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=i) for i in range(4)]
         base = g.code("return float3(A.x,F.y>.5?1-A.y:A.y,B.x);", F3, A=uv[0], B=uv[1], F=uv[3])
         metal = g.code("return F.y>.5?1-B.y:B.y;", F1, B=uv[1], F=uv[3])
         rough, spec = g.code("return R.x;", F1, R=uv[2]), g.code("return S.x;", F1, S=uv[3])
     else:
-        color, tex, metal, rough, spec = g.vec("Color"), g.map(), g.num("Metal", 0), g.num("Rough", .52), g.num("Spec", .5)
-        base = g.code("return C.rgb*M.rgb;", F3, C=color, M=(tex, "RGB"))
-    normal = g.node(unreal.MaterialExpressionPixelNormalWS)
-    glow = g.code("return G.rgb+B*(1-M)*lerp(Lo.rgb,Hi.rgb,saturate(N.z*.5+.5));", F3,
-                  G=g.vec("Glow", (0, 0, 0, 1)), B=base, M=metal, Lo=g.vec("Ground", (0, 0, 0, 1)), Hi=g.vec("Sky", (0, 0, 0, 1)), N=normal)
-    g.out(base, MP.MP_BASE_COLOR)
-    g.out(glow, MP.MP_EMISSIVE_COLOR)
-    g.out(metal, MP.MP_METALLIC)
-    g.out(rough, MP.MP_ROUGHNESS)
-    g.out(spec, MP.MP_SPECULAR)
+        base, metal, rough, spec = g.vec("Color"), g.num("Metal", 0), g.num("Rough", .52), g.num("Spec", .5)
+    side = [("C%d" % i, (.1, .1, .1, 1)) for i in range(6)]
+    g.out(formula(g, "skin", side + [("K", (1, .1, .4, 0)), ("Shine", (0, 0, 0, 1))], B=base, M=metal, R=rough, F0=spec), MP.MP_EMISSIVE_COLOR)
     return g.done()
 
 
@@ -132,26 +177,8 @@ def unlit(name, fade):
     return g.done()
 
 
-SCREEN = """
-float3 c=max(S.rgb,0)*(Exposure/0.6);
-c=float3(dot(c,float3(0.59719,0.35458,0.04823)),dot(c,float3(0.07600,0.90834,0.01566)),dot(c,float3(0.02840,0.13383,0.83777)));
-c=(c*(c+0.0245786)-0.000090537)/(c*(0.983729*c+0.4329510)+0.238081);
-c=saturate(float3(dot(c,float3(1.60475,-0.53108,-0.07367)),dot(c,float3(-0.10208,1.10813,-0.00605)),dot(c,float3(-0.00327,-0.07276,1.07602))));
-c=lerp(c*12.92,1.055*pow(max(c,0.0031308),1/2.4)-0.055,step(0.0031308,c));
-float z=D.r*0.01*FogDensity;
-c=lerp(c,Fog.rgb,1-exp(-z*z));
-float2 p=U*2-1;
-c=lerp(c,float3(0.0078,0.0353,0.0706),0.667*saturate((length(p)*0.70711-0.46)/0.54));
-float2 e=min(U,1-U)*Px.rg;
-float2 a=1/(1+exp(-1.7*e/60)),b=1/(1+exp(-1.7*(e-120)/130));
-c=lerp(c,float3(0.7569,0.1451,0.0980),Alarm*(1-a.x*a.y));
-c=lerp(c,0,Hide*(1-b.x*b.y));
-return c;
-"""
-
-
 def screen():
-    # three.js의 ACES 톤매핑 → sRGB → FogExp2 순서 그대로. 가장자리 어둠, 추격(붉은빛), 은신(검은빛)도 여기서 그린다.
+    # 노출, 안개, AgX 필름 색감. 가장자리 어둠, 추격(붉은빛), 은신(검은빛)도 여기서 그린다.
     mat = fresh("M_Screen")
     mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_POST_PROCESS)
     loc = next(getattr(unreal.BlendableLocation, n) for n in ("BL_REPLACING_TONEMAPPER", "BL_REPLACING_THE_TONEMAPPER") if hasattr(unreal.BlendableLocation, n))
@@ -160,8 +187,8 @@ def screen():
     scene = g.node(unreal.MaterialExpressionSceneTexture, scene_texture_id=unreal.SceneTextureId.PPI_POST_PROCESS_INPUT0)
     depth = g.node(unreal.MaterialExpressionSceneTexture, scene_texture_id=unreal.SceneTextureId.PPI_SCENE_DEPTH)
     uv = g.node(unreal.MaterialExpressionScreenPosition)
-    g.out(g.code(SCREEN, F3, S=(scene, "Color"), D=(depth, "Color"), U=(uv, "ViewportUV"), Fog=g.vec("Fog"), Px=g.vec("Px", (1600, 900, 0, 0)),
-                 Exposure=g.num("Exposure", 1.18), FogDensity=g.num("FogDensity", 0), Alarm=g.num("Alarm", 0), Hide=g.num("Hide", 0)), MP.MP_EMISSIVE_COLOR)
+    g.out(formula(g, "screen", (("Fog", (0, 0, 0, 0)), ("Px", (1600, 900, 0, 0))), "float3 C=S_.rgb; float z=D_.r*0.01;\n", S_=(scene, "Color"), D_=(depth, "Color"), U=(uv, "ViewportUV"),
+                  Exposure=g.num("Exposure", 1.75), FogDensity=g.num("FogDensity", 0), Alarm=g.num("Alarm", 0), Hide=g.num("Hide", 0)), MP.MP_EMISSIVE_COLOR)
     return g.done()
 
 
@@ -189,7 +216,7 @@ def cast(key, base):
             if name not in made:
                 mi = TOOLS.create_asset("MI_" + name, folder + "/Skin", unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
                 MEL.set_material_instance_parent(mi, base)
-                MEL.set_material_instance_vector_parameter_value(mi, "Glow", unreal.LinearColor(*table[name], 1))
+                MEL.set_material_instance_vector_parameter_value(mi, "Shine", unreal.LinearColor(*table[name], 1))
                 LIB.save_loaded_asset(mi)
                 made[name] = mi
             slot.set_editor_property("material_interface", made[name])
@@ -206,9 +233,73 @@ def cast(key, base):
     unreal.log("INN cast %s 몸 %d 재질칸 %d/%d 동작 %.3f초" % (key, len(meshes), used, len(table), clip.get_play_length()))
 
 
+def places():
+    """구운 배경: 질감, 그림자 지도, 둘레 그림, 장소 모형"""
+    def tex(path, srgb, mips=True, big=False):
+        bring(path, WT[:-1])
+        t = unreal.load_asset(WT + os.path.basename(path)[:-4])
+        t.set_editor_property("srgb", srgb)
+        t.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_BC7 if big or not srgb else unreal.TextureCompressionSettings.TC_DEFAULT)
+        t.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_WORLD)
+        if not mips:
+            t.set_editor_property("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS)
+        if big:
+            t.set_editor_property("never_stream", True)
+        LIB.save_loaded_asset(t)
+    for f in sorted(os.listdir(os.path.join(WORLD, "tex"))):
+        tex(os.path.join(WORLD, "tex", f), f.endswith("_a.jpg"))
+    for f in sorted(os.listdir(WORLD)):
+        if f.endswith(".jpg"):
+            tex(os.path.join(WORLD, f), False, f.endswith("_around.jpg"), True)
+            if f.endswith("_light.jpg"):
+                t = unreal.load_asset(WT + f[:-4])
+                t.set_editor_property("address_x", unreal.TextureAddress.TA_CLAMP)
+                t.set_editor_property("address_y", unreal.TextureAddress.TA_CLAMP)
+                LIB.save_loaded_asset(t)
+
+
+def models():
+    mat = unreal.load_asset("/Game/Inn/Materials/M_World")
+    sub = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+    for f in sorted(os.listdir(WORLD)):
+        if not f.endswith(".glb"):
+            continue
+        dest = "/Game/Inn/World/" + f[:-4]
+        if LIB.does_directory_exist(dest):
+            LIB.delete_directory(dest)
+        assets = bring(os.path.join(WORLD, f), dest)
+        found = [p for p in assets if kind(p) == "StaticMesh"]
+        if len(found) != 1:
+            raise RuntimeError("배경 %s: 모형 %d개" % (f, len(found)))
+        mesh = unreal.load_asset(found[0])
+        opt = sub.get_lod_build_settings(mesh, 0)
+        for k, v in (("use_full_precision_u_vs", True), ("generate_lightmap_u_vs", False), ("recompute_normals", False), ("recompute_tangents", False), ("remove_degenerates", False)):
+            opt.set_editor_property(k, v)
+        sub.set_lod_build_settings(mesh, 0, opt)
+        slots = mesh.get_editor_property("static_materials")
+        names = []
+        for i in range(len(slots)):
+            s = slots[i]
+            names.append(str(s.get_editor_property("material_slot_name")))
+            s.set_editor_property("material_interface", mat)
+            slots[i] = s
+        mesh.set_editor_property("static_materials", slots)
+        LIB.save_loaded_asset(mesh)
+        for p in assets:
+            if kind(p).startswith("Material"):
+                LIB.delete_asset(p)
+        if sub.get_num_uv_channels(mesh, 0) < 3:
+            raise RuntimeError("배경 %s: 좌표가 %d벌뿐" % (f, sub.get_num_uv_channels(mesh, 0)))
+        box = mesh.get_bounding_box()
+        unreal.log("INN world %s 재질 %d %s ~ %s %s" % (f, len(names), box.min, box.max, " ".join(names)))
+
+
 def main():
     if os.path.exists(DONE):
         os.remove(DONE)
+    places()
+    world()
+    models()
     skin = lit("M_Skin", True)
     lit("M_Lit", False)
     unlit("M_Unlit", False)

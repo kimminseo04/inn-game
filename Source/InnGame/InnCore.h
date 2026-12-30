@@ -106,6 +106,7 @@ public:
 	bool Alarmed() const { return Alarm != 0; }
 	bool IsHidden() const { return !Hidden.empty(); }
 	bool IsNight() const { return Night; }
+	bool IsUnlocked() const { return Unlocked; }
 	bool IsEnding() const { return Ending; }
 	int LevelIndex() const { return Level; }
 

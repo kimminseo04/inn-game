@@ -3,9 +3,6 @@
 #include "InnSynth.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Camera/CameraComponent.h"
-#include "Components/DirectionalLightComponent.h"
-#include "Components/InstancedStaticMeshComponent.h"
-#include "Components/PointLightComponent.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
@@ -50,13 +47,7 @@ FTransform Put(double X, double Y, double Z, double W, double H, double D, doubl
 	return FTransform(Turn(Rx, Ry, Rz) * Base, Pos(X, Y, Z), FVector(W, D, H));
 }
 
-FTransform PutPart(const inn::Part& P) { return Put(P.X, P.Y, P.Z, P.W, P.H, P.D, P.RX, P.RY, P.RZ); }
-
 FLinearColor Hex(const char* Code) { return FLinearColor::FromSRGBColor(FColor::FromHex(UTF8_TO_TCHAR(Code))); }
-FLinearColor Hex(unsigned Rgb) { return FLinearColor::FromSRGBColor(FColor((Rgb >> 16) & 255, (Rgb >> 8) & 255, Rgb & 255)); }
-
-const TCHAR* ShapeName(inn::Geo G) { return G == inn::Geo::Cube ? TEXT("Cube") : G == inn::Geo::Round ? TEXT("Round") : TEXT("Ball"); }
-
 FString SignName(const inn::Str& Label)   // tools/unreal/make_assets.mjs의 이름과 같다
 {
 	uint32 H = 0x811c9dc5;
@@ -86,13 +77,6 @@ AInnStage::AInnStage()
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(RootComponent);
-	Sun = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Sun"));
-	Sun->SetupAttachment(RootComponent);
-	Sun->SetCastShadows(false);
-	Sun->SetLightColor(Hex(0xffcca4u));
-	Sun->SetRelativeRotation(Pos(-4, -7, -3).Rotation());
-	Glow = CreateDefaultSubobject<UPointLightComponent>(TEXT("Glow"));
-	Glow->SetupAttachment(RootComponent);
 	Synth = CreateDefaultSubobject<UInnSynth>(TEXT("Synth"));
 	Synth->SetupAttachment(RootComponent);
 	Synth->bAllowSpatialization = false;
@@ -114,7 +98,7 @@ UTexture2D* AInnStage::FindSign(const inn::Str& Label)
 	return T;
 }
 
-// 색 이름 하나가 재질 하나. 나무 네 가지에는 나뭇결, 놋쇠에는 금속성을 준다 (웹판 finishRoom)
+// 손과 찻잔, 이름판 재질. 색 이름 하나가 재질 하나다
 UMaterialInstanceDynamic* AInnStage::Material(const char* Color, bool bProp)
 {
 	const FString Name = FString(bProp ? TEXT("prop") : TEXT("")) + UTF8_TO_TCHAR(Color);
@@ -124,18 +108,7 @@ UMaterialInstanceDynamic* AInnStage::Material(const char* Color, bool bProp)
 	if (!Parent) ++Missing;
 	UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Parent, this);
 	M->SetVectorParameterValue(TEXT("Color"), Hex(bUnlit ? Color + 1 : Color));
-	const FString Code = UTF8_TO_TCHAR(Color);
 	if (bProp) M->SetScalarParameterValue(TEXT("Rough"), .39f);
-	else if (Code == TEXT("#522922") || Code == TEXT("#64382b") || Code == TEXT("#4b2a25") || Code == TEXT("#762b20"))
-	{
-		M->SetTextureParameterValue(TEXT("Map"), LoadObject<UTexture2D>(nullptr, TEXT("/Game/Inn/Textures/Boards.Boards")));
-		M->SetScalarParameterValue(TEXT("Rough"), .37f);
-	}
-	else if (Code == TEXT("#bc8746"))
-	{
-		M->SetScalarParameterValue(TEXT("Metal"), .55f);
-		M->SetScalarParameterValue(TEXT("Rough"), .33f);
-	}
 	return Mats.Add(Name, M);
 }
 
@@ -190,7 +163,7 @@ void AInnStage::MakeCast()
 			B->SetBoundsScale(1.5f);
 			B->SetRelativeRotation(Base);
 			B->RegisterComponent();
-			for (int32 I = 0; I < B->GetNumMaterials(); ++I) Skins.Add(B->CreateDynamicMaterialInstance(I));
+			for (int32 I = 0; I < B->GetNumMaterials(); ++I) A.Skins.Add(B->CreateDynamicMaterialInstance(I));
 			A.Body = B;
 
 			// 뼈를 이름으로 잇고, 두 뼈대의 처음 자세가 정말 같은지 확인한다
@@ -212,14 +185,12 @@ void AInnStage::MakeCast()
 			A.Motion = MakeShared<inn::Actor>(Motions, inn::Str(TCHAR_TO_UTF8(N.Key)), A.Height);
 		}
 		AddMesh(A.Root, TEXT("Card"), Shade, Put(0, .028, 0, 1.12, .8, 1, -UE_DOUBLE_HALF_PI));
-		if (N.Value[0]) A.Label = AddSign(RootComponent, N.Value);
+		if (N.Value[0])
+		{
+			A.Label = AddSign(RootComponent, N.Value);
+			A.Plate = Cast<UMaterialInstanceDynamic>(A.Label->GetMaterial(0));
+		}
 	}
-	Glow->AttachToComponent(People[TEXT("Yun")].Root, FAttachmentTransformRules::KeepRelativeTransform);
-	Glow->SetRelativeLocation(Pos(0, 1.5, .45));
-	Glow->SetIntensityUnits(ELightUnits::Candelas);
-	Glow->SetLightColor(Hex(0xff7129u));
-	Glow->SetAttenuationRadius(500);
-	Glow->SetCastShadows(false);
 }
 
 void AInnStage::MakeCup()
@@ -283,6 +254,7 @@ void AInnStage::BeginPlay()
 
 	MakeCast();
 	MakeCup();
+	if (!World.Load(FPaths::ProjectContentDir() / TEXT("World/world.json"))) { ++Missing; UE_LOG(LogTemp, Error, TEXT("INN 배경 자료를 읽지 못함")); }
 	Synth->Start();
 
 	SAssignNew(Hud, SInnScreen, Game.ToSharedRef());
@@ -313,76 +285,124 @@ void AInnStage::Rebuild()
 	for (auto& C : People) if (C.Value.Motion) C.Value.Motion->Jump();
 	for (USceneComponent* C : Built) if (C) C->DestroyComponent();
 	Built.Reset();
-	Lamps.Reset();
+	Walls.Reset();
 	Water = Gate = nullptr;
-	const bool bNight = Game->IsNight();
+	const bool bNight = Game->IsNight(), bInn = !Game->LevelIndex();
+	const FString Room = bInn ? FString(TEXT("inn")) : FString::Printf(TEXT("p%d"), Game->LevelIndex());
+	FString Name = Room;
+	if (bInn || Game->LevelIndex() == 3) Name += bNight ? TEXT("_night") : TEXT("_day");
+	Place = World.Places.Find(Name);
+	if (!Place) { UE_LOG(LogTemp, Error, TEXT("INN 배경 자료 없음 %s"), *Name); return; }
 
-	TMap<FString, UInstancedStaticMeshComponent*> Groups;
-	TMap<FString, TArray<FTransform>> Places;
-	int32 Index = 0;
-	for (const inn::Part& P : Game->Parts)
+	// 자리와 부딪힘은 규칙이 그대로 정하고, 여기서는 같은 자리에 구운 배경을 세운다
+	AddPlace(Room, Name, FVector::ZeroVector);
+	if (bInn && !Game->IsUnlocked()) AddPlace(TEXT("door"), TEXT("door"), FVector::ZeroVector);
+	if (Game->GatePart >= 0) Gate = AddPlace(TEXT("gate"), TEXT("gate"), FVector::ZeroVector);
+	if (bInn) AddPool(Put(-6.2, .31, 1, 2.3, 1, 2.75), bNight ? FLinearColor(.006f, .012f, .012f) : FLinearColor(.03f, .05f, .048f), .03f, 9);
+	else
 	{
-		const int32 I = Index++;
-		if (I == Game->WaterPart || I == Game->GatePart)
-		{
-			UStaticMeshComponent* C = AddMesh(RootComponent, ShapeName(P.Shape), Material(P.Color), PutPart(P));
-			Built.Add(C);
-			(I == Game->WaterPart ? Water : Gate) = C;
-			continue;
-		}
-		const FString Key = FString(ShapeName(P.Shape)) + UTF8_TO_TCHAR(P.Color);
-		if (!Groups.Contains(Key))
-		{
-			UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(this);
-			C->SetupAttachment(RootComponent);
-			C->SetStaticMesh(FindMesh(ShapeName(P.Shape)));
-			C->SetMaterial(0, Material(P.Color));
-			C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			C->SetCastShadow(false);
-			C->RegisterComponent();
-			Built.Add(C);
-			Groups.Add(Key, C);
-		}
-		Places.FindOrAdd(Key).Add(PutPart(P));
+		Water = AddPool(FTransform::Identity, bNight ? FLinearColor(.0015f, .0035f, .0045f) : FLinearColor(.035f, .055f, .056f), .035f, 40);
+		UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Inn/Materials/M_Sky.M_Sky")), this);
+		M->SetTextureParameterValue(TEXT("Sky"), FindPicture(bNight ? TEXT("sky_night") : TEXT("sky_day")));
+		M->SetScalarParameterValue(TEXT("Scale"), Place->Sky);
+		Built.Add(AddMesh(Camera, TEXT("Ball"), M, FTransform(FQuat::Identity, FVector::ZeroVector, FVector(400))));
 	}
-	for (const auto& G : Groups) G.Value->AddInstances(Places[G.Key], false);
 
+	const float Dim = Place->Mean * 2.2f;
 	for (const inn::Sign& S : Game->Signs)
 	{
 		UStaticMeshComponent* C = AddSign(RootComponent, S.Text);
-		C->SetRelativeTransform(Put(S.X, S.Y, S.Z, 1.65, .4125, 1));
+		C->SetRelativeTransform(Put(S.X, S.Y, S.Z + (S.Y > 2.5 ? .14 : .13), 1.5, .375, 1));
+		if (auto* M = Cast<UMaterialInstanceDynamic>(C->GetMaterial(0))) M->SetVectorParameterValue(TEXT("Color"), FLinearColor(Dim, Dim * .86f, Dim * .66f));
 		Built.Add(C);
 	}
-	for (const inn::Light& L : Game->Lights)
-	{
-		UPointLightComponent* C = NewObject<UPointLightComponent>(this);
-		C->SetupAttachment(RootComponent);
-		C->SetRelativeLocation(Pos(L.X, L.Y, L.Z));
-		C->SetIntensityUnits(ELightUnits::Candelas);
-		C->SetIntensity(static_cast<float>(L.Candela));
-		C->SetLightColor(Hex(L.Color));
-		C->SetAttenuationRadius(900);
-		C->SetCastShadows(false);
-		C->RegisterComponent();
-		Built.Add(C);
-		Lamps.Add(C);
-	}
-	Sun->SetIntensity(bNight ? .55f : 1.8f);
+	for (const auto& C : People) if (C.Value.Plate) C.Value.Plate->SetVectorParameterValue(TEXT("Color"), FLinearColor(Dim, Dim * .88f, Dim * .7f));
 
-	// 반구 하늘빛: 색 × 세기 / π
-	FLinearColor Sky = Hex(bNight ? 0x99cfffu : 0xffeed3u) * ((bNight ? 1.1f : 2.3f) / UE_PI), Ground = Hex(0x664037u) * ((bNight ? 1.1f : 2.3f) / UE_PI);
-	auto Tint = [&](UMaterialInstanceDynamic* M)
+	UTexture2D* Around = FindPicture(Name + TEXT("_around"));
+	auto Set = [&](UMaterialInstanceDynamic* M)
 	{
-		M->SetVectorParameterValue(TEXT("Sky"), Sky);
-		M->SetVectorParameterValue(TEXT("Ground"), Ground);
+		if (!M) return;
+		M->SetTextureParameterValue(TEXT("Around"), Around);
+		M->SetVectorParameterValue(TEXT("K"), FLinearColor(Place->Around, Place->Mean, bNight ? .25f : .5f, 0));
 	};
-	for (const auto& M : Mats) Tint(M.Value);
-	for (UMaterialInstanceDynamic* M : Skins) if (M) Tint(M);
-	Material("#e7c492")->SetVectorParameterValue(TEXT("Glow"), Hex(bNight ? 0x0e0906u : 0x6a4924u));   // 창호지
+	for (const auto& M : Mats) Set(M.Value);
+	for (const auto& C : People) for (UMaterialInstanceDynamic* M : C.Value.Skins) Set(M);
+	Screen->SetVectorParameterValue(TEXT("Fog"), Place->Fog);
+	Screen->SetScalarParameterValue(TEXT("FogDensity"), Place->FogDensity);
+	Screen->SetScalarParameterValue(TEXT("Exposure"), Place->Exposure);
+}
 
-	const FColor Fog = bNight ? FColor(0x0b, 0x1b, 0x32) : FColor(0x91, 0xaa, 0xb0);
-	Screen->SetVectorParameterValue(TEXT("Fog"), FLinearColor(Fog.R / 255.f, Fog.G / 255.f, Fog.B / 255.f));   // 톤매핑 뒤 sRGB 공간에서 섞는다
-	Screen->SetScalarParameterValue(TEXT("FogDensity"), bNight ? .055f : .035f);
+UTexture2D* AInnStage::FindPicture(const FString& Name)
+{
+	UTexture2D* T = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Inn/World/Tex/%s.%s"), *Name, *Name));
+	if (!T) { ++Missing; UE_LOG(LogTemp, Error, TEXT("INN 배경 그림 없음 %s"), *Name); }
+	return T;
+}
+
+UStaticMeshComponent* AInnStage::AddPlace(const FString& Name, const FString& Light, const FVector& At)
+{
+	UStaticMesh* Mesh = nullptr;
+	if (const TObjectPtr<UStaticMesh>* Had = Meshes.Find(TEXT("world/") + Name)) Mesh = *Had;
+	else
+	{
+		const TArray<UStaticMesh*> Found = LoadAll<UStaticMesh>(TEXT("/Game/Inn/World/") + Name);
+		Mesh = Found.IsEmpty() ? nullptr : Found[0];
+		Meshes.Add(TEXT("world/") + Name, Mesh);
+	}
+	if (!Mesh) { ++Missing; UE_LOG(LogTemp, Error, TEXT("INN 배경 모형 없음 %s"), *Name); return nullptr; }
+	UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+	C->SetupAttachment(RootComponent);
+	C->SetStaticMesh(Mesh);
+	C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	C->SetCastShadow(false);
+	C->SetRelativeTransform(FTransform(Base, At));
+	UMaterialInterface* Parent = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Inn/Materials/M_World.M_World"));
+	UTexture2D *Shadow = FindPicture(Light + TEXT("_light")), *Around = nullptr;
+	for (const auto& P : World.Places) if (&P.Value == Place) Around = FindPicture(P.Key + TEXT("_around"));
+	const bool bInn = !Game->LevelIndex();
+	const TArray<FStaticMaterial>& Slots = Mesh->GetStaticMaterials();
+	for (int32 I = 0; I < Slots.Num(); ++I)
+	{
+		FString Slot = Slots[I].MaterialSlotName.ToString();
+		const FInnLook* L = World.Looks.Find(Slot);
+		if (!L) for (const auto& Each : World.Looks) if (Slot.EndsWith(TEXT("_") + Each.Key) || Slots[I].ImportedMaterialSlotName.ToString() == Each.Key) { L = &Each.Value; Slot = Each.Key; break; }
+		if (!L) { ++Missing; UE_LOG(LogTemp, Error, TEXT("INN 배경 재질 없음 %s %s"), *Name, *Slot); continue; }
+		UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Parent, this);
+		M->SetTextureParameterValue(TEXT("Map"), FindPicture(L->Tex + TEXT("_a")));
+		M->SetTextureParameterValue(TEXT("Relief"), FindPicture(L->Tex + TEXT("_n")));
+		M->SetTextureParameterValue(TEXT("Light"), Shadow);
+		M->SetTextureParameterValue(TEXT("Around"), Around);
+		M->SetVectorParameterValue(TEXT("Color"), L->Color);
+		const FLinearColor* G = Place->Glow.Find(Slot);
+		M->SetVectorParameterValue(TEXT("Glow"), G ? *G : FLinearColor::Black);
+		const bool bSelf = Slot == TEXT("lamp") || Slot == TEXT("ember") || Slot == TEXT("houselit") || Slot == TEXT("moon");   // 스스로 빛나는 것은 그림자 지도가 없다
+		M->SetVectorParameterValue(TEXT("K"), FLinearColor(bSelf ? 0 : Place->Light, bSelf ? 0 : Place->Around, L->Rough, L->Metal));
+		M->SetVectorParameterValue(TEXT("Room"), bInn ? FLinearColor(8, 2.05f, 8.85f, 0) : FLinearColor(0, 0, 0, 24));
+		M->SetVectorParameterValue(TEXT("Mean"), FLinearColor(Place->Mean, .9f, 0, 0));
+		C->SetMaterial(I, M);
+		Walls.Add(M);
+	}
+	C->RegisterComponent();
+	Built.Add(C);
+	return C;
+}
+
+UStaticMeshComponent* AInnStage::AddPool(const FTransform& At, const FLinearColor& Deep, float Ripple, float Reach)
+{
+	UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Inn/Materials/M_Water.M_Water")), this);
+	for (const auto& P : World.Places) if (&P.Value == Place) M->SetTextureParameterValue(TEXT("Around"), FindPicture(P.Key + TEXT("_around")));
+	M->SetVectorParameterValue(TEXT("Deep"), Deep);
+	M->SetVectorParameterValue(TEXT("K"), FLinearColor(Place->Around, Ripple, Reach, 0));
+	UStaticMeshComponent* C = AddMesh(RootComponent, TEXT("Cube"), M, At);
+	Built.Add(C);
+	Walls.Add(M);
+	return C;
+}
+
+void AInnStage::Shine(UMaterialInstanceDynamic* M, const FLinearColor Side[6]) const
+{
+	static const FName Names[] = {TEXT("C0"), TEXT("C1"), TEXT("C2"), TEXT("C3"), TEXT("C4"), TEXT("C5")};
+	if (M) for (int32 I = 0; I < 6; ++I) M->SetVectorParameterValue(Names[I], Side[I]);
 }
 
 // 규칙이 정한 자리와 방향은 그대로 두고, 그 사이의 몸짓만 만든다
@@ -437,10 +457,42 @@ void AInnStage::Paint(double Dt)
 		if (!T) continue;
 		Move(C.Key, C.Value, *T, Dt);
 	}
-	Glow->SetVisibility(Game->IsNight() && !Game->LevelIndex());
-	Glow->SetIntensity(static_cast<float>(Game->GlowCandela));
-	if (Water) Water->SetRelativeTransform(PutPart(Game->Parts[Game->WaterPart]));
-	if (Gate) Gate->SetRelativeTransform(PutPart(Game->Parts[Game->GatePart]));
+	// 눈 자리와, 밤에 윤이 들고 다니는 등불빛
+	FLinearColor Yun(0, -99, 0, 0), YunLight(0, 0, 0, 0);
+	if (Game->IsNight() && !Game->LevelIndex()) for (const inn::Target& T : Game->Targets) if (T.Key == "Yun")
+	{
+		const double A = People[TEXT("Yun")].Motion ? People[TEXT("Yun")].Motion->Yaw : T.Rot;
+		Yun = FLinearColor(static_cast<float>(T.X + .5 * FMath::Sin(A)), 1.45f, static_cast<float>(T.Z + .5 * FMath::Cos(A)), 0);
+		YunLight = FLinearColor(1.f, .42f, .14f) * static_cast<float>(Game->GlowCandela * .16);
+	}
+	const FLinearColor EyeAt(static_cast<float>(Game->PX), static_cast<float>(Game->PY), static_cast<float>(Game->PZ), 0);
+	for (UMaterialInstanceDynamic* M : Walls)
+	{
+		M->SetVectorParameterValue(TEXT("Eye"), EyeAt);
+		M->SetVectorParameterValue(TEXT("Yun"), Yun);
+		M->SetVectorParameterValue(TEXT("YunLight"), YunLight);
+	}
+	if (Place)
+	{
+		FLinearColor Side[6];
+		for (const auto& C : People) for (const inn::Target& T : Game->Targets) if (T.Key == TCHAR_TO_UTF8(*C.Key))
+		{
+			Place->Sample(T.X, 1.2, T.Z, Side);
+			if (YunLight.R > 0)
+			{
+				// 가까이 있으면 윤의 등불빛도 받는다. 윤 자신은 앞쪽에서 받는다
+				const FVector D(Yun.R - T.X, .3, Yun.B - T.Z);
+				const double L = FMath::Max(D.Size(), .3), Near = .32 / (L * L + .5);
+				const double Way[3] = {D.X / L, D.Y / L, D.Z / L};
+				for (int32 I = 0; I < 6; ++I) Side[I] += YunLight * static_cast<float>(FMath::Max(0., Way[I / 2] * (I % 2 ? -1 : 1)) * Near);
+			}
+			for (UMaterialInstanceDynamic* M : C.Value.Skins) Shine(M, Side);
+		}
+		Place->Sample(Game->PX, 1.3, Game->PZ, Side);
+		for (const auto& M : Mats) Shine(M.Value, Side);
+	}
+	if (Water && Game->WaterPart >= 0) Water->SetRelativeTransform(Put(0, Game->Parts[Game->WaterPart].Y - .02, 0, 320, .1, 320));
+	if (Gate) Gate->SetRelativeLocation(Pos(Game->Parts[Game->GatePart].X, Game->Parts[Game->GatePart].Y, Game->Parts[Game->GatePart].Z));
 
 	Hand->SetRelativeLocation(Pos(Game->Carry[0], Game->Carry[1], Game->Carry[2]));
 	Sleeves->SetVisibility(Game->CupVisible && Game->CupHeld, true);

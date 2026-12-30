@@ -76,3 +76,6 @@
 - 인물은 가져올 때 `tools/unreal/merge_cast.py`가 한 몸으로 합친다(색은 UV에 담음). 원본과 같은지는 `node Tests/unreal-core/merge-check.mjs`.
 - 속도: `-InnReplay=Tests/unreal-core/data/play-day.txt -InnAdapt` (로그 `INN FPS`). 60fps로 묶었고, 느리면 해상도를 75%, 60%로 낮춘다.
 - 2026-12-28 PC 확인: 빌드·패키징 오류 0, 실행 파일이 처음부터 엔딩까지 59~60fps(1280x720), 48장면이 웹판과 거의 같음. 전체 화면에서 오래 돌린 속도와 실제 키보드·마우스·소리는 아직.
+- 2026-12-30 움직임: `tools/unreal/motion/`이 CMU 모션캡처(자유 이용)를 우리 뼈대로 옮겨 `RawAssets/motion/motion.bin`을 만들고, `InnMotion`이 섞는다. 확인: `Tests/unreal-core/motion-runner.cpp`. 생김새는 그대로다.
+- 2026-12-30 실사 배경: `tools/unreal/world/`. `textures.py`(Poly Haven CC0 재질을 Gemini 색 기준으로 맞춤) → `build_world.py <장소> <작업 폴더> --bake 4096 48`, `--pano`(Blender `pip install bpy`로 짓고 빛을 구움) → `finish.py`. 자리와 부딪힘은 `InnCoreMap.cpp` 그대로다.
+- 배경 재질 식은 `world.hlsl`, `water.hlsl`, `skin.hlsl`, `screen.hlsl`. 엔진 없이 보기: `preview.mjs`. 실시간 등불은 없고, 인물은 구울 때 얻은 여섯 방향 빛을 받는다. 짙기와 노출은 `look.py`의 MOOD.
