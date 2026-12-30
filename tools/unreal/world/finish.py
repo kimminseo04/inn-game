@@ -37,6 +37,14 @@ def calm(path, spots):
 
 sky = os.path.join(W, "sky_night.jpg")
 if os.path.exists(sky) and np.asarray(Image.open(sky).convert("RGB"))[676:686, 2454:2464].mean() > 150: calm(sky, ((2459, 681, 460, 60), (3076, 947, 50, 16)))
+# 등불 바로 옆은 붉은 값이 먼저 255에 닿아 푸르스름해진다. 그런 자리는 등불 색을 지키게 나머지를 낮춘다
+for p in glob.glob(os.path.join(W, "*_light.jpg")):
+    done = os.path.join(work, os.path.basename(p) + ".done")   # 한 파일에 한 번만
+    if "day" in p or "door" in p or (os.path.exists(done) and os.path.getmtime(done) >= os.path.getmtime(p)): continue
+    a = np.asarray(Image.open(p).convert("RGB")).copy(); hot = np.clip((a[..., 0].astype(np.float32) - 238) / 14, 0, 1); top = np.array([255, 203, 146], np.float32)
+    if (a[..., 1][hot >= 1] > 212).sum() > 50:
+        new = np.minimum(a, top); a = np.clip(a * (1 - hot[..., None]) + new * hot[..., None] + .5, 0, 255).astype(np.uint8); Image.fromarray(a).save(p, quality=92, subsampling=0); print("등불 옆 색 고침", os.path.basename(p))
+    open(done, "w").close()
 places = {}
 for s in ("inn_day", "inn_night", "p1", "p2", "p3_day", "p3_night", "p4", "p5"):
     p = os.path.join(work, s + "_meta.json")
