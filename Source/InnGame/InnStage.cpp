@@ -393,7 +393,8 @@ UStaticMeshComponent* AInnStage::AddPlace(const FString& Name, const FString& Li
 		M->SetTextureParameterValue(TEXT("Relief"), FindPicture(L->Tex + TEXT("_n")));
 		M->SetTextureParameterValue(TEXT("Light"), Shadow);
 		M->SetTextureParameterValue(TEXT("Around"), Around);
-		M->SetVectorParameterValue(TEXT("Color"), L->Color);
+		const FLinearColor* Tint = Place->Paint.Find(Slot);
+		M->SetVectorParameterValue(TEXT("Color"), Tint ? L->Color * *Tint : L->Color);
 		const FLinearColor* G = Place->Glow.Find(Slot);
 		M->SetVectorParameterValue(TEXT("Glow"), G ? *G : FLinearColor::Black);
 		const bool bSelf = Slot == TEXT("lamp") || Slot == TEXT("ember") || Slot == TEXT("houselit") || Slot == TEXT("moon");   // 스스로 빛나는 것은 그림자 지도가 없다
@@ -413,7 +414,7 @@ UStaticMeshComponent* AInnStage::AddPool(const FTransform& At, const FLinearColo
 	UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Inn/Materials/M_Water.M_Water")), this);
 	for (const auto& P : World.Places) if (&P.Value == Place) M->SetTextureParameterValue(TEXT("Around"), FindPicture(P.Key + TEXT("_around")));
 	M->SetVectorParameterValue(TEXT("Deep"), Deep);
-	M->SetVectorParameterValue(TEXT("K"), FLinearColor(Place->Around, Ripple, Reach, 0));
+	M->SetVectorParameterValue(TEXT("K"), FLinearColor(Place->Around * (Game->IsNight() && !Game->LevelIndex() ? .5f : 1), Ripple, Reach, 0));
 	UStaticMeshComponent* C = AddMesh(RootComponent, TEXT("Cube"), M, At);
 	Built.Add(C);
 	Walls.Add(M);

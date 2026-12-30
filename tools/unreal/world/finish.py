@@ -41,7 +41,7 @@ places = {}
 for s in ("inn_day", "inn_night", "p1", "p2", "p3_day", "p3_night", "p4", "p5"):
     p = os.path.join(work, s + "_meta.json")
     if not os.path.exists(p): print("없음", s); continue
-    q = json.load(open(p)); q["glow"] = {m: [round(v * 1.6 * look.SHOWN.get(m, 1), 4) for v in look.glow(s, m)] for m in look.GLOW}; q["mood"] = look.MOOD[s]; q.setdefault("sky", 1.6 if s.endswith("day") else .8)
+    q = json.load(open(p)); q["glow"] = {m: [round(v * 1.6 * look.SHOWN.get(m, 1), 4) for v in look.glow(s, m)] for m in look.GLOW}; q["mood"] = look.MOOD[s]; q["paint"] = look.PAINT.get(s, {}); q.setdefault("sky", 1.6 if s.endswith("day") else .8)
     pr = np.array(q["probes"]).reshape(-1, 6, 3); q["mean"] = round(float(np.median(pr.mean(1) @ [.3, .6, .1])), 4)
     places[s] = q; print(s, "빛 %.2f 평균 %.3f" % (q["light"], q["mean"]))
 json.dump(dict(materials=table, places=places), open(os.path.join(W, "world.json"), "w"), separators=(",", ":"))

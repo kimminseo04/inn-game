@@ -38,6 +38,8 @@ bool FInnWorld::Load(const FString& File)
 		D.Fog.A = static_cast<float>(Mood[2]->AsNumber());
 		D.FogDensity = static_cast<float>(Mood[3]->AsNumber());
 		for (const auto& G : O->GetObjectField(TEXT("glow"))->Values) D.Glow.Add(FString(*G.Key), Color3(G.Value->AsArray()));
+		const TSharedPtr<FJsonObject>* Paint = nullptr;
+		if (O->TryGetObjectField(TEXT("paint"), Paint)) for (const auto& G : (*Paint)->Values) D.Paint.Add(FString(*G.Key), Color3(G.Value->AsArray()));
 		auto Axis = [&O](const TCHAR* Name, TArray<double>& Out) { for (const TSharedPtr<FJsonValue>& V : O->GetArrayField(Name)) Out.Add(V->AsNumber()); };
 		Axis(TEXT("xs"), D.Xs); Axis(TEXT("ys"), D.Ys); Axis(TEXT("zs"), D.Zs);
 		const TArray<TSharedPtr<FJsonValue>>& All = O->GetArrayField(TEXT("probes"));
