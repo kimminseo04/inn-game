@@ -28,6 +28,7 @@ struct FInnActor
 	TSharedPtr<inn::Actor> Motion;
 	TArray<int32> Bones;            // 움직임 자료의 뼈 → 모델의 뼈
 	TArray<FTransform> Rest;        // 모델이 처음 선 자세
+	TArray<TPair<int32, FVector>> Soles;   // 발 뼈와 그 뼈에서 본 신발 바닥 귀퉁이
 	double Height = .9;             // 골반 높이 (m)
 };
 

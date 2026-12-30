@@ -77,6 +77,14 @@ template <class T> TArray<T*> LoadAll(const FString& Folder)
 
 // 뼈의 회전을 웹 좌표에서 가져온 모델의 좌표(x, z, y)로
 FQuat BoneTurn(const inn::Quat& Q) { return FQuat(-Q.X, -Q.Z, -Q.Y, Q.W); }
+
+// 부모를 따라 올라가 구한, 모델 안에서의 뼈 자리
+FTransform BoneAt(const FReferenceSkeleton& Ref, const TArray<FTransform>& Local, int32 At)
+{
+	FTransform T = Local[At];
+	for (int32 Up = Ref.GetParentIndex(At); Up >= 0; Up = Ref.GetParentIndex(Up)) T = T * Local[Up];
+	return T;
+}
 }
 
 AInnStage::AInnStage()
@@ -209,6 +217,19 @@ void AInnStage::MakeCast()
 			}
 			if (Off > 1) { ++Missing; UE_LOG(LogTemp, Error, TEXT("INN %s 뼈대가 %.1f도 어긋남"), N.Key, Off); }
 			UE_LOG(LogTemp, Display, TEXT("INN 뼈대 %s 골반 %.3fm 차이 %.2f도"), N.Key, A.Height, Off);
+			// 신발 바닥의 네 귀퉁이(골반 높이에 대한 비율은 다섯 명이 같다). 걸을 때 디딘 발을 바닥에 맞추는 데 쓴다
+			for (const TCHAR* Foot : {TEXT("Foot.L"), TEXT("Foot.R")})
+			{
+				int32 At = Ref.FindBoneIndex(Foot);
+				if (At < 0) At = Ref.FindBoneIndex(FName(*FString(Foot).Replace(TEXT("."), TEXT("_"))));
+				if (At < 0) continue;
+				const FTransform Ankle = BoneAt(Ref, A.Rest, At);
+				for (const double X : {-.055, .055}) for (const double Z : {-.068, .194})
+				{
+					const FVector Corner = Ankle.GetTranslation() + FVector(X, Z, 0) * A.Height * 100;
+					A.Soles.Emplace(At, Ankle.InverseTransformPosition(FVector(Corner.X, Corner.Y, 0)));
+				}
+			}
 			A.Motion = MakeShared<inn::Actor>(Motions, inn::Str(TCHAR_TO_UTF8(N.Key)), A.Height);
 		}
 		AddMesh(A.Root, TEXT("Card"), Shade, Put(0, .028, 0, 1.12, .8, 1, -UE_DOUBLE_HALF_PI));
@@ -408,6 +429,15 @@ void AInnStage::Move(const FString& Key, FInnActor& A, const inn::Target& T, dou
 		B = A.Rest[At];
 		B.SetRotation(BoneTurn(A.Motion->Pose[I]));
 		if (Motions.Bones[I].Name == "Pelvis") B.SetTranslation(FVector(A.Motion->Hip[0], A.Motion->Hip[2], A.Motion->Hip[1]) * A.Height * 100);
+	}
+	// 동작 자료는 다리 길이가 다른 사람의 것이라 몇 cm 뜨거나 잠긴다. 더 낮은 발이 바닥에 닿게 몸을 올리고 내린다
+	const USkinnedAsset* Asset = A.Body->GetSkinnedAsset();
+	if (Asset && A.Soles.Num())
+	{
+		const FReferenceSkeleton& Ref = Asset->GetRefSkeleton();
+		double Low = UE_DOUBLE_BIG_NUMBER;
+		for (const TPair<int32, FVector>& S : A.Soles) Low = FMath::Min(Low, BoneAt(Ref, A.Body->BoneSpaceTransforms, S.Key).TransformPosition(S.Value).Z);
+		for (int32 I = 0; I < A.Bones.Num(); ++I) if (A.Bones[I] >= 0 && Motions.Bones[I].Name == "Pelvis") A.Body->BoneSpaceTransforms[A.Bones[I]].AddToTranslation(FVector(0, 0, -Low));
 	}
 	A.Body->RefreshBoneTransforms();
 }
