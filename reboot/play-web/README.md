@@ -36,3 +36,10 @@ GPT가 만든 `reboot/play/index.html`(725624f)과 인물 `reboot/characters/cas
   - 서 있을 때 Walk를 트는 칸(단과 소리의 평소)은 제자리걸음이 되어 Idle로 두었다.
   - 걷기 빠르기는 발이 미끄러지므로 GPT 값을 그대로 두었다.
   - G 인사는 대화창이 열린 동안 화면이 멈추므로 바꾸지 않았다.
+
+## 난이도 및 공포 연출 (2026-12-30)
+- 새 게임 → 쉬움/보통/어려움 선택. 어려움에는 사전 공포 경고가 표시된다.
+- 등불·오답 노출·추격 값은 `docs/DIFFICULTY.md`. 저장은 기존 키에 `difficulty`를 추가하고 이전 저장은 보통으로 복구한다.
+- Esc에서 난이도를 낮추거나 공포 효과음·갑작스러운 연출·화면 흔들림을 각각 끌 수 있다. 쉬움은 수첩 기반 단계별 힌트와 가까운 단서 표시가 추가된다.
+- 조명/재질/추격 연출 차등은 1차 구현. 캐릭터별 신규 흑화 외형·전용 모션·유혈 텍스처는 후속 아트 작업이다.
+- 구동 없이 검사: `node difficulty-test.cjs`, `node saved-test.cjs`, `node evidence/exposure-unit.cjs`, `node difficulty-flow-test.mjs`.
