@@ -1,8 +1,9 @@
 <!doctype html><html lang="ko"><meta charset="utf-8"><title>천등여관 · 042</title>
 <style>
 body{margin:0;background:#060f17;color:#ffefd3;font:16px/1.8 'Malgun Gothic',sans-serif;overflow:hidden}canvas,section,#veil{position:fixed;inset:0}#veil{pointer-events:none;background:radial-gradient(ellipse,transparent 46%,#020912aa)}aside,footer,#focus{position:fixed;text-shadow:0 2px 5px black;pointer-events:none}aside{left:4%;top:5%;letter-spacing:.2em}footer{bottom:4%;width:100%;text-align:center;font-size:13px}#focus{top:49%;text-align:center;width:100%}section{background:linear-gradient(90deg,#040e18ee,#06101999,transparent);display:flex;justify-content:center;flex-direction:column;padding:8vw}section[hidden]{display:none}h1{font:normal  clamp(32px,5vw,76px) serif;letter-spacing:.22em;margin:16px 0}b{color:#fbc37d;letter-spacing:.3em}p{white-space:pre-line;max-width:min(630px,72vw);max-height:46vh;overflow:auto;word-break:keep-all}button{cursor:pointer;color:#ffe4b6;background:#16202add;border:1px solid #bd915f;padding:12px 24px;margin:4px;font-size:15px}button:hover{background:#744129}small{position:fixed;right:3%;top:4%}
+#clueGlow{position:fixed;pointer-events:none;transform:translate(-50%,-50%);color:#f7d9a4;text-shadow:0 0 12px #ffbd6d;font-size:24px;opacity:.85}#clueGlow[hidden]{display:none}#focus.hint{color:#ffd994}section button:focus-visible{outline:2px solid #fff0cf;outline-offset:3px}#veil{transition:background .25s,box-shadow .2s}
 </style>
-<div id="veil"></div><aside></aside><footer>WASD 이동　 마우스 드래그 / 방향키 시점　 E 조사　 G 인사　 Ctrl 은신　 Shift 달리기　 J 수첩　 Esc 정지</footer><div id="focus">◇</div><small></small>
+<div id="veil"></div><div id="clueGlow" hidden aria-hidden="true">◇</div><aside></aside><footer>WASD 이동　 마우스 드래그 / 방향키 시점　 E 조사　 G 인사　 Ctrl 은신　 Shift 달리기　 J 수첩　 Esc 정지</footer><div id="focus">◇</div><small></small>
 <section><b>〇 四 二　·　물길에 남은 이름</b><h1>천등여관</h1><p>여관의 문을 여는 중입니다. 화면이 바뀌지 않으면 인터넷 연결과 WebGL 2 지원을 확인해 주세요.</p><div></div></section>
 <script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
 <script type=module>
@@ -23,6 +24,21 @@ function loadChar(url,ok,_,bad){if(!url.endsWith('.gltf.json'))return loader.loa
  fetch(url).then(r=>r.json()).then(j=>{const bin=atob(j.buffers[0].uri.split(',')[1]),data=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)data[i]=bin.charCodeAt(i);j.buffers=[{byteLength:data.length}];const enc=new TextEncoder().encode(JSON.stringify(j)),jl=(enc.length+3)&~3,bl=(data.length+3)&~3,glb=new Uint8Array(28+jl+bl),v=new DataView(glb.buffer);v.setUint32(0,0x46546C67,true);v.setUint32(4,2,true);v.setUint32(8,glb.length,true);v.setUint32(12,jl,true);v.setUint32(16,0x4E4F534A,true);glb.fill(32,20,20+jl);glb.set(enc,20);v.setUint32(20+jl,bl,true);v.setUint32(24+jl,0x004E4942,true);glb.set(data,28+jl);loader.parse(glb.buffer,'',ok,bad)}).catch(bad)}
 const keys={},actors={},mix={},loading={},P=cam.position,dist=(x,z)=>Math.hypot(P.x-x,P.z-z)
 let world,targets,solid,level=0,yaw=0,pitch=-.07,near,clock=0,night=false,hidden=false,alarm=0,grace=0,water,sky,amb,drag=false,audio
+// Difficulty profile: normal uses the original game rules. Keep in sync with UE.
+const DIFFICULTY=Object.freeze({
+ easy:Object.freeze({label:'쉬움',oil:5,exposure:8,sense:.75,chase:2.7,forget:1.8}),
+ normal:Object.freeze({label:'보통',oil:3,exposure:15,sense:1,chase:3.4,forget:2.6}),
+ hard:Object.freeze({label:'어려움',oil:2,exposure:20,sense:1.2,chase:3.75,forget:3.3})
+})
+const MODES=['easy','normal','hard']
+let difficulty='normal'
+const rules=()=>DIFFICULTY[difficulty]
+function savedMode(d){return d.difficulty===undefined?'normal':MODES.includes(d.difficulty)?d.difficulty:null}
+function oilOnDowngrade(from,to,left){return Math.max(1,Math.min(DIFFICULTY[to].oil,left+DIFFICULTY[to].oil-DIFFICULTY[from].oil))}
+const EFFECT_OPTIONS='inn042-effects-v1'
+const effects={sfx:true,sudden:true,shake:true}
+function loadEffects(){try{const d=JSON.parse(store?.getItem(EFFECT_OPTIONS)||'null');for(const k of Object.keys(effects))if(typeof d?.[k]==='boolean')effects[k]=d[k]}catch{}}
+function saveEffects(){try{store?.setItem(EFFECT_OPTIONS,JSON.stringify(effects))}catch{}}
 function sound(freq,d=.6){if(!audio)return;let a=audio.createOscillator(),v=audio.createGain();a.frequency.value=freq;a.connect(v).connect(audio.destination);v.gain.setValueAtTime(.09,audio.currentTime);v.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+d);a.start();a.stop(audio.currentTime+d)}
 function close(){ui.hidden=true;save()}
 function panel(title,msg,choices=[['계속',close]]){
@@ -37,10 +53,31 @@ function panel(title,msg,choices=[['계속',close]]){
 // 저장·이어하기 (Claude): 장소·밤낮·수첩·찻잔·등불·빗장만 저장한다. 위치는 저장하지 않고 장소 시작점에서 이어간다. 엔딩에 닿으면 지운다.
 const SAVE='inn042-save-v1',store=(()=>{try{localStorage.setItem(SAVE+'-t','1');localStorage.removeItem(SAVE+'-t');return localStorage}catch{return null}})()
 let booted=false
-function save(){if(!store||!booted)return;try{if(ending||over){store.removeItem(SAVE);return}store.setItem(SAVE,JSON.stringify({level,night,notes:[...notes],tea:tea===2?1:tea,oil,unlocked,exp:!level&&exposed>0?Math.ceil(exposed):0}))}catch{}}
-function saved(){try{let d=JSON.parse(store?.getItem(SAVE)||'null');return d&&Number.isInteger(d.level)&&d.level>=0&&d.level<places.length&&Array.isArray(d.notes)&&d.notes.every(n=>Array.isArray(n)&&n.length===2&&typeof n[0]==='string'&&typeof n[1]==='string')&&typeof d.night==='boolean'&&typeof d.unlocked==='boolean'&&Number.isInteger(d.tea)&&d.tea>=0&&d.tea<=3&&Number.isInteger(d.oil)&&d.oil>=0&&d.oil<=3?d:null}catch{return null}}
+loadEffects()
+function save(){if(!store||!booted)return;try{if(ending||over){store.removeItem(SAVE);return}store.setItem(SAVE,JSON.stringify({level,night,notes:[...notes],tea:tea===2?1:tea,oil,unlocked,difficulty,exp:!level&&exposed>0?Math.ceil(exposed):0}))}catch{}}
+function saved(){try{let d=JSON.parse(store?.getItem(SAVE)||'null');return d&&Number.isInteger(d.level)&&d.level>=0&&d.level<places.length&&Array.isArray(d.notes)&&d.notes.every(n=>Array.isArray(n)&&n.length===2&&typeof n[0]==='string'&&typeof n[1]==='string')&&typeof d.night==='boolean'&&typeof d.unlocked==='boolean'&&Number.isInteger(d.tea)&&d.tea>=0&&d.tea<=3&&Number.isInteger(d.oil)&&d.oil>=0&&savedMode(d)!==null&&d.oil<=DIFFICULTY[savedMode(d)].oil?d:null}catch{return null}}
 function clearSave(){try{store?.removeItem(SAVE)}catch{}}
-function restore(d){level=d.level;night=!!d.night;notes.clear();for(let [k,v] of d.notes)notes.set(k,v);tea=d.tea|0;oil=d.oil??3;unlocked=!!d.unlocked;seenOil=oil;serveTime=0;hidden=false;build();exposed=!level&&Number.isFinite(d.exp)?Math.max(0,Math.min(15,d.exp)):0}   // exp는 옛 저장에 없으면 0
+function newGame(mode){difficulty=mode;oil=seenOil=rules().oil;booted=true;clearSave();applyHorror();save()}
+function chooseDifficulty(back){
+ panel('난이도 선택','쉬움: 여유로운 추리 · 등불 5개\n보통: 긴장감 있는 추리와 공포 · 등불 3개\n어려움: 강한 공포와 생존 · 등불 2개',
+ [['쉬움',()=>newGame('easy')],['보통',()=>newGame('normal')],['어려움',()=>panel('공포 연출 안내','어려움에는 강한 심리적 공포, 기괴한 외형, 긴박한 추격과 유혈을 연상시키는 표현이 포함될 수 있습니다. 공포 효과음, 갑작스러운 연출, 화면 흔들림은 정지 메뉴에서 끌 수 있습니다.',[['어려움으로 시작',()=>newGame('hard')],['뒤로',()=>chooseDifficulty(back)]])],['뒤로',back]])
+}
+function titlePanel(d=saved()){
+ panel('천등여관','눈을 뜨자 낯선 당번패가 손에 쥐어져 있었다.\n접수대에서 누군가 나를 부른다.\n\nWASD 이동　드래그 시점　E 조사　J 수첩'+(d?'\n\n저장된 기록　'+places[d.level]+(d.night?' · 밤':' · 낮')+' · '+DIFFICULTY[savedMode(d)].label:''),
+ d?[['이어하기',()=>{booted=true;restore(d);panel(places[level],'수첩을 펼치자 기억이 이어진다.')}],['새로 시작',()=>chooseDifficulty(()=>titlePanel(d))]]:[['눈을 뜬다',()=>chooseDifficulty(()=>titlePanel(null))]])
+}
+function downgradeMenu(){
+ const choices=MODES.slice(0,MODES.indexOf(difficulty)).map(mode=>[DIFFICULTY[mode].label,()=>{
+  oil=seenOil=oilOnDowngrade(difficulty,mode,oil);difficulty=mode;exposed=Math.min(exposed,rules().exposure);applyHorror();save();pauseMenu()
+ }])
+ panel('난이도 낮추기','수첩과 현재 진행을 유지합니다. 이전에 소모한 등불은 복구되지 않으며 낮은 난이도의 추가 등불만 지급됩니다.',[...choices,['뒤로',pauseMenu]])
+}
+function effectMenu(){
+ const labels={sfx:'공포 효과음',sudden:'갑작스러운 연출',shake:'화면 흔들림'}
+ panel('공포 연출 설정','선택한 난이도에서 허용되는 연출만 표시합니다. 필수 대사와 추리 단서는 그대로 유지됩니다.',[...Object.keys(labels).map(k=>[labels[k]+' '+(effects[k]?'켜짐':'꺼짐'),()=>{effects[k]=!effects[k];saveEffects();effectMenu()}]),['뒤로',pauseMenu]])
+}
+function pauseMenu(){panel('잠시 멈춤','난이도 · '+rules().label,[['계속',close],['처음부터',()=>panel('새로 시작','현재 저장된 기록을 지우고 새 게임을 시작할까요?', [['새로 시작',()=>{clearSave();location.reload()}],['취소',pauseMenu]])],...(difficulty!=='easy'?[['난이도 낮추기',downgradeMenu]]:[]),['공포 연출 설정',effectMenu]])}
+function restore(d){difficulty=savedMode(d)||'normal';level=d.level;night=!!d.night;notes.clear();for(let [k,v] of d.notes)notes.set(k,v);tea=d.tea|0;oil=d.oil??rules().oil;unlocked=!!d.unlocked;seenOil=oil;serveTime=0;hidden=false;build();exposed=!level&&Number.isFinite(d.exp)?Math.max(0,Math.min(rules().exposure,d.exp)):0}   // exp는 옛 저장에 없으면 0
 const places=['천등여관','마지막 나루','목소리 장터','수몰 마을','종루','귀환 수문']
 const notes=new Map()
 let tea=0,serveTime=0,oil=3,ending=false,unlocked=false
@@ -48,7 +85,14 @@ function act(id){
  const has=k=>notes.has(k),all=(...ks)=>ks.every(has)
  function take(text){notes.set(id,text);return text}
  function quiz(q,opts,correct,success){
-  panel(id,q,[...opts.map((o,i)=>[o,()=>{if(i===correct)success();else{oil=Math.max(0,oil-1);panel('…','대답이 없다. 등잔의 심지가 짧아졌다.')}}]),['물러서기',close]])
+  const hints=id==='칠 호실'?(q.startsWith('해표')?
+   ['수첩의 해표 두 조각을 확인하자.','단에게 들은 증언과 봉인병에 남은 기록에서 공통되는 단서를 찾아보자.']:
+   ['두 찻잔, 봉인지, 증언을 차례로 비교해 보자.','각 단서가 어떤 종이 울린 시점의 상태를 보여 주는지 생각해 보자.']):
+   ['장부에 적힌 운송 기록을 다시 읽어 보자.','장부의 인도처와 골목패에 쓰인 글자를 비교해 보자.']
+  const show=(n=0)=>panel(id,q+(n?'\n\n힌트 '+n+' · '+hints[n-1]:''),
+   [...opts.map((o,i)=>[o,()=>{if(i===correct)success();else{oil=Math.max(0,oil-1);panel('…','대답이 없다. 등잔의 심지가 짧아졌다.')}}]),
+    ...(difficulty==='easy'&&n<hints.length?[[n?'힌트 한 단계 더':'수첩 힌트',()=>show(n+1)]]:[]),['물러서기',close]])
+  show()
  }
  let msg='아무 일도 일어나지 않는다.'
  switch(id){
@@ -111,7 +155,7 @@ function rhythm(pattern=''){
  if(pattern==='SSL'){notes.set('손장단','소리가 내 손을 잡았다.');panel('소리','목소리 대신 익숙한 장단이 돌아온다. 소리가 수문 쪽을 가리킨다.')}
  else panel('침묵','소리가 고개를 젓는다.')
  return}
- panel('말 없는 아이',pattern.replaceAll('S','톡  ').replaceAll('L','토옥  ')||'손바닥을 내민다.',[['짧게',()=>{sound(750,.13);rhythm(pattern+'S')}],['길게',()=>{sound(480);rhythm(pattern+'L')}],['그만',close]])
+ panel('말 없는 아이',(pattern.replaceAll('S','톡  ').replaceAll('L','토옥  ')||'손바닥을 내민다.')+(difficulty==='easy'?'\n수첩에서 기둥의 흠집을 다시 확인해 보자.':''),[['짧게',()=>{sound(750,.13);rhythm(pattern+'S')}],['길게',()=>{sound(480);rhythm(pattern+'L')}],['그만',close]])
 }
 
 function objective(){
@@ -193,7 +237,7 @@ function npc(id,key,x,z){
  blob.rotation.x=-Math.PI/2;blob.position.y=.028;group.add(blob)
  const target={id,x,z,group,key};targets.push(target)
  if(id==='윤'){guard=target;if(night){let glow=new T.PointLight(0xff7129,7,5);glow.position.set(0,1.5,.45);group.add(glow)}}
- const attach=()=>{if(group.parent!==world||!targets.includes(target)||!actors[key])return;group.remove(fallback);group.add(actors[key]);actors[key].rotation.y=0}   // 낡은 그룹(다시 짓기 전)에는 붙이지 않는다. 모델은 key당 하나
+ const attach=()=>{if(group.parent!==world||!targets.includes(target)||!actors[key])return;group.remove(fallback);group.add(actors[key]);actors[key].rotation.y=0;paintActor(key)}   // 낡은 그룹(다시 짓기 전)에는 붙이지 않는다. 모델은 key당 하나
  let fallback=mesh(x,1.25,z,.25,.7,.25,red,round);group.attach(fallback)
  if(!night) {sign(id,x,2.18,z);target.label=world.children.at(-1);target.label.scale.set(.34,.5,1);target.label.visible=false}
  if(actors[key])attach()
@@ -201,6 +245,75 @@ function npc(id,key,x,z){
  else{loading[key]=[attach];loadChar(base+key+EXT,g=>{let q=loading[key];delete loading[key];actors[key]=g.scene;let m=mix[key]=new T.AnimationMixer(g.scene);m.clipAction(g.animations[0]).play();q.forEach(f=>f())},undefined,()=>{delete loading[key];$('small').textContent='인물 로드 실패 · 등롱으로 대체'})}
 }
 // Keep the interactive meshes independent. Only static boards, fittings and lanterns share draw calls.
+// First-pass horror material treatment. Dedicated head/skin/rig assets are tracked separately.
+// Never deform skinned vertices or alter collision to produce a broken model.
+const horrorTint={Yeon:0x9f888f,Dan:0xad8194,Mu:0xa49378,Yun:0x927f7f,Guest:0x8c999b}
+const actorBases=new WeakMap()
+function paintActor(key){
+ const a=actors[key];if(!a)return
+ const strength=key==='Sori'||difficulty==='easy'?0:night?(difficulty==='hard'?.82:.42):(difficulty==='hard'?.16:0)
+ // Only touch existing mesh material colors, with independent copies per mesh.
+ a.traverse(o=>{
+  if(!o.isMesh)return
+  if(!actorBases.has(o)){
+   let original=Array.isArray(o.material)?o.material.slice():[o.material]
+   const clones=original.map(m=>m?.clone())
+   actorBases.set(o,{clones,original})
+   o.material=Array.isArray(o.material)?clones:clones[0]
+  }
+  const {clones,original}=actorBases.get(o)
+  clones.forEach((m,i)=>{
+   const base=original[i];if(!m?.color||!base?.color)return
+   m.color.copy(base.color)
+   if(strength)m.color.lerp(base.color.clone().multiply(new T.Color(horrorTint[key]??0x939799)),strength)
+   if(Number.isFinite(base.roughness))m.roughness=T.MathUtils.lerp(base.roughness,Math.max(base.roughness,.85),strength)
+  })
+ })
+}
+function applyHorror(){
+ r.toneMappingExposure=night?(difficulty==='easy'?1.34:difficulty==='hard'?1:1.18):1.18
+ if(scene.fog)scene.fog.density=night?(difficulty==='easy'?.045:difficulty==='hard'?.071:.055):.035
+ if(amb)amb.intensity=night?(difficulty==='easy'?1.35:difficulty==='hard'?.85:1.1):2.3
+ $('#veil').style.background=night?(difficulty==='hard'?'radial-gradient(ellipse,transparent 36%,#020609c9)':difficulty==='easy'?'radial-gradient(ellipse,transparent 58%,#02091266)':'radial-gradient(ellipse,transparent 46%,#020912aa)'):'radial-gradient(ellipse,transparent 46%,#020912aa)'
+ for(const k in actors)paintActor(k)
+}
+function poseHorror(){
+ for(const t of targets){
+  const a=actors[t.key];if(!a||a.parent!==t.group)continue
+  const active=night&&t.key!=='Sori'&&difficulty!=='easy'
+  // Root lean only: original rig/skin and clip retained.
+  a.rotation.x=active&&difficulty==='hard'&&t===guard&&alarm?-.085:0
+  a.rotation.z=active?(difficulty==='hard'?.045:.014)*Math.sin((phase[t.key]||0)+clock*(t===guard&&alarm?2.2:.8)):0
+ }
+}
+function easyTarget(){
+ const has=k=>notes.has(k)
+ if(!level){
+  if(night)return has('물독')?'주방 물길':'물독'
+  if(!has('연'))return '연'
+  if(!tea)return '무'
+  if(tea===1)return '찻상'
+  if(tea===2)return '단'
+  if(!unlocked)return '연'
+  return ['두 찻잔','봉인병','봉인지'].find(k=>!has(k))||'칠 호실'
+ }
+ if(level===1)return !has('깨진 병')?'깨진 병':!has('매표소')?'매표소':'수레길'
+ if(level===2)return has('거래 장부')?'골목패':'거래 장부'
+ if(level===3)return !has('기둥의 흠집')?'기둥의 흠집':night?'종루':'조수종'
+ if(level===4)return has('손장단')?'수문':'소리'
+ return !has('소리')?'소리':!has('서쪽 손잡이')?'서쪽 손잡이':'귀환선'
+}
+function updateClue(){
+ const el=$('#clueGlow');el.hidden=true;$('#focus').style.color=''
+ if(difficulty!=='easy'||hidden)return
+ const t=targets.find(x=>x.id===easyTarget());if(!t||dist(t.x,t.z)>5.5||!visible(t.x,t.z,t.group ? .1 : .72))return
+ if(near===t){$('#focus').style.color='#ffd994';return}
+ cam.updateMatrixWorld(true)
+ const p=new T.Vector3(t.x,t.group?1.85:1.2,t.z)
+ if(p.clone().sub(P).dot(cam.getWorldDirection(new T.Vector3()))<=0)return
+ p.project(cam);if(p.z< -1||p.z>1||Math.abs(p.x)>.93||Math.abs(p.y)>.9)return
+ el.style.left=(p.x*.5+.5)*100+'%';el.style.top=(.5-p.y*.5)*100+'%';el.hidden=false
+}
 function consolidate(){
  const groups=new Map()
  for(let o of world.children){
@@ -384,7 +497,7 @@ function build(){
  if(level===1||level===5)for(let i=0;i<4;i++)mesh(-4,.17+i*.14,-11,2+i*.3,.14,5+i*.64,wood)
  if(level===4){mesh(0,2.5,-3,.88,1.6,.88,gold,round);mesh(0,1.76,-3,1,.18,1,gold,round)}
  }
- finishRoom()
+ finishRoom();applyHorror()
 }
 function blocked(x,z,pad=.24,height=0){return Math.abs(x)>7.9||Math.abs(z)>8.5||solid.some(([a,b,w,d,h=4])=>h>=height&&Math.abs(x-a)<w+pad&&Math.abs(z-b)<d+pad)}
 function visible(x,z,stop=.05){
@@ -433,11 +546,11 @@ function route(g,x,z,pad=.18){   // pad: Claude가 인물 몸 폭용으로 더�
 function patrol(g,dt,moving,crouch,run){
  const d=dist(g.x,g.z),los=visible(g.x,g.z)
  const facing=(P.x-g.x)*Math.sin(g.heading||0)+(P.z-g.z)*Math.cos(g.heading||0)
- const sense=!hidden&&grace<=0&&los&&((d<(crouch?3:6.4)&&(facing>d*.47||d<1.1))||(moving&&d<(run?6:crouch?.5:2.25)))
- if(sense){g.last={x:P.x,z:P.z};chase=2.6}
+ const sense=!hidden&&grace<=0&&los&&((d<(crouch?3:6.4)*rules().sense&&(facing>d*.47||d<1.1))||(moving&&d<(run?6:crouch?.5:2.25)*rules().sense))
+ if(sense){g.last={x:P.x,z:P.z};chase=rules().forget}
  else chase=hidden?0:Math.max(0,chase-dt)
  if(!chase){g.last=null;if(Math.hypot(g.x,g.z-dir*6.6)<.22)dir*=-1}
- if(alarm!==Number(chase>0)){alarm=Number(chase>0);if(alarm)sound(147,.88);g.next=null}
+ if(alarm!==Number(chase>0)){alarm=Number(chase>0);if(alarm){if(effects.sfx)sound(147,.88);if(difficulty==='hard'&&effects.sudden&&effects.sfx)sound(82,.44);}g.next=null}
  let dest=g.last||{x:0,z:dir*6.6}
  g.cool=(g.cool||0)-dt
  if(!g.next||g.cool<=0||Math.hypot(g.next.x-g.x,g.next.z-g.z)<.06){
@@ -447,7 +560,7 @@ function patrol(g,dt,moving,crouch,run){
  let dx=g.next.x-g.x,dz=g.next.z-g.z,len=Math.hypot(dx,dz)
  if(len>.001){
  g.heading=Math.atan2(dx,dz)
- let k=Math.min(1,dt*(chase?3.4:1.45)/len)
+ let k=Math.min(1,dt*(chase?rules().chase:1.45)/len)
  g.x+=dx*k;g.z+=dz*k
  }
  g.group.position.set(g.x,0,g.z);g.group.rotation.y=g.heading||0
@@ -518,7 +631,7 @@ function acting(key,how){let [i,clip,k]=acts[key]||[1,'greet',1],c=clock+(phase[
 // 들켰을 때 추격 (Claude, Gemini 규칙 PR #35 7909116726): 여관에서 틀린 답을 하면(낮이든 밤이든) 정체가 드러나 윤이 15초 동안 내 위치를 알고 쫓는다.
 // 숨으면 풀린다. 1~5단계에는 추격자가 없다. 등불이 0이 되는 순간 저장을 지우고, 그 창이 닫히면 끝 화면이 뜬다.
 let exposed=0,seenOil=3,over=false,overShown=false
-function syncExpose(){if(oil<seenOil&&!level&&guard)exposed=15;seenOil=oil}   // 오답으로 등불이 줄면 그 자리에서 노출을 확정한다 (저장 전에 부른다)
+function syncExpose(){if(oil<seenOil&&!level&&guard)exposed=rules().exposure;seenOil=oil}   // 오답으로 등불이 줄면 그 자리에서 노출을 확정한다 (저장 전에 부른다)
 function endExpose(){exposed=0;if(!night){chase=alarm=0;if(guard){guard.last=null;guard.next=null;guard.cool=0;guard.walk=false}};save()}   // 낮 노출 종료: 추격 상태를 정리한다
 function exposure(dt){
  syncExpose()
@@ -556,7 +669,7 @@ function routine(t,dt){
 }
 let beat=0,drop=0
 function atPoint(x,z,freq,volume,duration){
- if(!audio||audio.state!=='running')return
+ if(!effects.sfx||!audio||audio.state!=='running')return
  let t=audio.currentTime,o=audio.createOscillator(),v=audio.createGain(),pan=audio.createStereoPanner()
  let d=dist(x,z)
  pan.pan.value=T.MathUtils.clamp(((x-P.x)*Math.cos(yaw)-(z-P.z)*Math.sin(yaw))/(d||1),-1,1)
@@ -566,8 +679,8 @@ function atPoint(x,z,freq,volume,duration){
 }
 function atmosphere(dt){
  if(!night||level)return
- if((beat-=dt)<=0){beat=alarm?.29:.58;atPoint(guard.x,guard.z,alarm?105:82,.32,.22)}
- if((drop-=dt)<=0){drop=1.08+Math.random()*1.9;atPoint(-6,-7,850,.18,.45)}
+ if((beat-=dt)<=0){beat=alarm?(difficulty==='easy'?.42:difficulty==='hard'?.23:.29):.58;atPoint(guard.x,guard.z,alarm?105:82,.32*(difficulty==='easy'?.55:difficulty==='hard'?1.25:1),.22)}
+ if((drop-=dt)<=0){drop=1.08+Math.random()*1.9;atPoint(-6,-7,850,.18*(difficulty==='easy'?.45:1),.45);if(difficulty==='hard'&&effects.sudden)atPoint(5,-6,54,.15,.75)}
  let l=guard.group.children.find(o=>o.isPointLight)
  if(l)l.intensity=(alarm?12:6.5)+Math.sin(clock*8)*.5+Math.cos(clock*13)*.29
 }
@@ -587,7 +700,7 @@ function update(dt){
  step+=dt*speed;if(step>1.25){step=0;sound(crouch?55:85,.08)}
  }
  P.y=T.MathUtils.lerp(P.y,hidden?.65:crouch?.94:1.55,dt*10)
- cam.rotation.set(pitch,yaw,0,'YXZ')
+ cam.rotation.set(pitch,yaw,night&&alarm&&effects.shake&&difficulty!=='easy'?Math.sin(clock*9)*(difficulty==='hard'?.012:.003):0,'YXZ')
  if(water)water.position.y+=Math.sin(clock*2)*.0004*dt*60
  if(gate&&notes.has('서쪽 손잡이'))gate.position.y=Math.min(4,gate.position.y+dt*2)
  exposure(dt)
@@ -606,10 +719,10 @@ function update(dt){
  if(hidden?hidden===t.id:d<2.55&&(dot>.68||d<.75)&&d<best&&visible(t.x,t.z,t.group ? .1 : .72)){near=t;best=d}
  }
  for(let [key,m] of Object.entries(mix))m.setTime((key==='Yun'&&night&&!level)||targets.some(t=>t.key===key&&t.walk)?5.58+clock%1.16:(exchange>0&&key===(exchange>2.5?'Yeon':'Dan'))?1+(5-exchange)%2.5:near?.key===key?acting(key,'talk'):acting(key,'idle'))
- atmosphere(dt)
+ poseHorror();atmosphere(dt)
  $('aside').textContent=places[level]+'　/　'+(night?'밤':!level?'낮 · '+slots[slot()]:'낮')+'　'+('◆'.repeat(oil)||'◇')+(tea===2?'　·　국화차':'')
- $('#focus').textContent=near?'E　'+(hidden?'나오기':near.id==='단'&&tea===2?'차 건네기':near.id==='찻상'&&tea===1?'차 들기':near.id==='찻상'&&tea===2?'차 내려놓기':near.id):'◇'
- $('#veil').style.boxShadow=alarm?'inset 0 0 120px #c12519':hidden?'inset 0 0 260px 120px black':'none'
+ updateClue();$('#focus').textContent=near?'E　'+(hidden?'나오기':near.id==='단'&&tea===2?'차 건네기':near.id==='찻상'&&tea===1?'차 들기':near.id==='찻상'&&tea===2?'차 내려놓기':near.id):'◇'
+ $('#veil').style.boxShadow=alarm?(difficulty==='easy'?'inset 0 0 60px #9c3910':difficulty==='hard'?'inset 0 0 185px #411014':'inset 0 0 120px #c12519'):hidden?'inset 0 0 260px 120px black':'none'
 }
 // 해상도 자동 낮추기 (Claude, 민서 PC Iris Xe 실측: 여관 안만 54~56fps): 2초 구간 평균이 57fps 아래로 두 번 이어지면 픽셀 비율을 1로 한 번만 낮춘다. 모양은 그대로
 // 16.7ms 사이에 33ms가 섞여 빠지는 경우도 평균으로 잡는다 (Codex 검토)
@@ -623,14 +736,14 @@ onkeydown=e=>{
  if(e.code==='KeyE'&&near){let id=near.id;act(id);if(id==='연'&&!night&&notes.has('연과 단'))exchange=5}
  if(e.code==='KeyG'&&near?.group)panel(near.id,night?'가면이 천천히 돌아온다.':({연:'오늘도 무사히.',단:'꽃잎이 어깨에 붙었어요.',윤:'등은 제가 밝힐게요.',무:'식기 전에 들어.'})[near.id]||'살짝 고개를 끄덕인다.')
  if(e.code==='KeyJ')panel('당번 수첩','다음 할 일　'+objective()+'\n\n'+([...notes].map(([k,v])=>k+'　'+v).join('\n\n')||'아직 아무것도 적혀 있지 않다.'))
- if(e.code==='Escape')panel('잠시 멈춤','', [['계속',close],['처음부터',()=>{clearSave();location.reload()}]])
+ if(e.code==='Escape')pauseMenu()
 }
 onkeyup=e=>keys[e.code]=false
-onblur=()=>{if(ui.hidden)panel('잠시 멈춤','')}
+onblur=()=>{if(ui.hidden)pauseMenu()}
 onpointerdown=e=>drag=ui.hidden
 onpointerup=()=>drag=false
 onpointermove=e=>{if(drag&&ui.hidden&&!serveTime){yaw-=e.movementX*.004;pitch-=e.movementY*.004}}
 build()
-{let d=saved();panel('천등여관','눈을 뜨자 낯선 당번패가 손에 쥐어져 있었다.\n접수대에서 누군가 나를 부른다.\n\nWASD 이동　드래그 시점　E 조사　J 수첩'+(d?'\n\n저장된 기록　'+places[d.level]+(d.night?' · 밤':' · 낮'):''), d?[['이어하기',()=>{booted=true;restore(d);panel(places[level],'수첩을 펼치자 기억이 이어진다.')}],['새로 시작',()=>{booted=true;clearSave();save()}]]:[['눈을 뜬다',()=>{booted=true;save()}]])}
+titlePanel()
 requestAnimationFrame(frame)
 </script></html>
