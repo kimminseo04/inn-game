@@ -1,7 +1,7 @@
 // 화면 마무리: 노출, AgX 필름 색감, 안개, 가장자리. C 장면(선형), z 거리(m), U 화면 자리
 float3 c = max(C, 0.0) * Exposure;
 float haze = 1.0 - exp(-z * z * FogDensity * FogDensity);
-c = lerp(c, Fog.rgb, z > 300.0 ? 0.0 : haze * Fog.a);
+c = lerp(c, Fog.rgb, z > 230.0 ? 0.0 : haze * Fog.a);
 c = float3(dot(c, float3(0.8424791, 0.0784336, 0.0792237)), dot(c, float3(0.0423282, 0.8784686, 0.0791661)), dot(c, float3(0.0423757, 0.0784336, 0.8791430)));
 c = saturate((log2(max(c, 1e-10)) + 12.47393) / 16.5);
 float3 c2 = c * c, c4 = c2 * c2;

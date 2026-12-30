@@ -327,7 +327,7 @@ void AInnStage::Rebuild()
 		UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Inn/Materials/M_Sky.M_Sky")), this);
 		M->SetTextureParameterValue(TEXT("Sky"), FindPicture(bNight ? TEXT("sky_night") : TEXT("sky_day")));
 		M->SetScalarParameterValue(TEXT("Scale"), Place->Sky);
-		Built.Add(AddMesh(Camera, TEXT("Ball"), M, FTransform(FQuat::Identity, FVector::ZeroVector, FVector(400))));
+		Built.Add(AddMesh(Camera, TEXT("Ball"), M, FTransform(FQuat::Identity, FVector::ZeroVector, FVector(800))));
 	}
 
 	const float Dim = Place->Mean * 2.2f;

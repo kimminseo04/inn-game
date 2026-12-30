@@ -5,6 +5,7 @@ from textures import SET, grab
 
 SIZE = {k: v[6] for k, v in SET.items()}
 rnd = random.Random(42)
+slip = np.random.default_rng(7)
 
 
 def rot(rx=0, ry=0, rz=0):   # three.js Euler XYZ
@@ -29,6 +30,7 @@ class Kit:
     # 모서리를 깎은 상자. 결은 가장 긴 쪽을 따라간다
     def box(self, x, y, z, w, h, d, mat, R=None, ch=None, tint=None, dense=None, wear=0, skip="", grain=None):
         s = np.array([w, h, d]) / 2
+        s = s * (1 - .0012 * slip.random(3) / np.maximum(s, .0012) * (s > .008))   # 면이 정확히 겹치면 서로 그늘져 검게 구워진다. 1mm 안에서 어긋나게 한다
         ch = min(ch if ch is not None else .006, s.min() * .45)
         R = np.eye(3) if R is None else R
         long = grain if grain is not None else int(np.argmax(s))
@@ -78,6 +80,7 @@ class Kit:
     # 옆모습 [(반지름, 높이)]을 돌려 만든 그릇, 항아리, 종
     def lathe(self, x, y, z, prof, mat, seg=24, R=None, tint=None, glow=0, dense=None, sq=1.0, smooth=True):
         prof = np.array(prof, float); size = SIZE.get(mat, 1.0)
+        if ((prof[1:, 0] + prof[:-1, 0]) ** 2 * np.diff(prof[:, 1])).sum() < -1e-9: prof = prof[::-1]   # 겉이 늘 바깥을 보게
         R = np.eye(3) if R is None else R
         d = np.diff(prof, axis=0); L = np.r_[0, np.cumsum(np.hypot(d[:, 0], d[:, 1]))]
         nn = np.stack([d[:, 1], -d[:, 0]], -1); nn /= np.maximum(np.linalg.norm(nn, axis=1), 1e-9)[:, None]
