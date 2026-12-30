@@ -4,15 +4,13 @@
 #include "InnCore.h"
 #include "InnMotion.h"
 #include "InnSave.h"
+#include "InnWorld.h"
 #include "InnStage.generated.h"
 
 class SInnScreen;
 class UCameraComponent;
-class UDirectionalLightComponent;
 class UInnSynth;
-class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
-class UPointLightComponent;
 class UPoseableMeshComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
@@ -25,6 +23,8 @@ struct FInnActor
 	UPROPERTY() TObjectPtr<USceneComponent> Root;
 	UPROPERTY() TObjectPtr<UPoseableMeshComponent> Body;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Label;
+	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Skins;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Plate;     // 이름표 재질
 	TSharedPtr<inn::Actor> Motion;
 	TArray<int32> Bones;            // 움직임 자료의 뼈 → 모델의 뼈
 	TArray<FTransform> Rest;        // 모델이 처음 선 자세
@@ -45,14 +45,11 @@ public:
 
 private:
 	UPROPERTY() TObjectPtr<UCameraComponent> Camera;
-	UPROPERTY() TObjectPtr<UDirectionalLightComponent> Sun;
-	UPROPERTY() TObjectPtr<UPointLightComponent> Glow;
 	UPROPERTY() TObjectPtr<UInnSynth> Synth;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Screen;
 	UPROPERTY() TArray<TObjectPtr<USceneComponent>> Built;                 // 장소가 바뀌면 지우는 것
-	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Lamps;
+	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Walls;        // 배경, 물 재질. 눈 자리와 윤의 등불빛을 매 프레임 받는다
 	UPROPERTY() TMap<FString, TObjectPtr<UMaterialInstanceDynamic>> Mats;
-	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Skins;        // 인물 재질
 	UPROPERTY() TMap<FString, TObjectPtr<UStaticMesh>> Meshes;
 	UPROPERTY() TMap<FString, FInnActor> People;
 	UPROPERTY() TObjectPtr<USceneComponent> Hand;
@@ -66,6 +63,8 @@ private:
 	TSharedPtr<inn::Game> Game;
 	TSharedPtr<SInnScreen> Hud;
 	inn::MotionData Motions;
+	FInnWorld World;
+	const FInnPlace* Place = nullptr;
 	int32 SeenBuild = -1, Missing = 0;
 
 	// 해상도 자동 낮추기 (웹판 adapt와 같은 기준)
@@ -92,6 +91,10 @@ private:
 	UTexture2D* FindSign(const inn::Str& Label);
 	UMaterialInstanceDynamic* Material(const char* Color, bool bProp = false);
 	UStaticMeshComponent* AddMesh(USceneComponent* Parent, const FString& Mesh, UMaterialInterface* Mat, const FTransform& At);
+	UStaticMeshComponent* AddPlace(const FString& Name, const FString& Light, const FVector& At);
+	UStaticMeshComponent* AddPool(const FTransform& At, const FLinearColor& Deep, float Ripple, float Reach);
+	UTexture2D* FindPicture(const FString& Name);
+	void Shine(UMaterialInstanceDynamic* M, const FLinearColor Side[6]) const;
 	UStaticMeshComponent* AddSign(USceneComponent* Parent, const inn::Str& Label);
 	void MakeCast();
 	void MakeCup();

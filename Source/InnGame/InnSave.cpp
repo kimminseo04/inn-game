@@ -13,6 +13,7 @@ bool FInnDisk::Load(inn::SaveData& Out)
 	Out.Oil = S->Oil;
 	Out.Unlocked = S->bUnlocked;
 	Out.Exposed = S->Exposed;
+	Out.Diff = S->Diff;
 	return Out.Valid();
 }
 
@@ -20,7 +21,7 @@ void FInnDisk::Save(const inn::SaveData& D)
 {
 	// 창을 여닫을 때마다 불리므로 바뀐 것이 있을 때만 쓴다
 	if (bHasLast && D.Level == Last.Level && D.Night == Last.Night && D.Notes == Last.Notes && D.Tea == Last.Tea && D.Oil == Last.Oil
-		&& D.Unlocked == Last.Unlocked && D.Exposed == Last.Exposed) return;
+		&& D.Unlocked == Last.Unlocked && D.Exposed == Last.Exposed && D.Diff == Last.Diff) return;
 	UInnSave* S = NewObject<UInnSave>();
 	S->Level = D.Level;
 	S->bNight = D.Night;
@@ -33,6 +34,7 @@ void FInnDisk::Save(const inn::SaveData& D)
 	S->Oil = D.Oil;
 	S->bUnlocked = D.Unlocked;
 	S->Exposed = D.Exposed;
+	S->Diff = D.Diff;
 	bHasLast = UGameplayStatics::SaveGameToSlot(S, Slot, 0);
 	Last = D;
 	if (!bHasLast) UE_LOG(LogTemp, Error, TEXT("INN 저장 실패"));

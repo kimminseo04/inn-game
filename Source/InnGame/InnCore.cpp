@@ -45,9 +45,17 @@ ActStyle StyleOf(const Str& Key)
 
 const char* Game::Place(int Index) { return Places[Index]; }
 
+const Profile& Game::ProfileOf(Difficulty D)
+{
+	static const Profile Table[3] = {{5, 8, .75, 2.7, 1.8}, {3, 15, 1, 3.4, 2.6}, {2, 20, 1.2, 3.75, 3.3}};
+	return Table[static_cast<int>(D)];
+}
+
 bool SaveData::Valid() const
 {
-	return Level >= 0 && Level < PlaceCount && Tea >= 0 && Tea <= 3 && Oil >= 0 && Oil <= 3;
+	if (Diff < 0 || Diff > 2) return false;
+	return Level >= 0 && Level < PlaceCount && Tea >= 0 && Tea <= 3 && Oil >= 0 && Oil <= Game::ProfileOf(static_cast<Difficulty>(Diff)).Oil
+		&& Exposed >= 0;
 }
 
 Game::Game(Store& InStore) : Random([] { return .5; }), Disk(InStore)
@@ -62,7 +70,7 @@ void Game::Reset()
 	Night = Booted = Ending = Over = OverShown = Unlocked = bDrag = false;
 	Hidden.clear();
 	Alarm = Grace = Clock = ServeTime = Exposed = DayClock = Beat = Drop = Exchange = StepLen = Chase = 0;
-	Dir = 1; Tea = 0; Oil = SeenOil = 3;
+	Dir = 1; Tea = 0; Oil = SeenOil = Rules().Oil;
 	Notes.clear();
 	CupVisible = CupHeld = CupOnCarry = false;
 	GlowCandela = 7;
@@ -129,7 +137,7 @@ SaveData Game::Snapshot() const
 	SaveData D;
 	D.Level = Level; D.Night = Night; D.Notes = Notes;
 	D.Tea = Tea == 2 ? 1 : Tea;
-	D.Oil = Oil; D.Unlocked = Unlocked;
+	D.Oil = Oil; D.Unlocked = Unlocked; D.Diff = static_cast<int>(Mode);
 	D.Exposed = !Level && Exposed > 0 ? std::ceil(Exposed) : 0;
 	return D;
 }
@@ -143,14 +151,37 @@ void Game::Save()
 
 void Game::ClearSave() { Disk.Clear(); }
 
+void Game::StartNew(Difficulty D)
+{
+	Mode = D;
+	Reset();
+	Build();
+	Booted = true;
+	ClearSave();
+	Save();
+}
+
+bool Game::SetDifficulty(Difficulty D)
+{
+	if (static_cast<int>(D) >= static_cast<int>(Mode)) return false;   // 올리기와 같은 값은 거절
+	const int Gain = ProfileOf(D).Oil - Rules().Oil;                    // 새 최대치 - 옛 최대치
+	Oil = std::max(0, Oil + Gain);                                       // 이미 쓴 등불은 되살리지 않는다
+	SeenOil = std::max(0, SeenOil + Gain);                               // 늘어난 등불이 오답 노출로 읽히지 않게 함께 맞춘다
+	Mode = D;
+	Exposed = std::min(Exposed, Rules().Exposure);
+	Save();
+	return true;
+}
+
 void Game::Restore(const SaveData& D)
 {
+	Mode = static_cast<Difficulty>(D.Diff);
 	Level = D.Level; Night = D.Night; Notes = D.Notes;
 	Tea = D.Tea; Oil = SeenOil = D.Oil; Unlocked = D.Unlocked;
 	ServeTime = 0;
 	Hidden.clear();
 	Build();
-	Exposed = !Level ? Clamp(D.Exposed, 0, 15) : 0;
+	Exposed = !Level ? Clamp(D.Exposed, 0, Rules().Exposure) : 0;
 }
 
 // ───────── 이야기
@@ -457,9 +488,11 @@ bool Game::Patrol(Target& G, double Dt, bool Moving, bool Crouch, bool Run)
 	const double D = Dist(G.X, G.Z);
 	const bool Los = Visible(G.X, G.Z);
 	const double Facing = (PX - G.X) * std::sin(G.Heading) + (PZ - G.Z) * std::cos(G.Heading);
+	const Profile& Rule = Rules();
+	const double Reach = Rule.Sense;
 	const bool Sense = Hidden.empty() && Grace <= 0 && Los
-		&& ((D < (Crouch ? 3 : 6.4) && (Facing > D * .47 || D < 1.1)) || (Moving && D < (Run ? 6 : Crouch ? .5 : 2.25)));
-	if (Sense) { G.HasLast = true; G.Last = {PX, PZ}; Chase = 2.6; }
+		&& ((D < (Crouch ? 3 : 6.4) * Reach && (Facing > D * .47 || D < 1.1 * Reach)) || (Moving && D < (Run ? 6 : Crouch ? .5 : 2.25) * Reach));
+	if (Sense) { G.HasLast = true; G.Last = {PX, PZ}; Chase = Rule.LastSight; }
 	else Chase = !Hidden.empty() ? 0 : std::max(0., Chase - Dt);
 	if (Chase <= 0)
 	{
@@ -485,7 +518,7 @@ bool Game::Patrol(Target& G, double Dt, bool Moving, bool Crouch, bool Run)
 	if (Len > .001)
 	{
 		G.Heading = std::atan2(Dx, Dz);
-		const double K = std::min(1., Dt * (Chase > 0 ? 3.4 : 1.45) / Len);
+		const double K = std::min(1., Dt * (Chase > 0 ? Rule.Speed : 1.45) / Len);
 		G.X += Dx * K;
 		G.Z += Dz * K;
 	}
@@ -496,7 +529,7 @@ bool Game::Patrol(Target& G, double Dt, bool Moving, bool Crouch, bool Run)
 // 오답으로 등불이 줄면 여관에서는 정체가 드러나 윤이 15초 동안 내 위치를 알고 쫓는다. 숨으면 풀린다.
 void Game::SyncExpose()
 {
-	if (Oil < SeenOil && !Level && Guard >= 0) Exposed = 15;
+	if (Oil < SeenOil && !Level && Guard >= 0) Exposed = Rules().Exposure;
 	SeenOil = Oil;
 }
 

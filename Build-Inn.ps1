@@ -15,11 +15,12 @@ if (!$Engine) { throw 'UE 5.9를 찾지 못했어요. UE_ROOT에 설치 폴더�
 & "$Engine\Engine\Build\BatchFiles\Build.bat" InnGameEditor Win64 Development "-Project=$project" -WaitMutex -NoHotReload
 if ($LASTEXITCODE) { throw "빌드 실패 ($LASTEXITCODE)" }
 
-New-Item -ItemType Directory -Force "$root\Content\Fonts", "$root\Content\Motion", "$root\Saved" | Out-Null
+New-Item -ItemType Directory -Force "$root\Content\Fonts", "$root\Content\Motion", "$root\Content\World", "$root\Saved" | Out-Null
 Copy-Item "$root\RawAssets\fonts\*" "$root\Content\Fonts" -Force
 Copy-Item "$root\RawAssets\motion\motion.bin" "$root\Content\Motion" -Force
+Copy-Item "$root\RawAssets\world\world.json" "$root\Content\World" -Force
 
-$files = Get-ChildItem "$root\RawAssets\meshes", "$root\RawAssets\textures", "$root\reboot\play-web\cast", "$root\tools\unreal\import_assets.py", "$root\tools\unreal\merge_cast.py" -Recurse -File | Sort-Object FullName
+$files = Get-ChildItem "$root\RawAssets\meshes", "$root\RawAssets\textures", "$root\RawAssets\world", "$root\tools\unreal\world\world.hlsl", "$root\tools\unreal\world\water.hlsl", "$root\tools\unreal\world\skin.hlsl", "$root\tools\unreal\world\screen.hlsl", "$root\reboot\play-web\cast", "$root\tools\unreal\import_assets.py", "$root\tools\unreal\merge_cast.py" -Recurse -File | Sort-Object FullName
 $stamp = ($files | ForEach-Object { (Get-FileHash $_.FullName -Algorithm SHA1).Hash }) -join ''
 $stampFile = "$root\Saved\InnImport.stamp"
 $done = "$root\Saved\InnImport.txt"

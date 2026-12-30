@@ -61,8 +61,14 @@ struct SaveData
 	int Tea = 0, Oil = 3;
 	bool Unlocked = false;
 	double Exposed = 0;
+	int Diff = 1;   // 0 쉬움, 1 보통, 2 어려움. 없던 옛 기록은 보통
 	bool Valid() const;
 };
+
+enum class Difficulty { Easy, Normal, Hard };
+
+// 난이도별 규칙. 순서: 등불, 오답 노출(초), 감지 거리 배율, 추격 속도, 위치 기억(초). 순찰 속도 1.45는 공통.
+struct Profile { int Oil; double Exposure, Sense, Speed, LastSight; };
 
 struct Puff { double X, Y, Z, Opacity, Scale; };
 
@@ -100,6 +106,7 @@ public:
 	bool Alarmed() const { return Alarm != 0; }
 	bool IsHidden() const { return !Hidden.empty(); }
 	bool IsNight() const { return Night; }
+	bool IsUnlocked() const { return Unlocked; }
 	bool IsEnding() const { return Ending; }
 	int LevelIndex() const { return Level; }
 
@@ -138,6 +145,12 @@ public:
 	bool Route(Point From, double X, double Z, double Pad, Point& Out);
 	void Teleport(double X, double Z, double InYaw) { PX = X; PZ = Z; Yaw = InYaw; Pitch = -.12; }
 	void SetDay(double Seconds) { DayClock = Seconds; }
+
+	static const Profile& ProfileOf(Difficulty D);
+	const Profile& Rules() const { return ProfileOf(Mode); }
+	Difficulty Mode = Difficulty::Normal;   // 기본 보통
+	void StartNew(Difficulty D);             // 선택한 난이도로 새 게임을 시작하고 기록을 지운다 (UI 단계에서 사용)
+	bool SetDifficulty(Difficulty D);        // 낮추기만 허용. 성공하면 true
 
 	static double BodyRadius(const Str& Key);
 	static const char* Place(int Index);
