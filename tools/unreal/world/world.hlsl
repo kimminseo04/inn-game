@@ -34,4 +34,7 @@ h3 = normalize(h3);
 float2 e2 = float2(0.5 + atan2(h3.x, -h3.z) * 0.1591549, 0.5 - asin(clamp(h3.y, -1.0, 1.0)) * 0.3183099);
 float3 env = pow(max(AROUND(e2, rough * (1.7 - 0.7 * rough) * 7.0), 0.0), float3(2.2, 2.2, 2.2)) * K.y;
 float seen = saturate(sqrt(dot(light, float3(0.3, 0.6, 0.1)) / max(Mean.x, 1e-4)) * 0.9);
-float3 result = base * (1.0 - metal) * lit + env * fr * seen + base * Glow.rgb * (G.y * 4.0);
+// 등롱은 속이 밝고 가장자리로 갈수록 붉다
+float core = G.y * 4.0;
+float3 self = K.x > 0.0 ? float3(core, core, core) : core * pow(float3(1.0, 1.0, 1.0) * clamp(core * (0.42 + 0.62 * nv), 0.02, 2.0), float3(0.5, 1.25, 2.2));
+float3 result = base * (1.0 - metal) * lit + env * fr * seen + base * Glow.rgb * self;

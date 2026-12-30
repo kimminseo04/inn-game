@@ -1,8 +1,8 @@
 """굽기가 끝난 뒤: 모델 질감을 같은 꼴로 묶고, 재질표와 빛 표본을 world.json 하나로 모은다.
 python3 finish.py <작업 폴더>"""
-import glob, json, os, pickle, sys
+import glob, json, math, os, pickle, sys
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 import look, kit
 from textures import OUT, ROOT, lin
 work = sys.argv[1]; W = os.path.join(ROOT, "RawAssets/world"); used = {}
@@ -23,11 +23,25 @@ for m in sorted(need):
         Image.fromarray(a).resize(size, Image.LANCZOS).save(os.path.join(OUT, m + "_a.jpg"), quality=88)
         Image.fromarray(np.stack([n[..., 0], n[..., 1], r[..., 1]], -1)).save(os.path.join(OUT, m + "_n.jpg"), quality=88, subsampling=0)
         table[m] = dict(tex=m, color=(1, 1, 1), rough=1, metal=round(float(r[..., 2].mean() / 255), 2) if arm else 0, glow=None)
+def calm(path, spots):
+    """하늘 사진에 찍힌 달과 밝은 별을 지운다. 달은 맵의 큰 달 하나만 둔다. 둘레로 퍼진 빛만 빼므로 산은 그대로다"""
+    im = Image.open(path).convert("RGB"); a = np.asarray(im).astype(np.float32); b = np.asarray(im.filter(ImageFilter.GaussianBlur(3))).astype(np.float32)
+    for x, y, R, core in spots:
+        w = (slice(y - R, y + R), slice(x - R, x + R)); yy, xx = np.mgrid[w]; r = np.hypot(yy - y, xx - x); up = yy < y + 10; n = np.arange(0, R + 1, 4)
+        ray = np.array([b[w][up & (r >= q) & (r < q + 4)].mean(0) for q in n[:-1]]); ray = np.stack([np.convolve(np.pad(ray[:, c], 9, mode='edge'), np.hanning(21)[1:-1] / 10, 'valid') for c in range(3)], -1); far = ray[-4:].mean(0); more = np.maximum(ray - far, 0)
+        halo = np.stack([np.interp(r, n[:-1] + 2, more[:, c]) for c in range(3)], -1); air = np.clip((b[w].sum(-1) - (far + halo).sum(-1) * .55) / ((far + halo).sum(-1) * .25), 0, 1)[..., None]
+        new = a[w] - halo * air + np.random.default_rng(2).normal(0, .8, halo.shape) * (halo > .3); k = np.clip((core - r) / 12 + .5, 0, 1)[..., None]
+        a[w] = np.maximum(new * (1 - k) + (far + np.random.default_rng(1).normal(0, 1.5, new.shape)) * k, 0)
+    Image.fromarray(np.clip(a + .5, 0, 255).astype(np.uint8)).save(path, quality=93, subsampling=0)
+
+
+sky = os.path.join(W, "sky_night.jpg")
+if os.path.exists(sky) and np.asarray(Image.open(sky).convert("RGB"))[676:686, 2454:2464].mean() > 150: calm(sky, ((2459, 681, 460, 60), (3076, 947, 50, 16)))
 places = {}
 for s in ("inn_day", "inn_night", "p1", "p2", "p3_day", "p3_night", "p4", "p5"):
     p = os.path.join(work, s + "_meta.json")
     if not os.path.exists(p): print("없음", s); continue
-    q = json.load(open(p)); q["glow"] = {m: [round(v * 1.6 * look.SHOWN.get(m, 1), 4) for v in look.glow(s, m)] for m in look.GLOW}; q["mood"] = look.MOOD[s]
+    q = json.load(open(p)); q["glow"] = {m: [round(v * 1.6 * look.SHOWN.get(m, 1), 4) for v in look.glow(s, m)] for m in look.GLOW}; q["mood"] = look.MOOD[s]; q.setdefault("sky", 1.6 if s.endswith("day") else .8)
     pr = np.array(q["probes"]).reshape(-1, 6, 3); q["mean"] = round(float(np.median(pr.mean(1) @ [.3, .6, .1])), 4)
     places[s] = q; print(s, "빛 %.2f 평균 %.3f" % (q["light"], q["mean"]))
 json.dump(dict(materials=table, places=places), open(os.path.join(W, "world.json"), "w"), separators=(",", ":"))

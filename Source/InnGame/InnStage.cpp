@@ -321,9 +321,8 @@ void AInnStage::Rebuild()
 	if (bInn && !Game->IsUnlocked()) AddPlace(TEXT("door"), TEXT("door"), FVector::ZeroVector);
 	if (Game->GatePart >= 0) Gate = AddPlace(TEXT("gate"), TEXT("gate"), FVector::ZeroVector);
 	if (bInn) AddPool(Put(-6.2, .3, 1, 2.3, .02, 2.75), bNight ? FLinearColor(.006f, .012f, .012f) : FLinearColor(.03f, .05f, .048f), .03f, 9);
-	else
+	else Water = AddPool(FTransform::Identity, bNight ? FLinearColor(.0015f, .0035f, .0045f) : FLinearColor(.035f, .055f, .056f), .035f, 40);
 	{
-		Water = AddPool(FTransform::Identity, bNight ? FLinearColor(.0015f, .0035f, .0045f) : FLinearColor(.035f, .055f, .056f), .035f, 40);
 		UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Inn/Materials/M_Sky.M_Sky")), this);
 		M->SetTextureParameterValue(TEXT("Sky"), FindPicture(bNight ? TEXT("sky_night") : TEXT("sky_day")));
 		M->SetScalarParameterValue(TEXT("Scale"), Place->Sky);
