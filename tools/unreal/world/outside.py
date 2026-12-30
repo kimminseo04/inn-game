@@ -206,7 +206,7 @@ def build(k, name, night, lamps):
     deck(k); frame(k, lamps, level in (2, 4), on)
     village(k, lit)
     k.lathe(-9, 15, -52, [(1.9 * math.sin(a), -1.9 * math.cos(a)) for a in np.linspace(0, PI, 14)], "moon", 28, glow=1, tint=1)
-    info = dict(lampw=52 if night else 5, skytint=(.72, .74, .82) if night else (.86, .9, 1.0), water=.17 if name == "p3_night" else -.24, hdri="rogland_moonlit_night" if night else "kloofendal_misty_morning_puresky", hdrik=.13 if night else 1.0)
+    info = dict(lampw=80 if night else 5, skytint=(.52, .68, 1.0) if night else (.86, .9, 1.0), water=.17 if name == "p3_night" else -.24, hdri="rogland_moonlit_night" if night else "kloofendal_misty_morning_puresky", hdrik=.055 if night else 1.0)
     prop = lambda x, z: cabinet(k, x, z)
     gatepost(k, 0, -7) if level != 5 else gatepost(k, 0, -6.98)
     if level == 1:

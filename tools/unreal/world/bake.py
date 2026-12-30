@@ -53,7 +53,7 @@ def denoise(rgb):
     t.links.new(a.outputs[0], b.inputs[0]); t.links.new(b.outputs[0], o.inputs[0])
     s.render.resolution_x, s.render.resolution_y, s.render.resolution_percentage = w, h, 100
     s.render.image_settings.file_format = "OPEN_EXR"; s.render.image_settings.color_depth = "32"; s.view_settings.view_transform = "Raw"
-    p = "/tmp/_dn.exr"; s.render.filepath = p; s.camera = bpy.data.objects.new("dc", bpy.data.cameras.new("dc")); s.collection.objects.link(s.camera)
+    p = "/tmp/_dn%d.exr" % os.getpid(); s.render.filepath = p; s.camera = bpy.data.objects.new("dc", bpy.data.cameras.new("dc")); s.collection.objects.link(s.camera)
     s.render.use_compositing = True; bpy.ops.render.render(write_still=True, scene=s.name)
     r = bpy.data.images.load(p, check_existing=False); r.colorspace_settings.name = "Non-Color"; out = np.zeros(w * h * 4, np.float32); r.pixels.foreach_get(out)
     out = out.reshape(h, w, 4)[..., :3].copy(); bpy.data.images.remove(r); bpy.data.images.remove(im); bpy.data.scenes.remove(s)
@@ -130,7 +130,7 @@ def panorama(path, scale, width=1024, spp=96, at=(0, 1.7, 0)):
     o = bpy.data.objects.new("pano", c); bpy.context.collection.objects.link(o); o.location = (at[0], -at[2], at[1]); o.rotation_euler = (math.pi / 2, 0, 0); s.camera = o
     s.render.resolution_x, s.render.resolution_y = width, width // 2; s.cycles.samples = spp; s.cycles.use_denoising = True
     s.render.image_settings.file_format = "OPEN_EXR"; s.render.image_settings.color_depth = "32"; s.view_settings.view_transform = "Raw"; s.view_settings.exposure = 0; s.view_settings.look = "None"
-    p = "/tmp/_pano.exr"; s.render.filepath = p; bpy.ops.render.render(write_still=True)
+    p = "/tmp/_pano%d.exr" % os.getpid(); s.render.filepath = p; bpy.ops.render.render(write_still=True)
     r = bpy.data.images.load(p, check_existing=False); r.colorspace_settings.name = "Non-Color"; a = np.zeros(width * width * 2, np.float32); r.pixels.foreach_get(a); a = a.reshape(width // 2, width, 4)[..., :3]
     encode(a, path, scale, 92); bpy.data.objects.remove(o); return a
 

@@ -4,7 +4,7 @@ float3 n = normalize(N), v = -normalize(P);
 float3 w = n * n;
 float3 lit = (n.x > 0.0 ? C0.rgb : C1.rgb) * w.x + (n.y > 0.0 ? C2.rgb : C3.rgb) * w.y + (n.z > 0.0 ? C4.rgb : C5.rgb) * w.z;
 float3 all6 = (C0.rgb + C1.rgb + C2.rgb + C3.rgb + C4.rgb + C5.rgb) / 6.0;
-lit = max(lit + (lit - all6) * 0.55, all6 * 0.22);
+lit = max(lit + (lit - all6) * 0.8, all6 * 0.22);
 float nv = saturate(dot(n, v)) + 1e-3, rough = clamp(R, 0.3, 1.0);
 float3 f0 = lerp(float3(0.08, 0.08, 0.08) * F0, B, M);
 float4 r4 = rough * float4(-1.0, -0.0275, -0.572, 0.022) + float4(1.0, 0.0425, 1.04, -0.04);
