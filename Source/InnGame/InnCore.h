@@ -64,6 +64,11 @@ struct SaveData
 	bool Valid() const;
 };
 
+enum class Difficulty { Easy, Normal, Hard };
+
+// 난이도별 규칙. 순서: 등불, 오답 노출(초), 감지 거리 배율, 추격 속도, 위치 기억(초). 순찰 속도 1.45는 공통.
+struct Profile { int Oil; double Exposure, Sense, Speed, LastSight; };
+
 struct Puff { double X, Y, Z, Opacity, Scale; };
 
 // 엔진 쪽이 채워 주는 저장소
@@ -138,6 +143,10 @@ public:
 	bool Route(Point From, double X, double Z, double Pad, Point& Out);
 	void Teleport(double X, double Z, double InYaw) { PX = X; PZ = Z; Yaw = InYaw; Pitch = -.12; }
 	void SetDay(double Seconds) { DayClock = Seconds; }
+
+	static const Profile& ProfileOf(Difficulty D);
+	const Profile& Rules() const { return ProfileOf(Mode); }
+	Difficulty Mode = Difficulty::Normal;   // 기본 보통. 저장 직렬화와 UI는 따로
 
 	static double BodyRadius(const Str& Key);
 	static const char* Place(int Index);
