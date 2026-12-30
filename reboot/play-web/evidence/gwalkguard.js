@@ -23,7 +23,10 @@ if (process.env.NOWRONG) steps.splice(18, 1);   // 19단계의 일부러 틀린 
   if (FROM > 1) await T(day => localStorage.setItem('inn042-save-v1', JSON.stringify({ level: 0, night: !day, notes: (day ? ['연','무','단','봉인지','두 찻잔','봉인병'] : ['연','무','단','봉인지','두 찻잔','봉인병','연과 단','칠 호실']).map(k => [k, k]), tea: 3, oil: 3, unlocked: true })), !!process.env.DAY);   // DAY=1 FROM=19: 낮, 오답 직전 상태
   else await T(() => localStorage.clear());
   await p.reload(); await p.waitForTimeout(3500);
-  await p.click('section button'); await p.waitForTimeout(800); if ((await st()).ui) { await p.click('section button'); await p.waitForTimeout(800); } await p.waitForTimeout(1200);
+  await p.click('section button'); await p.waitForTimeout(800);
+  { const mode = { easy: '쉬움', normal: '보통', hard: '어려움' }[process.env.MODE || 'normal'];   // 난이도 선택 창이 있으면 고른다 (GPT #42). 없는 옛 판은 그냥 넘어간다
+    for (const want of [mode, '어려움으로 시작']) { const b = (await p.$$('section button')); for (const x of b) if ((await x.textContent()) === want) { await x.click(); await p.waitForTimeout(800); break; } } }
+  if ((await st()).ui) { await p.click('section button'); await p.waitForTimeout(800); } await p.waitForTimeout(1200);
   let held = false, wHeld = false;
   let n = 0, caught = 0, walked = 0, stuckSteps = [], dodges = 0, hides = 0;
   // 들켰을 때: 병풍까지 걸어가 E로 숨고, 노출이 풀리면 다시 E로 나온다
