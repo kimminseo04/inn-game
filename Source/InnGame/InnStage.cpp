@@ -642,6 +642,8 @@ void AInnStage::RunReplay(double Dt)
 		if (bAdaptReplay) Adapt(Dt);
 		HoldTime += Dt;
 		HoldWorst = FMath::Max(HoldWorst, Dt);
+		if (Dt > .08) UE_LOG(LogTemp, Display, TEXT("INN 멈칫 %.0fms 남은 %.1f초 | 게임 %.1f 렌더 %.1f RHI %.1f GPU %.1fms"), Dt * 1000, HoldLeft, FPlatformTime::ToMilliseconds(GGameThreadTime),
+			FPlatformTime::ToMilliseconds(GRenderThreadTime), FPlatformTime::ToMilliseconds(GRHIThreadTime), FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()));
 		++HoldFrames;
 		HoldGame += FPlatformTime::ToMilliseconds(GGameThreadTime);
 		HoldRender += FPlatformTime::ToMilliseconds(GRenderThreadTime);
