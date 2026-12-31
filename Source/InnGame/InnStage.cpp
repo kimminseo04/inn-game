@@ -666,6 +666,7 @@ void AInnStage::ReadPreset()
 	D.Oil = FCString::Atoi(*W[4]);
 	D.Unlocked = W[5] == TEXT("1");
 	D.Exposed = FCString::Atod(*W[6]);
+	FParse::Value(FCommandLine::Get(), TEXT("InnMode="), D.Diff);   // 확인용: 그 저장의 난이도 (0 쉬움, 1 보통, 2 어려움)
 	for (int32 I = 7; I < W.Num(); ++I) D.Notes.push_back({TCHAR_TO_UTF8(*W[I]), TCHAR_TO_UTF8(*W[I])});
 	Disk.Save(D);
 }
