@@ -9,6 +9,9 @@ namespace inn
 {
 struct Quat { double X = 0, Y = 0, Z = 0, W = 1; };
 
+// B의 회전을 한 뒤 A
+Quat Mul(const Quat& A, const Quat& B);
+
 struct Clip
 {
 	int Frames = 0, Kind = 0;      // 0 한 번, 1 이어 돌기, 2 걷기 한 주기

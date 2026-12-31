@@ -5,15 +5,16 @@
 
 namespace inn
 {
-namespace
-{
-const double Pi = 3.14159265358979323846;
-
 Quat Mul(const Quat& A, const Quat& B)
 {
 	return {A.W * B.X + A.X * B.W + A.Y * B.Z - A.Z * B.Y, A.W * B.Y - A.X * B.Z + A.Y * B.W + A.Z * B.X,
 		A.W * B.Z + A.X * B.Y - A.Y * B.X + A.Z * B.W, A.W * B.W - A.X * B.X - A.Y * B.Y - A.Z * B.Z};
 }
+
+namespace
+{
+const double Pi = 3.14159265358979323846;
+
 Quat Inv(const Quat& Q) { return {-Q.X, -Q.Y, -Q.Z, Q.W}; }
 Quat Mix(const Quat& A, const Quat& B, double T)
 {

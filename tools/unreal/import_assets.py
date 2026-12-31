@@ -160,17 +160,34 @@ def lit(name, skin):
             raise RuntimeError("연결 실패 처음 자세")
         text = open(os.path.join(ROOT, "tools", "unreal", "world", "wound.hlsl"), encoding="utf-8").read()
         text = "\n".join(l for l in text.splitlines() if not l.startswith("//"))
-        head, pins = "float3 Q=float3(V_.x,V_.z,V_.y)*0.01; float Flag=abs(R_.y-.5)<.18?1:0;\n", dict(B=base, V_=rest, R_=uv[2])
-        for k, v in [("W0", (0, 0, 0, 0)), ("W1", (1, 1, 1, 0)), ("W2", (0, 0, 0, 0)), ("W3", (0, 0, 0, 0))] + [("S%d" % i, (9, 9, 9, 9)) for i in range(8)]:
+        head, pins = "float3 Q=float3(V_.x,V_.z,V_.y)*0.01; float Mark=abs(R_.y-.5), Flag=Mark<.18||Mark>.45?1:0, Sort=round((.25-abs(S_.y-.5))/.05);\n", dict(B=base, V_=rest, R_=uv[2], S_=uv[3])
+        for k, v in [("W0", (0, 0, 0, 0)), ("W1", (1, 1, 1, 0)), ("W2", (0, 0, 0, 0)), ("W3", (0, 0, 0, 0)), ("R0", (0, 0, 0, 0)), ("R1", (0, 0, 0, 0))] + [("S%d" % i, (9, 9, 9, 9)) for i in range(8)]:
             e = g.vec(k, v)
             pins[k + "_"], pins[k + "_a"] = e, (e, "A")
             head += "float4 %s=float4(%s_.rgb,%s_a);\n" % (k, k, k)
+        night = pins["R0_a"]
+        rot = open(os.path.join(ROOT, "tools", "unreal", "world", "rot.hlsl"), encoding="utf-8").read()
+        rot = "\n".join(l for l in rot.splitlines() if not l.startswith("//"))
+        rot = g.code(head + "if(R0.w<=0||Sort<.5) return B;\n" + rot + "\nreturn rot;", F3, **pins)
+        pins["B"] = rot
         base = g.code(head + "if(W1.w<=0) return B;\n" + text + "\nreturn hurt;", F3, **pins)
+        # 어려움 밤에는 원래 가면을 바닥 아래로 치우고 악몽 가면(M_Night)을 대신 씌운다
+        g.out(g.code("float m=abs(R.y-.5);return float3(0,0,m>.35?-100000*On:0);", F3, R=uv[2], On=night), MP.MP_WORLD_POSITION_OFFSET)
         rough, spec = g.code("return R.x;", F1, R=uv[2]), g.code("return S.x;", F1, S=uv[3])
     else:
         base, metal, rough, spec = g.vec("Color"), g.num("Metal", 0), g.num("Rough", .52), g.num("Spec", .5)
     side = [("C%d" % i, (.1, .1, .1, 1)) for i in range(6)]
     g.out(formula(g, "skin", side + [("K", (1, .1, .4, 0)), ("Shine", (0, 0, 0, 1))], B=base, M=metal, R=rough, F0=spec), MP.MP_EMISSIVE_COLOR)
+    return g.done()
+
+
+def night():
+    """어려움 밤의 악몽 가면. 그림 또는 점의 색을 쓰고, 인물과 같은 빛을 받는다"""
+    mat, g = bare("M_Night", True)
+    uv = [g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=i) for i in range(3)]
+    base = g.code("return B.y>.5?float3(A.x,A.y,B.x):T;", F3, A=uv[1], B=uv[2], T=(g.map(), "RGB"))
+    side = [("C%d" % i, (.1, .1, .1, 1)) for i in range(6)]
+    g.out(formula(g, "skin", side + [("K", (1, .1, .4, 0)), ("Shine", (0, 0, 0, 1))], B=base, M=g.num("Metal", 0), R=g.num("Rough", .86), F0=g.num("Spec", .5)), MP.MP_EMISSIVE_COLOR)
     return g.done()
 
 
@@ -274,17 +291,16 @@ def places():
                 LIB.save_loaded_asset(t)
 
 
-def models():
-    mat = unreal.load_asset("/Game/Inn/Materials/M_World")
+def models(source, target, mat):
     # -run=pythonscript에서는 이 도구가 준비되지 않아 None이다. 함수뿐이라 직접 만들어 써도 같다
     sub = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.new_object(unreal.StaticMeshEditorSubsystem)
-    for f in sorted(os.listdir(WORLD)):
+    for f in sorted(os.listdir(source)):
         if not f.endswith(".glb"):
             continue
-        dest = "/Game/Inn/World/" + f[:-4]
+        dest = target + f[:-4]
         if LIB.does_directory_exist(dest):
             LIB.delete_directory(dest)
-        assets = bring(os.path.join(WORLD, f), dest)
+        assets = bring(os.path.join(source, f), dest)
         found = [p for p in assets if kind(p) == "StaticMesh"]
         if len(found) != 1:
             raise RuntimeError("배경 %s: 모형 %d개" % (f, len(found)))
@@ -320,7 +336,17 @@ def main():
         os.remove(DONE)
     places()
     world()
-    models()
+    models(WORLD, "/Game/Inn/World/", unreal.load_asset("/Game/Inn/Materials/M_World"))
+    dark = night()
+    models(os.path.join(RAW, "night"), "/Game/Inn/Night/", dark)
+    for f in sorted(os.listdir(os.path.join(RAW, "night"))):
+        if f.endswith(".png"):
+            bring(os.path.join(RAW, "night", f), "/Game/Inn/Night/Tex")
+            tex = unreal.load_asset("/Game/Inn/Night/Tex/" + f[:-4])
+            tex.set_editor_property("srgb", True)
+            tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_BC7)
+            tex.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_WORLD)
+            LIB.save_loaded_asset(tex)
     skin = lit("M_Skin", True)
     lit("M_Lit", False)
     unlit("M_Unlit", False)

@@ -24,12 +24,16 @@ struct FInnActor
 	UPROPERTY() TArray<TObjectPtr<UPoseableMeshComponent>> Bodies;   // 가까이, 조금 멀리, 멀리에서 쓰는 같은 몸. 뒤로 갈수록 면이 적다
 	UPROPERTY() TObjectPtr<UPoseableMeshComponent> Body;              // 지금 보이는 몸
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Label;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Night;         // 어려움 밤의 악몽 가면
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Skins;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Plate;     // 이름표 재질
 	TSharedPtr<inn::Actor> Motion;
 	TArray<int32> Bones;            // 움직임 자료의 뼈 → 모델의 뼈
 	TArray<FTransform> Rest;        // 모델이 처음 선 자세
 	TArray<TPair<int32, FVector>> Soles;   // 발 뼈와 그 뼈에서 본 신발 바닥 귀퉁이
+	int32 Head = -1;
+	FTransform HeadRest;            // 처음 자세의 머리 자리
+	double Gaze = 0;                // 어려움 밤에 이쪽으로 돌아오는 고개
 	double Height = .9;             // 골반 높이 (m)
 };
 
@@ -68,6 +72,8 @@ private:
 	const FInnPlace* Place = nullptr;
 	int32 SeenBuild = -1, Missing = 0;
 	float SeenHurt = 0;
+	bool SeenNight = false;         // 어려움 밤의 모습인가
+	double NightClock = 0;
 
 	// 해상도 자동 낮추기 (웹판 adapt와 같은 기준)
 	double AdaptTime = 0;
@@ -103,6 +109,7 @@ private:
 	void Rebuild();
 	void Paint(double Dt);
 	void Move(const FString& Key, FInnActor& A, const inn::Target& T, double Dt);
+	void Haunt(const FString& Key, FInnActor& A, const inn::Target& T, double Dt);
 	void Step(double Dt);
 	void RunReplay(double Dt);
 	void ReadPreset();

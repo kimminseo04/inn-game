@@ -1,4 +1,5 @@
 ﻿#include "InnStage.h"
+#include "InnNight.h"
 #include "InnWounds.h"
 #include "InnScreen.h"
 #include "InnSynth.h"
@@ -203,6 +204,26 @@ void AInnStage::MakeCast()
 				for (int32 S = 0; S < 8; ++S) M->SetVectorParameterValue(*FString::Printf(TEXT("S%d"), S), FLinearColor(W.Seg[S][0], W.Seg[S][1], W.Seg[S][2], W.Seg[S][3]));
 			}
 
+			for (const FInnNight& W : InnNights) if (FString(W.Key) == N.Key)
+			{
+				for (UMaterialInstanceDynamic* M : A.Skins) if (M) M->SetVectorParameterValue(TEXT("R1"), FLinearColor(W.Blood[0], W.Blood[1], W.Blood[2]));
+				const TArray<UStaticMesh*> Mask = LoadAll<UStaticMesh>(FString(TEXT("/Game/Inn/Night/")) + N.Key);
+				UTexture2D* Face = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Inn/Night/Tex/%s_mask.%s_mask"), N.Key, N.Key));
+				UMaterialInterface* Dark = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Inn/Materials/M_Night.M_Night"));
+				if (Mask.IsEmpty() || !Face || !Dark) { ++Missing; UE_LOG(LogTemp, Error, TEXT("INN 악몽 가면 없음 %s"), N.Key); continue; }
+				UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Dark, this);
+				M->SetTextureParameterValue(TEXT("Map"), Face);
+				A.Night = NewObject<UStaticMeshComponent>(this);
+				A.Night->SetupAttachment(A.Root);
+				A.Night->SetStaticMesh(Mask[0]);
+				for (int32 I = 0; I < A.Night->GetNumMaterials(); ++I) A.Night->SetMaterial(I, M);
+				A.Night->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				A.Night->SetCastShadow(false);
+				A.Night->SetHiddenInGame(true);
+				A.Night->RegisterComponent();
+				A.Skins.Add(M);   // 빛과 둘레 그림을 몸과 똑같이 받는다
+			}
+
 			// 뼈를 이름으로 잇고, 두 뼈대의 처음 자세가 정말 같은지 확인한다
 			const FReferenceSkeleton& Ref = A.Body->GetSkinnedAsset()->GetRefSkeleton();
 			A.Rest = Ref.GetRefBonePose();
@@ -215,6 +236,7 @@ void AInnStage::MakeCast()
 				A.Bones.Add(At);
 				if (At < 0) { ++Missing; UE_LOG(LogTemp, Error, TEXT("INN %s 뼈 없음 %s"), N.Key, *Name); continue; }
 				Off = FMath::Max(Off, FMath::RadiansToDegrees(A.Rest[At].GetRotation().AngularDistance(BoneTurn(Bone.Bind))));
+				if (Bone.Name == "Head") { A.Head = At; A.HeadRest = BoneAt(Ref, A.Rest, At); }
 				if (Bone.Name == "Pelvis") A.Height = A.Rest[At].GetTranslation().Size() / 100;
 			}
 			if (Off > 1) { ++Missing; UE_LOG(LogTemp, Error, TEXT("INN %s 뼈대가 %.1f도 어긋남"), N.Key, Off); }
@@ -481,6 +503,7 @@ void AInnStage::Move(const FString& Key, FInnActor& A, const inn::Target& T, dou
 		A.Body = A.Bodies[Level];
 		for (int32 L = 0; L < A.Bodies.Num(); ++L) A.Bodies[L]->SetHiddenInGame(L != Level);
 	}
+	Haunt(Key, A, T, Dt);
 	const inn::Point Lean = Game->Lean(Name);
 	A.Root->SetRelativeLocationAndRotation(Pos(T.X, 0, T.Z), Turn(0, A.Motion->Yaw, 0) * Turn(Lean.X, 0, Lean.Z));
 	if (A.Body->BoneSpaceTransforms.Num() != A.Rest.Num()) return;
@@ -504,6 +527,31 @@ void AInnStage::Move(const FString& Key, FInnActor& A, const inn::Target& T, dou
 		for (int32 I = 0; I < A.Bones.Num(); ++I) if (A.Bones[I] >= 0 && Motions.Bones[I].Name == "Pelvis") A.Body->BoneSpaceTransforms[A.Bones[I]].AddToTranslation(FVector(0, 0, -Low));
 	}
 	A.Body->RefreshBoneTransforms();
+	if (SeenNight && A.Night && Asset && A.Head >= 0) A.Night->SetRelativeTransform(A.HeadRest.Inverse() * BoneAt(Asset->GetRefSkeleton(), A.Body->BoneSpaceTransforms, A.Head) * FTransform(Base));
+}
+
+// 어려움 밤에만 고개를 비틀고 떤다 (GPT의 nightmare.mjs poseNightmare와 같은 값). 자리와 속도는 바뀌지 않는다
+void AInnStage::Haunt(const FString& Key, FInnActor& A, const inn::Target& T, double Dt)
+{
+	if (!SeenNight || !A.Night) { A.Gaze = 0; return; }
+	const FInnNight* W = nullptr;
+	for (const FInnNight& Each : InnNights) if (FString(Each.Key) == Key) W = &Each;
+	if (!W) return;
+	const bool bYun = Key == TEXT("Yun"), bChase = Game->Guard >= 0 && &Game->Targets[Game->Guard] == &T && Game->Alarmed();
+	const double Way = FMath::FindDeltaAngleRadians(A.Motion->Yaw, FMath::Atan2(Game->PX - T.X, Game->PZ - T.Z)), Seed = W->Seed, C = NightClock;
+	// 이미 이쪽을 보는 동작이면 고개를 두 번 돌리지 않는다
+	const bool bLooks = !Game->IsHidden() && (bYun ? bChase : FMath::Square(Game->PX - T.X) + FMath::Square(Game->PZ - T.Z) < 3.6 * 3.6);
+	A.Gaze += ((bLooks ? 0 : FMath::Clamp(Way, -.5, .5)) - A.Gaze) * (1 - FMath::Exp(-FMath::Min(Dt, .05) * (bYun ? 7 : 1.8)));
+	const double Wave = FMath::Sin(C * .89 + Seed), Tick = FMath::Pow(FMath::Max(0., FMath::Sin(C * 1.32 + Seed * 2)), 18.), Roll = W->Pose[0], Nod = W->Pose[1], Twitch = W->Pose[2];
+	auto Turned = [&](const char* Bone, double X, double Y, double Z)
+	{
+		auto Half = [](double V, int32 Axis) { const double S = FMath::Sin(V / 2); return inn::Quat{Axis == 0 ? S : 0, Axis == 1 ? S : 0, Axis == 2 ? S : 0, FMath::Cos(V / 2)}; };
+		for (size_t I = 0; I < A.Motion->Pose.size(); ++I) if (Motions.Bones[I].Name == Bone)
+			A.Motion->Pose[I] = inn::Mul(A.Motion->Pose[I], inn::Mul(inn::Mul(Half(X, 0), Half(Y, 1)), Half(Z, 2)));
+	};
+	Turned("Neck", (bChase ? .10 : Nod * .25) * Wave, A.Gaze * .38, Roll * .32 * Wave);
+	Turned("Head", (bChase ? -.18 : -Nod * .49) + Nod * .31 * Wave, A.Gaze * .62 + Twitch * Tick, Roll * (.46 + .54 * FMath::Sin(C * .61 + Seed)) + .055 * Tick);
+	if (bYun) Turned("Chest", bChase ? .105 + .04 * FMath::Sin(C * 6.2) : .025, 0, bChase ? .024 * FMath::Sin(C * 4.9) : 0);
 }
 
 void AInnStage::Paint(double Dt)
@@ -525,6 +573,19 @@ void AInnStage::Paint(double Dt)
 		Screen->SetScalarParameterValue(TEXT("FogDensity"), Place->FogDensity * Mist[Hard]);
 	}
 	Screen->SetScalarParameterValue(TEXT("Hide"), Game->IsHidden() && !Game->Alarmed() ? 1 : 0);
+
+	// 어려움 밤에만 악몽의 모습이 된다. 보통 밤은 상처만, 쉬움과 낮은 원래 모습이다
+	const bool bNightmare = Game->IsNight() && Game->Mode == inn::Difficulty::Hard;
+	NightClock += Dt;
+	if (bNightmare != SeenNight)
+	{
+		SeenNight = bNightmare;
+		for (const FInnNight& W : InnNights) if (FInnActor* A = People.Find(FString(W.Key))) if (A->Night)
+		{
+			A->Night->SetHiddenInGame(!bNightmare);
+			for (UMaterialInstanceDynamic* M : A->Skins) if (M) M->SetVectorParameterValue(TEXT("R0"), FLinearColor(W.Ash[0], W.Ash[1], W.Ash[2], bNightmare ? 1 : 0));
+		}
+	}
 
 	for (auto& C : People)
 	{

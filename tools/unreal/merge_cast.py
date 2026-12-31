@@ -1,6 +1,7 @@
 # 인물 GLB의 몸 3개·재질 34개 안팎을 한 몸, 재질칸 1~2개로 합친다. 점·면·뼈·동작·색 값은 그대로다.
 # 색과 재질 값은 점마다 UV 네 벌에 적고 M_Skin이 읽는다: (빨강, 초록) (파랑, 금속) (거칠기, .25) (반사, .25)
-# 상처가 놓일 재질(wounds.json)은 거칠기 칸의 y를 .25 대신 .4로 적어 표시한다.
+# 거칠기 칸의 y는 .25, 상처가 놓일 재질(wounds.json) .4, 어려움 밤에 악몽 가면으로 바뀌는 원래 가면(night.json) .1, 둘 다면 0.
+# 반사 칸의 y는 .25에 옷 .05, 장식 .1, 살갗 .15를 더해 어려움 밤의 얼룩을 나눈다.
 # 확인: Tests/unreal-core/merge-check.mjs. .25는 엔진이 V를 뒤집어 읽는지 알아보는 표시다. 스스로 빛나는 재질만 칸을 따로 둔다.
 import json, os, struct, zlib
 from array import array
@@ -117,13 +118,23 @@ def merge(source, target, soft=True, level=None):
         raise RuntimeError(source + ": 몸마다 뼈대나 자리가 달라 합칠 수 없음")
     key = os.path.splitext(os.path.basename(source))[0]
     wound = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "wounds.json"))).get(key, {})
+    night = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "night.json"))).get(key, {})
     marked = 0
+    seen = set()
     names = [g["nodes"][j]["name"] for j in g["skins"][0]["joints"]]
     for node in bodies:
         for p in g["meshes"][node["mesh"]]["primitives"]:
             look, glow = values(g["materials"][p["material"]])
             if wound and node["name"].endswith(key + "_" + wound["part"]) and g["materials"][p["material"]].get("name") in wound["materials"]:
                 look, marked = look[:5] + (.4,) + look[6:], marked + 1
+            if night:
+                stuff = g["materials"][p["material"]].get("name")
+                if node["name"].endswith(key + "_Mask"):
+                    look = look[:5] + (0.0 if look[5] > .3 else .1,) + look[6:]
+                sort = "adorn" if node["name"].endswith("_Portrait") else "cloth" if stuff in night["cloth"] else "skin"
+                if not node["name"].endswith("_Mask") and stuff in night[sort]:
+                    look = look[:7] + (.25 + {"cloth": .05, "adorn": .1, "skin": .15}[sort],)
+                    seen.add(stuff)
             tail = struct.pack("<8f", *look)
             verts, index = groups.setdefault(glow, (bytearray(), array("I")))
             columns = []
@@ -150,6 +161,8 @@ def merge(source, target, soft=True, level=None):
         lighter(key, level, groups)
         if level:
             g["animations"] = []
+    if night and seen != set(night["cloth"] + night["adorn"] + night["skin"]):
+        raise RuntimeError(source + ": 어려움 밤의 얼룩이 놓일 재질을 못 찾음")
     if wound and not marked:
         raise RuntimeError(source + ": 상처가 놓일 재질을 못 찾음")
     keep, materials, prims, slots = {}, [], [], {}
