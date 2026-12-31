@@ -1,4 +1,5 @@
 ﻿#include "InnStage.h"
+#include "InnWounds.h"
 #include "InnScreen.h"
 #include "InnSynth.h"
 #include "AssetRegistry/AssetRegistryModule.h"
@@ -182,6 +183,12 @@ void AInnStage::MakeCast()
 			B->SetRelativeRotation(Base);
 			B->RegisterComponent();
 			for (int32 I = 0; I < B->GetNumMaterials(); ++I) A.Skins.Add(B->CreateDynamicMaterialInstance(I));
+			for (const FInnWound& W : InnWounds) if (FString(W.Key) == N.Key) for (UMaterialInstanceDynamic* M : A.Skins) if (M)
+			{
+				M->SetVectorParameterValue(TEXT("W0"), FLinearColor(W.Center[0], W.Center[1], W.Center[2], static_cast<float>(W.Kind)));
+				M->SetVectorParameterValue(TEXT("W1"), FLinearColor(W.Radius[0], W.Radius[1], W.Radius[2], 0));
+				for (int32 S = 0; S < 8; ++S) M->SetVectorParameterValue(*FString::Printf(TEXT("S%d"), S), FLinearColor(W.Seg[S][0], W.Seg[S][1], W.Seg[S][2], W.Seg[S][3]));
+			}
 			A.Body = B;
 
 			// 뼈를 이름으로 잇고, 두 뼈대의 처음 자세가 정말 같은지 확인한다
@@ -508,6 +515,14 @@ void AInnStage::Paint(double Dt)
 		}
 		if (!T) continue;
 		Move(C.Key, C.Value, *T, Dt);
+	}
+	// 상처는 밤에만. 보통은 옅게, 어려움은 진하게
+	const float Hurt = !Game->IsNight() || Game->Mode == inn::Difficulty::Easy ? 0.f : Game->Mode == inn::Difficulty::Hard ? InnWoundHard : InnWoundNormal;
+	if (Hurt != SeenHurt)
+	{
+		SeenHurt = Hurt;
+		for (const FInnWound& W : InnWounds) if (const FInnActor* A = People.Find(FString(W.Key))) for (UMaterialInstanceDynamic* M : A->Skins)
+			if (M) M->SetVectorParameterValue(TEXT("W1"), FLinearColor(W.Radius[0], W.Radius[1], W.Radius[2], Hurt));
 	}
 	// 눈 자리와, 밤에 윤이 들고 다니는 등불빛
 	FLinearColor Yun(0, -99, 0, 0), YunLight(0, 0, 0, 0);
