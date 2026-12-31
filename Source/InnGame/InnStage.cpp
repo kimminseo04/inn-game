@@ -169,11 +169,10 @@ void AInnStage::MakeCast()
 		A.Root = NewObject<USceneComponent>(this);
 		A.Root->SetupAttachment(RootComponent);
 		A.Root->RegisterComponent();
-		const FString Folder = FString(TEXT("/Game/Inn/Cast/")) + N.Key;
-		const TArray<USkeletalMesh*> Found = LoadAll<USkeletalMesh>(Folder);
-		if (Found.IsEmpty()) { ++Missing; UE_LOG(LogTemp, Error, TEXT("INN 인물 없음 %s"), N.Key); }
-		else
+		for (int32 L = 0; L < 3; ++L)
 		{
+			const TArray<USkeletalMesh*> Found = LoadAll<USkeletalMesh>(FString::Printf(TEXT("/Game/Inn/Cast/%s/L%d"), N.Key, L));
+			if (Found.IsEmpty()) { ++Missing; UE_LOG(LogTemp, Error, TEXT("INN 인물 없음 %s L%d"), N.Key, L); break; }
 			UPoseableMeshComponent* B = NewObject<UPoseableMeshComponent>(this);
 			B->SetupAttachment(A.Root);
 			B->SetSkinnedAssetAndUpdate(Found[0]);
@@ -181,18 +180,29 @@ void AInnStage::MakeCast()
 			B->SetCastShadow(false);
 			B->SetBoundsScale(1.5f);
 			B->SetRelativeRotation(Base);
+			B->SetHiddenInGame(L > 0);
 			B->RegisterComponent();
 			for (int32 I = 0; I < B->GetNumMaterials(); ++I) A.Skins.Add(B->CreateDynamicMaterialInstance(I));
+			// 뼈 순서가 다르면 자세를 나눠 쓸 수 없다
+			const FReferenceSkeleton& Ref = Found[0]->GetRefSkeleton();
+			bool bSame = true;
+			if (L) for (int32 I = 0; I < Ref.GetNum() || I < A.Bodies[0]->GetSkinnedAsset()->GetRefSkeleton().GetNum(); ++I)
+				bSame &= Ref.IsValidIndex(I) && A.Bodies[0]->GetSkinnedAsset()->GetRefSkeleton().IsValidIndex(I) && Ref.GetBoneName(I) == A.Bodies[0]->GetSkinnedAsset()->GetRefSkeleton().GetBoneName(I);
+			if (!bSame) { ++Missing; UE_LOG(LogTemp, Error, TEXT("INN %s L%d 뼈 순서가 다름"), N.Key, L); B->DestroyComponent(); break; }
+			A.Bodies.Add(B);
+		}
+		if (A.Bodies.Num())
+		{
+			A.Body = A.Bodies[0];
 			for (const FInnWound& W : InnWounds) if (FString(W.Key) == N.Key) for (UMaterialInstanceDynamic* M : A.Skins) if (M)
 			{
 				M->SetVectorParameterValue(TEXT("W0"), FLinearColor(W.Center[0], W.Center[1], W.Center[2], static_cast<float>(W.Kind)));
 				M->SetVectorParameterValue(TEXT("W1"), FLinearColor(W.Radius[0], W.Radius[1], W.Radius[2], 0));
 				for (int32 S = 0; S < 8; ++S) M->SetVectorParameterValue(*FString::Printf(TEXT("S%d"), S), FLinearColor(W.Seg[S][0], W.Seg[S][1], W.Seg[S][2], W.Seg[S][3]));
 			}
-			A.Body = B;
 
 			// 뼈를 이름으로 잇고, 두 뼈대의 처음 자세가 정말 같은지 확인한다
-			const FReferenceSkeleton& Ref = Found[0]->GetRefSkeleton();
+			const FReferenceSkeleton& Ref = A.Body->GetSkinnedAsset()->GetRefSkeleton();
 			A.Rest = Ref.GetRefBonePose();
 			double Off = 0;
 			for (const inn::MotionData::Bone& Bone : Motions.Bones)
@@ -457,6 +467,18 @@ void AInnStage::Move(const FString& Key, FInnActor& A, const inn::Target& T, dou
 	Now.Serve = Name == "Dan" ? FMath::Sin(Game->Serving() * UE_DOUBLE_PI) : 0;
 	Now.Low = Game->Mode == inn::Difficulty::Hard;
 	A.Motion->Step(Now, Dt);
+	// 멀어지면 면이 적은 몸으로 바꾼다. 경계에서 깜박이지 않게 30cm 겹쳐 둔다
+	const double Far = FMath::Sqrt(FMath::Square(Game->PX - T.X) + FMath::Square(Game->PZ - T.Z));
+	static const double Edge[2] = {3.2, 8};
+	int32 Level = FMath::Max(0, A.Bodies.Find(A.Body));
+	while (Level < 2 && Far > Edge[Level] + .3) ++Level;
+	while (Level > 0 && Far < Edge[Level - 1]) --Level;
+	Level = FMath::Min(Level, A.Bodies.Num() - 1);
+	if (A.Bodies.IsValidIndex(Level) && A.Body != A.Bodies[Level])
+	{
+		A.Body = A.Bodies[Level];
+		for (int32 L = 0; L < A.Bodies.Num(); ++L) A.Bodies[L]->SetHiddenInGame(L != Level);
+	}
 	const inn::Point Lean = Game->Lean(Name);
 	A.Root->SetRelativeLocationAndRotation(Pos(T.X, 0, T.Z), Turn(0, A.Motion->Yaw, 0) * Turn(Lean.X, 0, Lean.Z));
 	if (A.Body->BoneSpaceTransforms.Num() != A.Rest.Num()) return;
