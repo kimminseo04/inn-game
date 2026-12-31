@@ -530,8 +530,9 @@ Point Game::ClueAt() const
 	if (I < 0 || I == Near) return {-1, -1};
 	const Target& T = Targets[I];
 	const double Dx = T.X - PX, Dy = (T.Npc() ? 1.85 : 1.2) - PY, Dz = T.Z - PZ;
-	const double X = Dx * std::cos(Yaw) - Dz * std::sin(Yaw), Flat = -Dx * std::sin(Yaw) - Dz * std::cos(Yaw);
-	const double Front = Flat * std::cos(Pitch) + Dy * std::sin(Pitch), Y = Dy * std::cos(Pitch) - Flat * std::sin(Pitch);
+	const double Side = Dx * std::cos(Yaw) - Dz * std::sin(Yaw), Flat = -Dx * std::sin(Yaw) - Dz * std::cos(Yaw);
+	const double Front = Flat * std::cos(Pitch) + Dy * std::sin(Pitch), Up = Dy * std::cos(Pitch) - Flat * std::sin(Pitch);
+	const double X = Side * std::cos(Tilt) + Up * std::sin(Tilt), Y = Up * std::cos(Tilt) - Side * std::sin(Tilt);   // 화면이 흔들릴 때도 단서 위에 있게
 	if (Front <= .035) return {-1, -1};
 	const double Half = std::tan(34 * Pi / 180), U = X / (Front * Half * ClueAspect), V = Y / (Front * Half);
 	if (std::fabs(U) > .93 || std::fabs(V) > .9) return {-1, -1};
