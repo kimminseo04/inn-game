@@ -538,13 +538,13 @@ void AInnStage::Paint(double Dt)
 		if (!T) continue;
 		Move(C.Key, C.Value, *T, Dt);
 	}
-	// 상처는 밤에만. 보통은 옅게, 어려움은 진하게
-	const float Hurt = !Game->IsNight() || Game->Mode == inn::Difficulty::Easy ? 0.f : Game->Mode == inn::Difficulty::Hard ? InnWoundHard : InnWoundNormal;
+	// 상처는 밤에만. 보통은 옅게(1), 어려움은 진하게(2)
+	const float Hurt = !Game->IsNight() || Game->Mode == inn::Difficulty::Easy ? 0.f : Game->Mode == inn::Difficulty::Hard ? 2.f : 1.f;
 	if (Hurt != SeenHurt)
 	{
 		SeenHurt = Hurt;
 		for (const FInnWound& W : InnWounds) if (const FInnActor* A = People.Find(FString(W.Key))) for (UMaterialInstanceDynamic* M : A->Skins)
-			if (M) M->SetVectorParameterValue(TEXT("W1"), FLinearColor(W.Radius[0], W.Radius[1], W.Radius[2], Hurt));
+			if (M) M->SetVectorParameterValue(TEXT("W1"), FLinearColor(W.Radius[0], W.Radius[1], W.Radius[2], Hurt > 1 ? W.Hard : Hurt > 0 ? W.Normal : 0));
 	}
 	// 눈 자리와, 밤에 윤이 들고 다니는 등불빛
 	FLinearColor Yun(0, -99, 0, 0), YunLight(0, 0, 0, 0);
