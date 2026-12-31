@@ -67,6 +67,15 @@ template <class T> TArray<T*> LoadAll(const FString& Folder)
 }
 
 // 뼈의 회전을 웹 좌표에서 가져온 모델의 좌표(x, z, y)로
+// 밤의 인물 색조 (웹판 paintActor와 같은 색과 세기). 원래 색에 곱한다
+FLinearColor Pall(const inn::Str& Key, bool bNight, inn::Difficulty Mode)
+{
+	if (Key == "Sori" || Mode == inn::Difficulty::Easy) return FLinearColor::White;
+	const bool bHard = Mode == inn::Difficulty::Hard;
+	const float K = bNight ? (bHard ? .82f : .42f) : (bHard ? .16f : 0.f);
+	const TCHAR* Code = Key == "Yeon" ? TEXT("9f888f") : Key == "Dan" ? TEXT("ad8194") : Key == "Mu" ? TEXT("a49378") : Key == "Yun" ? TEXT("927f7f") : TEXT("939799");
+	return FMath::Lerp(FLinearColor::White, FLinearColor::FromSRGBColor(FColor::FromHex(Code)), K);
+}
 FQuat BoneTurn(const inn::Quat& Q) { return FQuat(-Q.X, -Q.Z, -Q.Y, Q.W); }
 
 // 부모를 따라 올라가 구한, 모델 안에서의 뼈 자리
@@ -440,7 +449,8 @@ void AInnStage::Move(const FString& Key, FInnActor& A, const inn::Target& T, dou
 	Now.Talk = Game->Talking(Name);
 	Now.Serve = Name == "Dan" ? FMath::Sin(Game->Serving() * UE_DOUBLE_PI) : 0;
 	A.Motion->Step(Now, Dt);
-	A.Root->SetRelativeLocationAndRotation(Pos(T.X, 0, T.Z), Turn(0, A.Motion->Yaw, 0));
+	const inn::Point Lean = Game->Lean(Name);
+	A.Root->SetRelativeLocationAndRotation(Pos(T.X, 0, T.Z), Turn(0, A.Motion->Yaw, 0) * Turn(Lean.X, 0, Lean.Z));
 	if (A.Body->BoneSpaceTransforms.Num() != A.Rest.Num()) return;
 	for (int32 I = 0; I < A.Bones.Num() && I < static_cast<int32>(A.Motion->Pose.size()); ++I)
 	{
@@ -465,13 +475,22 @@ void AInnStage::Move(const FString& Key, FInnActor& A, const inn::Target& T, dou
 
 void AInnStage::Paint(double Dt)
 {
-	const FQuat Eye = Turn(0, Game->Yaw, 0) * Turn(Game->Pitch, 0, 0);
+	const FQuat Eye = Turn(0, Game->Yaw, 0) * Turn(Game->Pitch, 0, 0) * Turn(0, 0, Game->Roll());
 	Camera->SetWorldLocationAndRotation(Pos(Game->PX, Game->PY, Game->PZ), Eye);
 	FVector2D View(1600, 900);
 	if (GEngine && GEngine->GameViewport) GEngine->GameViewport->GetViewportSize(View);
+	if (View.Y > 0) Game->ClueAspect = View.X / View.Y;
 	if (View.Y > 0) Camera->SetFieldOfView(static_cast<float>(FMath::RadiansToDegrees(2 * FMath::Atan(FMath::Tan(FMath::DegreesToRadians(34.)) * View.X / View.Y))));   // 웹판은 세로 68도
 	Screen->SetVectorParameterValue(TEXT("Px"), FLinearColor(static_cast<float>(View.X), static_cast<float>(View.Y), 0.f));
-	Screen->SetScalarParameterValue(TEXT("Alarm"), Game->Alarmed() ? 1 : 0);
+	Screen->SetScalarParameterValue(TEXT("Alarm"), Game->Alarmed() ? (Game->Mode == inn::Difficulty::Easy ? .5f : 1.f) : 0.f);
+	// 난이도에 따라 밤의 밝기와 안개만 달라진다 (웹판의 비율). 보통은 그대로다
+	const int32 Hard = Game->IsNight() ? static_cast<int32>(Game->Mode) : 1;
+	static const float Bright[3] = {1.2f, 1.f, .8f}, Mist[3] = {.82f, 1.f, 1.29f};
+	if (Place)
+	{
+		Screen->SetScalarParameterValue(TEXT("Exposure"), Place->Exposure * Bright[Hard]);
+		Screen->SetScalarParameterValue(TEXT("FogDensity"), Place->FogDensity * Mist[Hard]);
+	}
 	Screen->SetScalarParameterValue(TEXT("Hide"), Game->IsHidden() && !Game->Alarmed() ? 1 : 0);
 
 	for (auto& C : People)
@@ -517,6 +536,8 @@ void AInnStage::Paint(double Dt)
 				const double Way[3] = {D.X / L, D.Y / L, D.Z / L};
 				for (int32 I = 0; I < 6; ++I) Side[I] += YunLight * static_cast<float>(FMath::Max(0., Way[I / 2] * (I % 2 ? -1 : 1)) * Near);
 			}
+			const FLinearColor Skin = Pall(T.Key, Game->IsNight(), Game->Mode);
+			for (FLinearColor& S : Side) S *= Skin;
 			for (UMaterialInstanceDynamic* M : C.Value.Skins) Shine(M, Side);
 		}
 		Place->Sample(Game->PX, 1.3, Game->PZ, Side);

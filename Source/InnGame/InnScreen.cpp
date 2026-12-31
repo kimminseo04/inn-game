@@ -97,12 +97,17 @@ void SInnScreen::Construct(const FArguments&, TSharedRef<inn::Game> InGame)
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
 		[
-			SNew(STextBlock).Text_Lambda([this] { return Focus; }).Font(Font(Sans, 16)).ColorAndOpacity(Cream).ShadowOffset(Drop).ShadowColorAndOpacity(Shade)
+			SNew(STextBlock).Text_Lambda([this] { return Focus; }).Font(Font(Sans, 16)).ColorAndOpacity_Lambda([this, Cream] { return FSlateColor(bClueNear ? Hex(TEXT("ffd994")) : Cream); }).ShadowOffset(Drop).ShadowColorAndOpacity(Shade)
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(TAttribute<FMargin>::CreateLambda([this] { return FMargin(0, 0, 0, Area().Y * .04f); }))
 		[
 			SNew(STextBlock).Font(Font(Sans, 13)).ColorAndOpacity(Cream).ShadowOffset(Drop).ShadowColorAndOpacity(Shade)
 			.Text(FText::FromString(TEXT("WASD 이동　 마우스 드래그 / 방향키 시점　 E 조사　 G 인사　 Ctrl 은신　 Shift 달리기　 J 수첩　 Esc 정지")))
+		]
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(TAttribute<FMargin>::CreateLambda([this] { return FMargin(static_cast<float>(Area().X * FMath::Max(0., Clue.X)) - 12.f, static_cast<float>(Area().Y * FMath::Max(0., Clue.Z)) - 16.f, 0, 0); }))
+		[
+			SNew(STextBlock).Text(FText::FromString(TEXT("◇"))).Font(Font(Sans, 24)).ColorAndOpacity(Hex(TEXT("f7d9a4d9"))).ShadowOffset(FVector2D(0, 0)).ShadowColorAndOpacity(Hex(TEXT("ffbd6d80")))
+			.Visibility_Lambda([this] { return Clue.X >= 0 ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 		]
 		+ SOverlay::Slot()
 		[
@@ -162,6 +167,8 @@ void SInnScreen::Refresh()
 	{
 		Status = ToText(Game->Status());
 		Focus = ToText(Game->Focus());
+		Clue = Game->ClueAt();
+		bClueNear = Game->ClueNear();
 	}
 	if (SeenPanel == Game->PanelId) return;
 	SeenPanel = Game->PanelId;

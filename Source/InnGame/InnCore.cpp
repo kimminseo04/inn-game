@@ -12,6 +12,7 @@ const double Pi = 3.14159265358979323846;
 const double DayLength = 600;   // 여관의 낮 하루 = 실제 10분
 const int PlaceCount = 6;
 const char* const Places[PlaceCount] = {"천등여관", "마지막 나루", "목소리 장터", "수몰 마을", "종루", "귀환 수문"};
+const char* const ModeNames[3] = {"쉬움", "보통", "어려움"};
 const char* const Slots[3] = {"아침", "점심", "저녁"};
 
 double Clamp(double V, double Lo, double Hi) { return V < Lo ? Lo : V > Hi ? Hi : V; }
@@ -78,18 +79,76 @@ void Game::Reset()
 
 void Game::Boot()
 {
+	Mode = Difficulty::Normal;
+	Tilt = HintTime = 0;
+	HintsLeft = 3;
+	Disk.LoadEffects(Horror);
 	Reset();
 	Build();
+	TitlePanel();
+}
+
+void Game::TitlePanel()
+{
 	SaveData D;
 	const bool bSaved = Disk.Load(D) && D.Valid();
 	const Str Msg = Str("눈을 뜨자 낯선 당번패가 손에 쥐어져 있었다.\n접수대에서 누군가 나를 부른다.\n\nWASD 이동　드래그 시점　E 조사　J 수첩")
-		+ (bSaved ? Str("\n\n저장된 기록　") + Places[D.Level] + (D.Night ? " · 밤" : " · 낮") : Str());
+		+ (bSaved ? Str("\n\n저장된 기록　") + Places[D.Level] + (D.Night ? " · 밤" : " · 낮") + " · " + ModeNames[D.Diff] : Str());
 	if (bSaved)
 		Panel("천등여관", Msg, {
 			{"이어하기", [this, D] { Booted = true; Restore(D); Panel(Places[Level], "수첩을 펼치자 기억이 이어진다."); }},
-			{"새로 시작", [this] { Booted = true; ClearSave(); Save(); }}});
+			{"새로 시작", [this] { ChooseDifficulty(); }}});
 	else
-		Panel("천등여관", Msg, {{"눈을 뜬다", [this] { Booted = true; Save(); }}});
+		Panel("천등여관", Msg, {{"눈을 뜬다", [this] { ChooseDifficulty(); }}});
+}
+
+void Game::ChooseDifficulty()
+{
+	Panel("난이도 선택", "쉬움: 여유로운 추리 · 등불 5개\n보통: 긴장감 있는 추리와 공포 · 등불 3개\n어려움: 강한 공포와 생존 · 등불 2개", {
+		{"쉬움", [this] { StartNew(Difficulty::Easy); }},
+		{"보통", [this] { StartNew(Difficulty::Normal); }},
+		{"어려움", [this]
+		{
+			Panel("공포 연출 안내", "어려움에는 강한 심리적 공포, 기괴한 외형, 긴박한 추격과 유혈을 연상시키는 표현이 포함될 수 있습니다. 공포 효과음, 갑작스러운 연출, 화면 흔들림은 정지 메뉴에서 끌 수 있습니다.",
+				{{"어려움으로 시작", [this] { StartNew(Difficulty::Hard); }}, {"뒤로", [this] { ChooseDifficulty(); }}});
+		}},
+		{"뒤로", [this] { TitlePanel(); }}});
+}
+
+void Game::PauseMenu()
+{
+	std::vector<Choice> List = {
+		{"계속", [this] { Close(); }},
+		{"처음부터", [this]
+		{
+			Panel("새로 시작", "현재 저장된 기록을 지우고 새 게임을 시작할까요?",
+				{{"새로 시작", [this] { ClearSave(); Boot(); }}, {"취소", [this] { PauseMenu(); }}});
+		}}};
+	if (Mode != Difficulty::Easy) List.push_back({"난이도 낮추기", [this] { DowngradeMenu(); }});
+	List.push_back({"공포 연출 설정", [this] { EffectMenu(); }});
+	Panel("잠시 멈춤", Str("난이도 · ") + ModeNames[static_cast<int>(Mode)], std::move(List));
+}
+
+void Game::DowngradeMenu()
+{
+	std::vector<Choice> List;
+	for (int I = 0; I < static_cast<int>(Mode); I++)
+		List.push_back({ModeNames[I], [this, I] { SetDifficulty(static_cast<Difficulty>(I)); PauseMenu(); }});
+	List.push_back({"뒤로", [this] { PauseMenu(); }});
+	Panel("난이도 낮추기", "수첩과 현재 진행을 유지합니다. 이전에 소모한 등불은 복구되지 않으며 낮은 난이도의 추가 등불만 지급됩니다.", std::move(List));
+}
+
+void Game::EffectMenu()
+{
+	std::vector<Choice> List;
+	const std::pair<const char*, bool Effects::*> Rows[3] = {{"공포 효과음", &Effects::Sfx}, {"갑작스러운 연출", &Effects::Sudden}, {"화면 흔들림", &Effects::Shake}};
+	for (const auto& R : Rows)
+	{
+		bool Effects::* Field = R.second;
+		List.push_back({Str(R.first) + (Horror.*Field ? " 켜짐" : " 꺼짐"), [this, Field] { Horror.*Field = !(Horror.*Field); Disk.SaveEffects(Horror); EffectMenu(); }});
+	}
+	List.push_back({"뒤로", [this] { PauseMenu(); }});
+	Panel("공포 연출 설정", "선택한 난이도에서 허용되는 연출만 표시합니다. 필수 대사와 추리 단서는 그대로 유지됩니다.", std::move(List));
 }
 
 // ───────── 소리
@@ -98,6 +157,7 @@ void Game::Sound(double Freq, double Seconds) { Tones.push_back({Freq, .09, Seco
 
 void Game::SoundAt(double X, double Z, double Freq, double Volume, double Seconds)
 {
+	if (!Horror.Sfx) return;
 	const double D = Dist(X, Z);
 	const double Pan = Clamp(((X - PX) * std::cos(Yaw) - (Z - PZ) * std::sin(Yaw)) / (D > 0 ? D : 1), -1, 1);
 	Tones.push_back({Freq, Volume / (1 + .15 * D * D), Seconds, Pan, Freq * .56});
@@ -137,7 +197,7 @@ SaveData Game::Snapshot() const
 	SaveData D;
 	D.Level = Level; D.Night = Night; D.Notes = Notes;
 	D.Tea = Tea == 2 ? 1 : Tea;
-	D.Oil = Oil; D.Unlocked = Unlocked; D.Diff = static_cast<int>(Mode);
+	D.Oil = Oil; D.Unlocked = Unlocked; D.Diff = static_cast<int>(Mode); D.Hint = HintsLeft;
 	D.Exposed = !Level && Exposed > 0 ? std::ceil(Exposed) : 0;
 	return D;
 }
@@ -154,8 +214,9 @@ void Game::ClearSave() { Disk.Clear(); }
 void Game::StartNew(Difficulty D)
 {
 	Mode = D;
-	Reset();
-	Build();
+	HintsLeft = 3;
+	HintTime = 0;
+	Oil = SeenOil = Rules().Oil;
 	Booted = true;
 	ClearSave();
 	Save();
@@ -165,8 +226,7 @@ bool Game::SetDifficulty(Difficulty D)
 {
 	if (static_cast<int>(D) >= static_cast<int>(Mode)) return false;   // 올리기와 같은 값은 거절
 	const int Gain = ProfileOf(D).Oil - Rules().Oil;                    // 새 최대치 - 옛 최대치
-	Oil = std::max(0, Oil + Gain);                                       // 이미 쓴 등불은 되살리지 않는다
-	SeenOil = std::max(0, SeenOil + Gain);                               // 늘어난 등불이 오답 노출로 읽히지 않게 함께 맞춘다
+	Oil = SeenOil = std::max(1, std::min(ProfileOf(D).Oil, Oil + Gain)); // 이미 쓴 등불은 되살리지 않는다. 늘어난 등불이 오답 노출로 읽히지도 않는다
 	Mode = D;
 	Exposed = std::min(Exposed, Rules().Exposure);
 	Save();
@@ -176,6 +236,8 @@ bool Game::SetDifficulty(Difficulty D)
 void Game::Restore(const SaveData& D)
 {
 	Mode = static_cast<Difficulty>(D.Diff);
+	HintsLeft = std::max(0, std::min(3, D.Hint));
+	HintTime = 0;
 	Level = D.Level; Night = D.Night; Notes = D.Notes;
 	Tea = D.Tea; Oil = SeenOil = D.Oil; Unlocked = D.Unlocked;
 	ServeTime = 0;
@@ -202,6 +264,16 @@ Str Game::Take(const Str& Id, const Str& Msg) { SetNote(Id, Msg); return Msg; }
 
 void Game::Quiz(const Str& Id, const Str& Question, const std::vector<Str>& Options, int Correct, std::function<void()> Success)
 {
+	ShowQuiz(Id, Question, Options, Correct, Success, 0);
+}
+
+void Game::ShowQuiz(const Str& Id, const Str& Question, const std::vector<Str>& Options, int Correct, const std::function<void()>& Success, int Hint)
+{
+	static const char* const Hints[3][2] = {
+		{"수첩의 해표 두 조각을 확인하자.", "단에게 들은 증언과 봉인병에 남은 기록에서 공통되는 단서를 찾아보자."},
+		{"두 찻잔, 봉인지, 증언을 차례로 비교해 보자.", "각 단서가 어떤 종이 울린 시점의 상태를 보여 주는지 생각해 보자."},
+		{"장부에 적힌 운송 기록을 다시 읽어 보자.", "장부의 인도처와 골목패에 쓰인 글자를 비교해 보자."}};
+	const int Row = Id != "칠 호실" ? 2 : Question.rfind("해표", 0) == 0 ? 0 : 1;
 	std::vector<Choice> List;
 	for (int I = 0; I < static_cast<int>(Options.size()); I++)
 		List.push_back({Options[I], [this, I, Correct, Success]
@@ -210,8 +282,11 @@ void Game::Quiz(const Str& Id, const Str& Question, const std::vector<Str>& Opti
 			Oil = std::max(0, Oil - 1);
 			Panel("…", "대답이 없다. 등잔의 심지가 짧아졌다.");
 		}});
+	const bool bFree = Mode == Difficulty::Easy;
+	if (Hint < 2 && (bFree || HintsLeft > 0))
+		List.push_back({Str(Hint ? "힌트 한 단계 더" : "수첩 힌트") + (bFree ? Str() : " · 남은 " + std::to_string(HintsLeft)), [=, this_ = this] { if (!bFree) { this_->HintsLeft--; this_->Save(); } this_->ShowQuiz(Id, Question, Options, Correct, Success, Hint + 1); }});
 	List.push_back({"물러서기", [this] { Close(); }});
-	Panel(Id, Question, std::move(List));
+	Panel(Id, Question + (Hint ? "\n\n힌트 " + std::to_string(Hint) + " · " + Hints[Row][Hint - 1] : Str()), std::move(List));
 }
 
 void Game::Act(const Str& Id)
@@ -372,7 +447,7 @@ void Game::Rhythm(const Str& Pattern)
 	}
 	Str Beats;
 	for (char C : Pattern) Beats += C == 'S' ? "톡  " : "토옥  ";
-	Panel("말 없는 아이", Beats.empty() ? Str("손바닥을 내민다.") : Beats, {
+	Panel("말 없는 아이", (Beats.empty() ? Str("손바닥을 내민다.") : Beats) + (Mode == Difficulty::Easy ? "\n수첩에서 기둥의 흠집을 다시 확인해 보자." : ""), {
 		{"짧게", [this, Pattern] { Sound(750, .13); Rhythm(Pattern + "S"); }},
 		{"길게", [this, Pattern] { Sound(480); Rhythm(Pattern + "L"); }},
 		{"그만", [this] { Close(); }}});
@@ -398,6 +473,70 @@ Str Game::Objective() const
 	if (Level == 3) return !Has("기둥의 흠집") ? "기둥에 남은 흠집을 살펴보자." : Night ? "불빛을 따라 종루로 가자." : "조수종을 울려 보자.";
 	if (Level == 4) return Has("손장단") ? "소리와 수문으로 가자." : "기둥에서 떠올린 장단을 소리에게 들려주자.";
 	return !Has("소리") ? "소리와 함께 수문을 살펴보자." : !Has("서쪽 손잡이") ? "서쪽 손잡이를 당기자." : "귀환선에서 소리의 손을 잡자.";
+}
+
+// ───────── 쉬움의 단서 강조, 밤의 몸 기울기
+
+Str Game::EasyTarget() const
+{
+	auto Has = [this](const char* K) { return HasNote(K); };
+	if (!Level)
+	{
+		if (Night) return Has("물독") ? "주방 물길" : "물독";
+		if (!Has("연")) return "연";
+		if (!Tea) return "무";
+		if (Tea == 1) return "찻상";
+		if (Tea == 2) return "단";
+		if (!Unlocked) return "연";
+		for (const char* K : {"두 찻잔", "봉인병", "봉인지"}) if (!Has(K)) return K;
+		return "칠 호실";
+	}
+	if (Level == 1) return !Has("깨진 병") ? "깨진 병" : !Has("매표소") ? "매표소" : "수레길";
+	if (Level == 2) return Has("거래 장부") ? "골목패" : "거래 장부";
+	if (Level == 3) return !Has("기둥의 흠집") ? "기둥의 흠집" : Night ? "종루" : "조수종";
+	if (Level == 4) return Has("손장단") ? "수문" : "소리";
+	return !Has("소리") ? "소리" : !Has("서쪽 손잡이") ? "서쪽 손잡이" : "귀환선";
+}
+
+void Game::UseHint()
+{
+	HintsLeft--;
+	HintTime = 45;
+	Save();
+	Panel("힌트", "◇ 표시가 다음에 살펴볼 곳을 45초 동안 가리킨다.\n\n살펴볼 것　" + EasyTarget() + "\n\n남은 힌트 " + std::to_string(HintsLeft));
+}
+
+int Game::ClueIndex() const
+{
+	const bool bHinted = HintTime > 0;
+	if ((Mode != Difficulty::Easy && !bHinted) || !Hidden.empty()) return -1;
+	const Str Id = EasyTarget();
+	for (int I = 0; I < static_cast<int>(Targets.size()); I++)
+		if (Targets[I].Id == Id) return !bHinted && (Dist(Targets[I].X, Targets[I].Z) > 5.5 || !Visible(Targets[I].X, Targets[I].Z, Targets[I].Npc() ? .1 : .72)) ? -1 : I;
+	return -1;
+}
+
+bool Game::ClueNear() const { return Near >= 0 && ClueIndex() == Near; }
+
+Point Game::ClueAt() const
+{
+	const int I = ClueIndex();
+	if (I < 0 || I == Near) return {-1, -1};
+	const Target& T = Targets[I];
+	const double Dx = T.X - PX, Dy = (T.Npc() ? 1.85 : 1.2) - PY, Dz = T.Z - PZ;
+	const double X = Dx * std::cos(Yaw) - Dz * std::sin(Yaw), Flat = -Dx * std::sin(Yaw) - Dz * std::cos(Yaw);
+	const double Front = Flat * std::cos(Pitch) + Dy * std::sin(Pitch), Y = Dy * std::cos(Pitch) - Flat * std::sin(Pitch);
+	if (Front <= .035) return {-1, -1};
+	const double Half = std::tan(34 * Pi / 180), U = X / (Front * Half * ClueAspect), V = Y / (Front * Half);
+	if (std::fabs(U) > .93 || std::fabs(V) > .9) return {-1, -1};
+	return {U * .5 + .5, .5 - V * .5};
+}
+
+Point Game::Lean(const Str& Key) const
+{
+	if (!Night || Key == "Sori" || Mode == Difficulty::Easy) return {};
+	const bool bHard = Mode == Difficulty::Hard, bChase = Alarm > 0 && Guard >= 0 && Targets[Guard].Key == Key;
+	return {bHard && bChase ? -.085 : 0, (bHard ? .045 : .014) * std::sin(StyleOf(Key).Phase + Clock * (bChase ? 2.2 : .8))};
 }
 
 // ───────── 길찾기
@@ -491,7 +630,7 @@ bool Game::Patrol(Target& G, double Dt, bool Moving, bool Crouch, bool Run)
 	const Profile& Rule = Rules();
 	const double Reach = Rule.Sense;
 	const bool Sense = Hidden.empty() && Grace <= 0 && Los
-		&& ((D < (Crouch ? 3 : 6.4) * Reach && (Facing > D * .47 || D < 1.1 * Reach)) || (Moving && D < (Run ? 6 : Crouch ? .5 : 2.25) * Reach));
+		&& ((D < (Crouch ? 3 : 6.4) * Reach && (Facing > D * .47 || D < 1.1)) || (Moving && D < (Run ? 6 : Crouch ? .5 : 2.25) * Reach));
 	if (Sense) { G.HasLast = true; G.Last = {PX, PZ}; Chase = Rule.LastSight; }
 	else Chase = !Hidden.empty() ? 0 : std::max(0., Chase - Dt);
 	if (Chase <= 0)
@@ -503,7 +642,8 @@ bool Game::Patrol(Target& G, double Dt, bool Moving, bool Crouch, bool Run)
 	if (Alarm != Now)
 	{
 		Alarm = Now;
-		if (Alarm > 0) Sound(147, .88);
+		if (Alarm > 0 && Horror.Sfx) Sound(147, .88);
+		if (Alarm > 0 && Horror.Sfx && Horror.Sudden && Mode == Difficulty::Hard) Sound(82, .44);
 		G.HasNext = false;
 	}
 	const Point Dest = G.HasLast ? G.Last : Point{0, Dir * 6.6};
@@ -667,15 +807,17 @@ void Game::Routine(Target& T, double Dt)
 void Game::Atmosphere(double Dt)
 {
 	if (!Night || Level) return;
+	const bool bEasy = Mode == Difficulty::Easy, bHard = Mode == Difficulty::Hard;
 	if ((Beat -= Dt) <= 0)
 	{
-		Beat = Alarm > 0 ? .29 : .58;
-		SoundAt(Targets[Guard].X, Targets[Guard].Z, Alarm > 0 ? 105 : 82, .32, .22);
+		Beat = Alarm > 0 ? (bEasy ? .42 : bHard ? .23 : .29) : .58;
+		SoundAt(Targets[Guard].X, Targets[Guard].Z, Alarm > 0 ? 105 : 82, .32 * (bEasy ? .55 : bHard ? 1.25 : 1), .22);
 	}
 	if ((Drop -= Dt) <= 0)
 	{
 		Drop = 1.08 + Random() * 1.9;
-		SoundAt(-6, -7, 850, .18, .45);
+		SoundAt(-6, -7, 850, .18 * (bEasy ? .45 : 1), .45);
+		if (bHard && Horror.Sudden) SoundAt(5, -6, 54, .15, .75);
 	}
 	GlowCandela = (Alarm > 0 ? 12 : 6.5) + std::sin(Clock * 8) * .5 + std::cos(Clock * 13) * .29;
 }
@@ -753,9 +895,11 @@ void Game::Update(double Dt)
 	}
 	const double T10 = Dt * 10;
 	PY = (1 - T10) * PY + T10 * (!Hidden.empty() ? .65 : Crouch ? .94 : 1.55);
+	Tilt = Night && Alarm > 0 && Horror.Shake && Mode != Difficulty::Easy ? std::sin(Clock * 9) * (Mode == Difficulty::Hard ? .012 : .003) : 0;
 	if (WaterPart >= 0) Parts[WaterPart].Y += std::sin(Clock * 2) * .0004 * Dt * 60;
 	if (GatePart >= 0 && HasNote("서쪽 손잡이")) Parts[GatePart].Y = std::min(4., Parts[GatePart].Y + Dt * 2);
 	Exposure(Dt);
+	HintTime = std::max(0., HintTime - Dt);
 	if (!Level && (Night || Exposed > 0) && Patrol(Targets[Guard], Dt, Moving, Crouch, Run))
 	{
 		Target& G = Targets[Guard];
@@ -869,14 +1013,17 @@ void Game::KeyDown(const Str& Code)
 	{
 		Str All;
 		for (const auto& N : Notes) All += (All.empty() ? "" : "\n\n") + N.first + "　" + N.second;
-		Panel("당번 수첩", "다음 할 일　" + Objective() + "\n\n" + (All.empty() ? Str("아직 아무것도 적혀 있지 않다.") : All));
+		std::vector<Choice> List = {{"계속", [this] { Close(); }}};
+		if (Mode != Difficulty::Easy && !Ending)
+			List.push_back(HintsLeft ? Choice{"힌트 쓰기 · 남은 " + std::to_string(HintsLeft), [this] { UseHint(); }} : Choice{"힌트 없음", [this] { Close(); }});
+		Panel("당번 수첩", "다음 할 일　" + Objective() + "\n\n" + (All.empty() ? Str("아직 아무것도 적혀 있지 않다.") : All), std::move(List));
 	}
-	if (Code == "Escape") Panel("잠시 멈춤", "", {{"계속", [this] { Close(); }}, {"처음부터", [this] { ClearSave(); Boot(); }}});
+	if (Code == "Escape") PauseMenu();
 }
 
 void Game::KeyUp(const Str& Code) { Keys[Code] = false; }
 
-void Game::Blur() { if (!bPanel) Panel("잠시 멈춤", ""); }
+void Game::Blur() { if (!bPanel) PauseMenu(); }
 
 void Game::PointerMove(double Dx, double Dy)
 {

@@ -10,6 +10,9 @@ struct Mem : Store
 	bool Load(SaveData& O) override { if (Has) O = D; return Has; }
 	void Save(const SaveData& I) override { Has = true; D = I; }
 	void Clear() override { Has = false; }
+	Effects Fx;
+	void LoadEffects(Effects& O) override { O = Fx; }
+	void SaveEffects(const Effects& I) override { Fx = I; }
 };
 static Str Q(const Str& S) { Str O = "\""; for (char C : S) { if (C == '\n') O += "\\n"; else { if (C == '"' || C == '\\') O += '\\'; O += C; } } return O + "\""; }
 static Str N(double V) { char B[40]; std::snprintf(B, sizeof B, "%.17g", V); return B; }
@@ -22,11 +25,11 @@ int main()
 	std::getline(std::cin, Line);
 	{
 		std::istringstream I(Line); std::vector<Str> F; Str K; while (std::getline(I, K, '\t')) F.push_back(K);
-		if (F.size() > 6)
+		if (F.size() > 8)
 		{
 			Disk.Has = true; SaveData& D = Disk.D;
-			D.Level = std::stoi(F[1]); D.Night = F[2] == "1"; D.Tea = std::stoi(F[3]); D.Oil = std::stoi(F[4]); D.Unlocked = F[5] == "1"; D.Exposed = std::stod(F[6]);
-			for (size_t J = 7; J < F.size(); J++) D.Notes.push_back({F[J], F[J]});
+			D.Level = std::stoi(F[1]); D.Night = F[2] == "1"; D.Tea = std::stoi(F[3]); D.Oil = std::stoi(F[4]); D.Unlocked = F[5] == "1"; D.Exposed = std::stod(F[6]); D.Diff = std::stoi(F[7]); D.Hint = std::stoi(F[8]);
+			for (size_t J = 9; J < F.size(); J++) D.Notes.push_back({F[J], F[J]});
 		}
 	}
 	Game G(Disk);
@@ -70,9 +73,11 @@ int main()
 		S += "},\"water\":" + (G.WaterPart < 0 ? Str("null") : N(G.Parts[G.WaterPart].Y)) + ",\"gate\":" + (G.GatePart < 0 ? Str("null") : N(G.Parts[G.GatePart].Y)) + ",\"glow\":" + N(G.GlowCandela);
 		S += ",\"cup\":[" + N(G.CupVisible) + "," + N(G.CupHeld) + "," + A({G.Cup[0], G.Cup[1], G.Cup[2]}) + "," + N(G.CupPitch) + "," + A({G.Carry[0], G.Carry[1], G.Carry[2]}) + ",[";
 		F = true; for (auto& P : G.Steam) { S += (F ? "" : ",") + A({P.X, P.Y, P.Z, P.Opacity, P.Scale}); F = false; }
-		S += "]],\"tones\":["; F = true; for (auto& T : G.Tones) { S += (F ? "" : ",") + A({T.Freq, T.Volume, T.Seconds, T.Pan, T.EndFreq}); F = false; }
+		S += "]],\"roll\":" + N(G.Roll()) + ",\"clue\":" + A({G.ClueAt().X, G.ClueAt().Z}) + ",\"lean\":{"; F = true;
+		for (auto& T : G.Targets) if (T.Npc()) { const Point L = G.Lean(T.Key); S += (F ? "" : ",") + Q(T.Key) + ":" + A({L.X, L.Z}); F = false; }
+		S += "},\"tones\":["; F = true; for (auto& T : G.Tones) { S += (F ? "" : ",") + A({T.Freq, T.Volume, T.Seconds, T.Pan, T.EndFreq}); F = false; }
 		G.Tones.clear();
-		S += "],\"save\":" + (Disk.Has ? "{\"level\":" + N(Disk.D.Level) + ",\"night\":" + N(Disk.D.Night) + ",\"tea\":" + N(Disk.D.Tea) + ",\"oil\":" + N(Disk.D.Oil) + ",\"unlocked\":" + N(Disk.D.Unlocked) + ",\"exp\":" + N(Disk.D.Exposed) + ",\"notes\":" + Notes(Disk.D) + "}" : Str("null")) + "}";
+		S += "],\"save\":" + (Disk.Has ? "{\"level\":" + N(Disk.D.Level) + ",\"night\":" + N(Disk.D.Night) + ",\"tea\":" + N(Disk.D.Tea) + ",\"oil\":" + N(Disk.D.Oil) + ",\"unlocked\":" + N(Disk.D.Unlocked) + ",\"hint\":" + N(Disk.D.Hint) + ",\"difficulty\":" + N(Disk.D.Diff) + ",\"exp\":" + N(Disk.D.Exposed) + ",\"notes\":" + Notes(Disk.D) + "}" : Str("null")) + "}";
 		std::cout << S << "\n";
 	}
 }

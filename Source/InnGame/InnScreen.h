@@ -31,6 +31,8 @@ private:
 	TSharedPtr<const FCompositeFont> Serif, Sans;
 	TSharedPtr<SHorizontalBox> Row;
 	FText Status, Focus, Title, Body;
+	inn::Point Clue{-1, -1};   // 쉬움에서 가까운 단서 표시 자리
+	bool bClueNear = false;
 	int32 SeenPanel = -1;
 	FButtonStyle ButtonStyle;
 	FDelegateHandle ActiveHandle;

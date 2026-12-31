@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const web = path.join(root, 'reboot/play-web')
 export const THREE = await import(path.join(web, 'vendor/three/build/three.module.js'))
-const html = fs.readFileSync(path.join(web, 'index.html'), 'utf8')
+// INN_WEB: 아직 합치지 않은 웹판(PR)의 index.html과 비교할 때
+const html = fs.readFileSync(process.env.INN_WEB || path.join(web, 'index.html'), 'utf8')
 let code = html.match(/<script type=module>([\s\S]*)$/)[1].replace(/<\/script>[\s\S]*$/, '').replace(/^import .*$/gm, '')
 const swap = (a, b) => { if (!code.includes(a)) throw Error('웹판에서 못 찾음: ' + a); code = code.replace(a, () => b) }
 swap('\n consolidate()\n}', '\n __world(world)\n consolidate()\n}')
@@ -23,7 +24,8 @@ code += `
   anim:Object.fromEntries(Object.entries(mix).filter(([k])=>targets.some(t=>t.key===k)).map(([k,m])=>[k,m.time])),
   water:water?water.position.y:null,gate:gate?gate.position.y:null,glow:night&&!level&&guard?guard.group.children.find(o=>o.isPointLight).intensity:null,
   cup:[cup.visible,cup.parent===carry,cup.visible?cup.position.toArray():0,cup.rotation.x,carry.position.toArray(),steam.map(p=>[...p.position.toArray(),p.material.opacity,p.scale.x])]}),
- ids:()=>targets.map(t=>t.id),npc:k=>targets.find(t=>t.key===k)}`
+ clue:()=>{const e=$('#clueGlow');return e.hidden?[-1,-1]:[parseFloat(e.style.left)/100,parseFloat(e.style.top)/100]},roll:()=>cam.rotation.z,lean:()=>Object.fromEntries(targets.filter(t=>actors[t.key]).map(t=>[t.key,[actors[t.key].rotation.x,actors[t.key].rotation.z]])),
+ busy:()=>serveTime>0,ids:()=>targets.map(t=>t.id),npc:k=>targets.find(t=>t.key===k)}`
 
 const element = () => {
   const e = { hidden: false, textContent: '', style: {}, children: [], replaceChildren() { this.children = [] }, append(b) { this.children.push(b) }, click() { this.onclick() } }

@@ -14,6 +14,7 @@ bool FInnDisk::Load(inn::SaveData& Out)
 	Out.Unlocked = S->bUnlocked;
 	Out.Exposed = S->Exposed;
 	Out.Diff = S->Diff;
+	Out.Hint = S->Hint;
 	return Out.Valid();
 }
 
@@ -21,7 +22,7 @@ void FInnDisk::Save(const inn::SaveData& D)
 {
 	// 창을 여닫을 때마다 불리므로 바뀐 것이 있을 때만 쓴다
 	if (bHasLast && D.Level == Last.Level && D.Night == Last.Night && D.Notes == Last.Notes && D.Tea == Last.Tea && D.Oil == Last.Oil
-		&& D.Unlocked == Last.Unlocked && D.Exposed == Last.Exposed && D.Diff == Last.Diff) return;
+		&& D.Unlocked == Last.Unlocked && D.Exposed == Last.Exposed && D.Diff == Last.Diff && D.Hint == Last.Hint) return;
 	UInnSave* S = NewObject<UInnSave>();
 	S->Level = D.Level;
 	S->bNight = D.Night;
@@ -35,6 +36,7 @@ void FInnDisk::Save(const inn::SaveData& D)
 	S->bUnlocked = D.Unlocked;
 	S->Exposed = D.Exposed;
 	S->Diff = D.Diff;
+	S->Hint = D.Hint;
 	bHasLast = UGameplayStatics::SaveGameToSlot(S, Slot, 0);
 	Last = D;
 	if (!bHasLast) UE_LOG(LogTemp, Error, TEXT("INN 저장 실패"));
@@ -44,4 +46,20 @@ void FInnDisk::Clear()
 {
 	bHasLast = false;
 	if (UGameplayStatics::DoesSaveGameExist(Slot, 0)) UGameplayStatics::DeleteGameInSlot(Slot, 0);
+}
+
+void FInnDisk::LoadEffects(inn::Effects& Out)
+{
+	const FString Name = Slot + TEXT("Effects");
+	if (!UGameplayStatics::DoesSaveGameExist(Name, 0)) return;
+	if (const UInnEffects* S = Cast<UInnEffects>(UGameplayStatics::LoadGameFromSlot(Name, 0))) Out = {S->bSfx, S->bSudden, S->bShake};
+}
+
+void FInnDisk::SaveEffects(const inn::Effects& D)
+{
+	UInnEffects* S = NewObject<UInnEffects>();
+	S->bSfx = D.Sfx;
+	S->bSudden = D.Sudden;
+	S->bShake = D.Shake;
+	if (!UGameplayStatics::SaveGameToSlot(S, Slot + TEXT("Effects"), 0)) UE_LOG(LogTemp, Error, TEXT("INN 연출 설정 저장 실패"));
 }
