@@ -5,19 +5,23 @@
 const normalStrength={Yeon:.65,Yun:.60,Mu:.70,Dan:.55};
 export const woundStrength=(key,night,mode)=>key==='Sori'||!night||mode==='easy'?0:mode==='hard'?1:mode==='normal'?(normalStrength[key]??.42):0;
 export const placements={
- Dan:{part:'Wardrobe',materials:['91607bc','532442c','4d283fc'],label:'frayed/stained lower hem',center:[.09,.36,.105],radius:[.085,.125,.14],axis:'xy',kind:'cloth',paths:[[[.036,.28],[.067,.34],[.058,.39],[.09,.46]],[[.107,.27],[.095,.35],[.13,.40]],[[.15,.29],[.137,.36],[.159,.41]]]},
+ Dan:{part:'Wardrobe',materials:['91607bc','532442c','4d283fc'],label:'frayed/stained lower hem',look:{blood:'#260404',stain:'#2b1220',width:3.2,scale:1.4,stainAmount:.9},center:[.09,.36,.105],radius:[.085,.125,.14],axis:'xy',kind:'cloth',paths:[[[.036,.28],[.067,.34],[.058,.39],[.09,.46]],[[.107,.27],[.095,.35],[.13,.40]],[[.15,.29],[.137,.36],[.159,.41]]]},
  Yun:{part:'Mask',materials:['102632g'],label:'fractured forehead and dried blood',center:[-.024,1.816,.105],radius:[.068,.066,.049],axis:'xy',kind:'crack',paths:[[[.011,1.855],[-.007,1.836],[-.004,1.82],[-.034,1.804],[-.048,1.783]],[[-.004,1.82],[.022,1.808],[.033,1.789]],[[-.007,1.836],[-.033,1.842],[-.046,1.853]]]},
- Yeon:{part:'Mask',materials:['f9eacd'],label:'asymmetric cheek abrasion',center:[.057,1.550,.098],radius:[.041,.052,.044],axis:'xy',kind:'skin',paths:[[[.038,1.58],[.053,1.567],[.063,1.547],[.079,1.538]],[[.046,1.59],[.062,1.575],[.071,1.557]],[[.054,1.546],[.061,1.537],[.078,1.529]]]},
- Mu:{part:'Wardrobe',materials:['af4934s'],label:'hand abrasion',center:[.39,.729,0],radius:[.047,.071,.07],axis:'xy',kind:'skin',paths:[[[.363,.759],[.382,.741],[.398,.714]],[[.38,.77],[.399,.749],[.411,.731]],[[.36,.724],[.382,.711]]]},
+ Yeon:{part:'Mask',materials:['f9eacd'],label:'asymmetric cheek abrasion',look:{blood:'#4a0505',stain:'#592121',width:2.4,scale:1.2,stainAmount:.85},center:[.057,1.550,.098],radius:[.041,.052,.044],axis:'xy',kind:'skin',paths:[[[.038,1.58],[.053,1.567],[.063,1.547],[.079,1.538]],[[.046,1.59],[.062,1.575],[.071,1.557]],[[.054,1.546],[.061,1.537],[.078,1.529]]]},
+ Mu:{part:'Wardrobe',materials:['af4934s'],label:'hand abrasion',look:{blood:'#2b0606',stain:'#3b1111',width:2.6,scale:1.3,stainAmount:.9},center:[.39,.729,0],radius:[.047,.071,.07],axis:'xy',kind:'skin',paths:[[[.363,.759],[.382,.741],[.398,.714]],[[.38,.77],[.399,.749],[.411,.731]],[[.36,.724],[.382,.711]]]},
  Guest:{part:'Mask',materials:['f6e7cc'],label:'chipped lower cheek and seepage',center:[-.048,1.476,.093],radius:[.037,.055,.038],axis:'xy',kind:'crack',paths:[[[-.049,1.52],[-.032,1.495],[-.057,1.48],[-.041,1.452],[-.044,1.438]],[[-.057,1.48],[-.077,1.467]],[[-.041,1.452],[-.025,1.443]]]}
 };
 const f=n=>Number(n).toFixed(5);
 const v=(a)=>'vec'+a.length+'('+a.map(f).join(',')+')';
 const state=new WeakMap();
+// look(Gemini #43 재조정, 언리얼 wound.hlsl과 같은 식): 색은 sRGB hex, width는 mm. look이 없으면(윤·손님) 원래 식 그대로
+const lin=h=>{const n=parseInt(h.slice(1),16);return [16,8,0].map(b=>{const c=(n>>b&255)/255;return c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4)})};
+function scaled(p){const k=p.look.scale,c=p.center;return {...p,radius:p.radius.map(r=>r*k),paths:p.paths.map(path=>path.map(([x,y])=>[c[0]+(x-c[0])*k,c[1]+(y-c[1])*k]))}}
 function artGLSL(p){
+ if(p.look)p=scaled(p);
  const segments=p.paths.flatMap(path=>path.slice(1).map((q,i)=>'d=min(d,innSeg(q,'+v(path[i])+','+v(q)+'));')).join('\n');
  const isCloth=p.kind==='cloth',isCrack=p.kind==='crack';
- const w=isCloth?.0026:isCrack?.00165:.0019;
+ const w=p.look?p.look.width/1000:isCloth?.0026:isCrack?.00165:.0019;
  return `
 varying vec3 vInnRest;
 uniform float uInnWound;
@@ -37,12 +41,16 @@ vec3 innArt(vec3 base){
  float core=(1.0-smoothstep(${f(w*.5)},${f(w)}+aa,d))*region;
  float edge=(1.0-smoothstep(${f(w*1.5)},${f(w*4.4)}+aa,d))*region;
  float stain=region*clamp((coarse-.29)*1.4,0.0,1.0)*(.55+.45*fine);
- vec3 blood=mix(vec3(.045,.004,.004),vec3(.23,.025,.012),fine);
+ ${p.look?`vec3 blood=${v(lin(p.look.blood))}*(.7+.6*fine);
+ vec3 result=mix(base,${v(lin(p.look.stain))},region*${f(p.look.stainAmount)}*smoothstep(.2,.55,coarse));
+ result=mix(result,blood,edge*.74);
+ result=mix(result,blood,core);
+ return mix(base,result,uInnWound*(2.0-uInnWound));`:`vec3 blood=mix(vec3(.045,.004,.004),vec3(.23,.025,.012),fine);
  vec3 bruise=${isCloth?'vec3(.055,.021,.015)':isCrack?'vec3(.12,.028,.015)':'vec3(.24,.045,.052)'};
  vec3 result=mix(base,bruise,stain*(.6+.25*uInnWound));
  result=mix(result,blood,edge*.74);
  ${isCloth?'result=mix(result,vec3(.12,.048,.033),core*(.42+.42*fine));':isCrack?'result=mix(result,vec3(.19,.034,.023),core*(.60+.36*fine));':'result=mix(result,blood,core*(.72+.28*fine));'}
- return mix(base,result,uInnWound);
+ return mix(base,result,uInnWound);`}
 }
 `;
 }
