@@ -9,6 +9,7 @@ body{margin:0;background:#060f17;color:#ffefd3;font:16px/1.8 'Malgun Gothic',san
 <script type=module>
 import * as T from 'three'
 import {applyWound,woundStrength} from './horror/wounds.mjs'
+import {activeNightmare,syncNightmare,poseNightmare,applyNightmareBody} from './horror/nightmare.mjs'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js'
 const $=s=>document.querySelector(s),ui=$('section'),r=new T.WebGLRenderer({antialias:true}),cam=new T.PerspectiveCamera(68,1,.035,90),scene=new T.Scene()
@@ -248,8 +249,7 @@ function npc(id,key,x,z){
  else{loading[key]=[attach];loadChar(base+key+EXT,g=>{let q=loading[key];delete loading[key];actors[key]=g.scene;let m=mix[key]=new T.AnimationMixer(g.scene);m.clipAction(g.animations[0]).play();q.forEach(f=>f())},undefined,()=>{delete loading[key];$('small').textContent='인물 로드 실패 · 등롱으로 대체'})}
 }
 // Keep the interactive meshes independent. Only static boards, fittings and lanterns share draw calls.
-// First-pass horror material treatment. Dedicated head/skin/rig assets are tracked separately.
-// Never deform skinned vertices or alter collision to produce a broken model.
+// Preserve the original rig/collision; hard night activates separate nightmare art.
 const horrorTint={Yeon:0x9f888f,Dan:0xad8194,Mu:0xa49378,Yun:0x927f7f,Guest:0x8c999b}
 const actorBases=new WeakMap()
 function paintActor(key){
@@ -257,7 +257,7 @@ function paintActor(key){
  const strength=key==='Sori'||difficulty==='easy'?0:night?(difficulty==='hard'?.82:.42):(difficulty==='hard'?.16:0)
  // Only touch existing mesh material colors, with independent copies per mesh.
  a.traverse(o=>{
-  if(!o.isMesh)return
+  if(!o.isMesh||o.userData.nightmarePart)return
   if(!actorBases.has(o)){
    let original=Array.isArray(o.material)?o.material.slice():[o.material]
    const clones=original.map(m=>m?.clone())
@@ -268,11 +268,13 @@ function paintActor(key){
   clones.forEach((m,i)=>{
    const base=original[i];if(!m?.color||!base?.color)return
    applyWound(m,key,o.name,woundStrength(key,night,difficulty))
+   applyNightmareBody(m,key,o.name,activeNightmare(key,night,difficulty))
    m.color.copy(base.color)
    if(strength)m.color.lerp(base.color.clone().multiply(new T.Color(horrorTint[key]??0x939799)),strength)
    if(Number.isFinite(base.roughness))m.roughness=T.MathUtils.lerp(base.roughness,Math.max(base.roughness,.85),strength)
   })
  })
+ if(a.getObjectByName('Head'))syncNightmare(a,key,activeNightmare(key,night,difficulty))
 }
 function applyHorror(){
  r.toneMappingExposure=night?(difficulty==='easy'?1.34:difficulty==='hard'?1:1.18):1.18
@@ -285,9 +287,10 @@ function poseHorror(){
  for(const t of targets){
   const a=actors[t.key];if(!a||a.parent!==t.group)continue
   const active=night&&t.key!=='Sori'&&difficulty!=='easy'
-  // Root lean only: original rig/skin and clip retained.
+  // Original clip retained; hard-only additional bone pose is applied below.
   a.rotation.x=active&&difficulty==='hard'&&t===guard&&alarm?-.085:0
   a.rotation.z=active?(difficulty==='hard'?.045:.014)*Math.sin((phase[t.key]||0)+clock*(t===guard&&alarm?2.2:.8)):0
+  if(active&&difficulty==='hard'&&a.getObjectByName('Head')){const bearing=Math.atan2(P.x-t.x,P.z-t.z)-t.group.rotation.y;poseNightmare(a,t.key,clock,Math.atan2(Math.sin(bearing),Math.cos(bearing)),t===guard&&!!alarm)}
  }
 }
 function easyTarget(){
