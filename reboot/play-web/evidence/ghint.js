@@ -44,6 +44,11 @@ const must = (ok, what) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) p
   must(q.includes('힌트 1 ·') && !s.btn.some(x => x.startsWith('힌트 한 단계 더')), 'quiz hint opened, none left: ' + s.btn);
   must(await saveHint() === 0, 'quiz hint used up and saved');
   must(s.oil === 3, 'using a hint costs no lamp');
+  await click('물러서기'); await p.keyboard.press('e'); await p.waitForTimeout(500);
+  must((await p.textContent('section p')).includes('힌트 1 ·') && await saveHint() === 0, 'reopening the quiz shows the opened hint again for free');
+  await click('물러서기');
+  await p.keyboard.press('j'); await p.waitForTimeout(400); await p.keyboard.press('Escape'); await p.waitForTimeout(400);
+  must(!(await st()).ui, 'Esc closes the notebook even with a hint button');
   // 쉬움: 수첩 힌트 버튼 없음, 문답 힌트는 무제한
   await T(() => localStorage.setItem('inn042-save-v1', JSON.stringify({ level: 0, night: false, notes: [['연', 'x']], tea: 3, oil: 5, unlocked: true, difficulty: 'easy', hint: 0 })));
   await p.reload(); await p.waitForTimeout(3500); await click('이어하기'); if ((await st()).ui) await click('계속');
