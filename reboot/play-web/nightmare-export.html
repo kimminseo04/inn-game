@@ -1,0 +1,91 @@
+<!doctype html><html><meta charset="utf-8"><title>Portable nightmare masks</title>
+<script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
+<div id="status">Exporting...</div><script type="module">
+import * as T from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {syncNightmare,profiles,nightmareTextureSource} from './horror/nightmare.mjs';
+const loader=new GLTFLoader(),r=new T.WebGLRenderer({preserveDrawingBuffer:true,antialias:false});
+r.setSize(1024,1024);r.outputColorSpace=T.SRGBColorSpace;r.toneMapping=T.NoToneMapping;
+const align=n=>(n+3)&~3;
+async function texture(key){
+ const scene=new T.Scene(),camera=new T.Camera();
+ const mat=new T.ShaderMaterial({
+  vertexShader:'varying vec3 vNightFace; void main(){vNightFace=vec3(position.xy,1.); gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:nightmareTextureSource(key)+'\nvoid main(){gl_FragColor=vec4(nightmareColor(vec3(1.)),1.);\n#include <colorspace_fragment>\n}',
+  depthTest:false,depthWrite:false
+ });
+ const plane=new T.Mesh(new T.PlaneGeometry(2,2),mat);plane.frustumCulled=false;
+ scene.add(plane);r.render(scene,camera);
+ const blob=await new Promise(ok=>r.domElement.toBlob(ok,'image/png'));
+ if(!blob)throw Error('No PNG for '+key);
+ plane.geometry.dispose();mat.dispose();return new Uint8Array(await blob.arrayBuffer());
+}
+// Spatial clustering, only the export shell. Split opposing normal directions and
+// remove degenerate/duplicate faces. The original gameplay geometry is untouched.
+function simplify(source,limit){
+ const p=source.attributes.position,n=source.attributes.normal,q=source.attributes.innFace;
+ const ids=source.index?.array??Uint32Array.from({length:p.count},(_,i)=>i);
+ if(ids.length/3<=limit)return {g:source,triangles:ids.length/3,maxMove:0};
+ for(const step of [.002,.0025,.003,.0035,.004,.0045,.005,.006,.007,.008]){
+  const cells=new Map(),groups=[],map=new Uint32Array(p.count);
+  for(let i=0;i<p.count;i++){
+   const xyz=[p.getX(i),p.getY(i),p.getZ(i)],nv=[n.getX(i),n.getY(i),n.getZ(i)];
+   let axis=0;for(let j=1;j<3;j++)if(Math.abs(nv[j])>Math.abs(nv[axis]))axis=j;
+   const key=xyz.map(v=>Math.floor(v/step)).join(',')+':'+axis+':'+(nv[axis]>=0?1:-1);
+   let k=cells.get(key);if(k===undefined){k=groups.length;cells.set(key,k);groups.push({p:[0,0,0],n:[0,0,0],q:[0,0,0],count:0})}
+   const c=groups[k];for(let j=0;j<3;j++){c.p[j]+=xyz[j];c.n[j]+=nv[j];c.q[j]+=q.array[i*3+j]}c.count++;map[i]=k;
+  }
+  const ix=[],unique=new Set();
+  for(let j=0;j<ids.length;j+=3){
+   const a=map[ids[j]],b=map[ids[j+1]],c=map[ids[j+2]];
+   if(a===b||b===c||c===a)continue;
+   const key=[a,b,c].sort((x,y)=>x-y).join(',');if(unique.has(key))continue;unique.add(key);ix.push(a,b,c);
+  }
+  if(ix.length/3>limit)continue;
+  let pp=[],nn=[],qq=[];for(const c of groups){pp.push(...c.p.map(v=>v/c.count));const z=new T.Vector3(...c.n).normalize();nn.push(z.x,z.y,z.z);qq.push(...c.q.map(v=>v/c.count))}
+  let maxMove=0;for(let i=0;i<p.count;i++){const j=map[i]*3;maxMove=Math.max(maxMove,Math.hypot(p.getX(i)-pp[j],p.getY(i)-pp[j+1],p.getZ(i)-pp[j+2]))}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pp,3));g.setAttribute('normal',new T.Float32BufferAttribute(nn,3));g.setAttribute('innFace',new T.Float32BufferAttribute(qq,3));g.setIndex(ix);return {g,triangles:ix.length/3,maxMove};
+ }
+ throw Error('Cannot meet exported triangle budget');
+}
+function glb(key,shell,fragments,png,headToModel){
+ const views=[],accessors=[],chunks=[];let length=0;
+ function append(bytes,target){
+  const offset=align(length);views.push({buffer:0,byteOffset:offset,byteLength:bytes.byteLength,...(target?{target}:{})});
+  chunks.push({offset,bytes:new Uint8Array(bytes.buffer,bytes.byteOffset,bytes.byteLength)});length=offset+bytes.byteLength;return views.length-1;
+ }
+ function accessor(arr,type,count,target,componentType=5126,minmax=false){
+  const v=append(arr,target),a={bufferView:v,componentType,count,type};
+  if(minmax){let mn=[Infinity,Infinity,Infinity],mx=[-Infinity,-Infinity,-Infinity];for(let i=0;i<arr.length;i++)mn[i%3]=Math.min(mn[i%3],arr[i]),mx[i%3]=Math.max(mx[i%3],arr[i]);a.min=mn;a.max=mx}
+  accessors.push(a);return accessors.length-1;
+ }
+ function prim(g,mat){
+  const a=g.attributes,p=a.position,n=a.normal;
+  const attributes={POSITION:accessor(p.array,'VEC3',p.count,34962,5126,true),NORMAL:accessor(n.array,'VEC3',n.count,34962)};
+  if(mat===0){const coords=a.innFace,uv=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){uv[i*2]=(coords.getX(i)+1)/2;uv[i*2+1]=(1-coords.getY(i))/2}attributes.TEXCOORD_0=accessor(uv,'VEC2',p.count,34962)}
+  else attributes.COLOR_0=accessor(a.color.array,'VEC3',a.color.count,34962);
+  const out={attributes,material:mat,mode:4};
+  if(g.index){const ar=g.index.array;out.indices=accessor(ar,'SCALAR',g.index.count,34963,ar instanceof Uint32Array?5125:ar instanceof Uint16Array?5123:5121)}
+  return out;
+ }
+ const other=(fragments.geometry.index?.count??fragments.geometry.attributes.position.count)/3,lod=simplify(shell.geometry,10000-other);
+ const primitives=[prim(lod.g,0),prim(fragments.geometry,1)],img=append(png),binLen=align(length);
+ const j={asset:{version:'2.0',generator:'Inn nightmare portable exporter'},scene:0,scenes:[{nodes:[0]}],nodes:[{name:key+'_Nightmare_HeadLocal',mesh:0,extras:{parentBone:'Head',units:'meters',source:'original glTF bind-pose head local',headToModel,triangles:lod.triangles+other,maxClusterMoveMeters:lod.maxMove,only:'hard/night'}}],meshes:[{name:key+'_Nightmare',primitives}],materials:[{name:key+'_Nightmare_Baked',pbrMetallicRoughness:{baseColorTexture:{index:0},roughnessFactor:.86,metallicFactor:0}},{name:key+'_Nightmare_Fractures',doubleSided:true,pbrMetallicRoughness:{baseColorFactor:[1,1,1,1],roughnessFactor:.80,metallicFactor:0}}],textures:[{source:0,sampler:0}],samplers:[{magFilter:9729,minFilter:9987,wrapS:33071,wrapT:33071}],images:[{bufferView:img,mimeType:'image/png'}],buffers:[{byteLength:binLen}],bufferViews:views,accessors};
+ const enc=new TextEncoder().encode(JSON.stringify(j)),jl=align(enc.length),size=28+jl+binLen,out=new Uint8Array(size),dv=new DataView(out.buffer);
+ dv.setUint32(0,0x46546c67,true);dv.setUint32(4,2,true);dv.setUint32(8,size,true);dv.setUint32(12,jl,true);dv.setUint32(16,0x4e4f534a,true);out.fill(32,20,20+jl);out.set(enc,20);
+ dv.setUint32(20+jl,binLen,true);dv.setUint32(24+jl,0x004e4942,true);for(const c of chunks)out.set(c.bytes,28+jl+c.offset);
+ return {out,triangles:lod.triangles+other,maxMove:lod.maxMove};
+}
+const report={},files={},errors=[];const old=console.error;console.error=(...a)=>{errors.push(a.map(String).join(' '));old(...a)};
+try{
+ for(const key of Object.keys(profiles)){
+  const g=await loader.loadAsync('cast/'+key+'.glb');if(!syncNightmare(g.scene,key,true))throw Error('cannot attach '+key);
+  const shell=g.scene.getObjectByName('NightmareMaskShell'),parts=g.scene.getObjectByName('NightmareSculptedFractures');
+  const png=await texture(key),asset=glb(key,shell,parts,png,g.scene.getObjectByName('NightmareForm').userData.headToModel),bytes=asset.out;
+  const b64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=reject;reader.readAsDataURL(new Blob([bytes],{type:'model/gltf-binary'}))});
+  files[key]=b64;report[key]={bytes:bytes.byteLength,textureBytes:png.byteLength,triangles:asset.triangles,maxClusterMoveMeters:asset.maxMove};
+ }
+ window.ueAssets=files;window.report={pass:!errors.length,report,errors};
+}catch(e){window.report={pass:false,error:String(e),stack:e.stack,report,errors}}
+document.querySelector('#status').textContent=JSON.stringify(window.report);
+</script></html>
