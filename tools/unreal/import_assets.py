@@ -161,7 +161,7 @@ def lit(name, skin):
         text = open(os.path.join(ROOT, "tools", "unreal", "world", "wound.hlsl"), encoding="utf-8").read()
         text = "\n".join(l for l in text.splitlines() if not l.startswith("//"))
         head, pins = "float3 Q=float3(V_.x,V_.z,V_.y)*0.01; float Flag=abs(R_.y-.5)<.18?1:0;\n", dict(B=base, V_=rest, R_=uv[2])
-        for k, v in [("W0", (0, 0, 0, 0)), ("W1", (1, 1, 1, 0))] + [("S%d" % i, (9, 9, 9, 9)) for i in range(8)]:
+        for k, v in [("W0", (0, 0, 0, 0)), ("W1", (1, 1, 1, 0)), ("W2", (0, 0, 0, 0)), ("W3", (0, 0, 0, 0))] + [("S%d" % i, (9, 9, 9, 9)) for i in range(8)]:
             e = g.vec(k, v)
             pins[k + "_"], pins[k + "_a"] = e, (e, "A")
             head += "float4 %s=float4(%s_.rgb,%s_a);\n" % (k, k, k)

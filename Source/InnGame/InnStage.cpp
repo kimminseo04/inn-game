@@ -198,6 +198,8 @@ void AInnStage::MakeCast()
 			{
 				M->SetVectorParameterValue(TEXT("W0"), FLinearColor(W.Center[0], W.Center[1], W.Center[2], static_cast<float>(W.Kind)));
 				M->SetVectorParameterValue(TEXT("W1"), FLinearColor(W.Radius[0], W.Radius[1], W.Radius[2], 0));
+				M->SetVectorParameterValue(TEXT("W2"), FLinearColor(W.Blood[0], W.Blood[1], W.Blood[2], W.Blood[3]));
+				M->SetVectorParameterValue(TEXT("W3"), FLinearColor(W.Stain[0], W.Stain[1], W.Stain[2], W.Stain[3]));
 				for (int32 S = 0; S < 8; ++S) M->SetVectorParameterValue(*FString::Printf(TEXT("S%d"), S), FLinearColor(W.Seg[S][0], W.Seg[S][1], W.Seg[S][2], W.Seg[S][3]));
 			}
 
