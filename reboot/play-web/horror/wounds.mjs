@@ -1,7 +1,9 @@
 // Original night-only, rest-space horror art. Current cast has no UVs/maps.
 // Coordinates are meters from the actual exported GLB POSITION accessors.
 // Material names restrict the projection to the intended surface (no hair/eyes).
-export const woundStrength=(key,night,mode)=>key==='Sori'||!night||mode==='easy'?0:mode==='hard'?1:mode==='normal'?.42:0;
+// 보통 밤 인물별 세기: Gemini PR #43 재조정(언리얼 실물 사진에서 .42가 너무 옅음). 손님은 .42
+const normalStrength={Yeon:.65,Yun:.60,Mu:.70,Dan:.55};
+export const woundStrength=(key,night,mode)=>key==='Sori'||!night||mode==='easy'?0:mode==='hard'?1:mode==='normal'?(normalStrength[key]??.42):0;
 export const placements={
  Dan:{part:'Wardrobe',materials:['91607bc','532442c','4d283fc'],label:'frayed/stained lower hem',center:[.09,.36,.105],radius:[.085,.125,.14],axis:'xy',kind:'cloth',paths:[[[.036,.28],[.067,.34],[.058,.39],[.09,.46]],[[.107,.27],[.095,.35],[.13,.40]],[[.15,.29],[.137,.36],[.159,.41]]]},
  Yun:{part:'Mask',materials:['102632g'],label:'fractured forehead and dried blood',center:[-.024,1.816,.105],radius:[.068,.066,.049],axis:'xy',kind:'crack',paths:[[[.011,1.855],[-.007,1.836],[-.004,1.82],[-.034,1.804],[-.048,1.783]],[[-.004,1.82],[.022,1.808],[.033,1.789]],[[-.007,1.836],[-.033,1.842],[-.046,1.853]]]},
