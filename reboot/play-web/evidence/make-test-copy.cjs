@@ -6,5 +6,5 @@ fs.mkdirSync(out,{recursive:true});
 const html=fs.readFileSync(path.join(src,'index.html'),'utf8').replace(/^let dayClock=0$/m,'let dayClock=0;'+hook);
 if(!html.includes('window.__t'))throw Error('hook line not found');
 fs.writeFileSync(path.join(out,'index.html'),html);
-for(const d of ['cast','vendor'])fs.cpSync(path.join(src,d),path.join(out,d),{recursive:true});
+for(const d of ['cast','vendor','horror'])fs.cpSync(path.join(src,d),path.join(out,d),{recursive:true});
 console.log('test copy ->',out);
