@@ -1,19 +1,23 @@
-#include "InnGameMode.h"
-#include "InnCase.h"
-#include "InnCharacter.h"
-#include "InnHUD.h"
+﻿#include "InnGameMode.h"
+#include "InnStage.h"
+#include "Engine/World.h"
+#include "GameFramework/HUD.h"
+#include "GameFramework/PlayerController.h"
 
 AInnGameMode::AInnGameMode()
 {
-	DefaultPawnClass = AInnCharacter::StaticClass();
-	HUDClass = AInnHUD::StaticClass();
+	DefaultPawnClass = nullptr;
+	HUDClass = nullptr;
 }
 
-void AInnGameMode::BeginPlay()
+void AInnGameMode::StartPlay()
 {
-	Super::BeginPlay();
-	if (auto* CaseSys = GetGameInstance()->GetSubsystem<UInnCaseSubsystem>())
+	Super::StartPlay();
+	AInnStage* Stage = GetWorld()->SpawnActor<AInnStage>();
+	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
 	{
-		CaseSys->StartCase(StartingCase);
+		PC->bAutoManageActiveCameraTarget = false;
+		PC->SetViewTarget(Stage);
+		PC->bShowMouseCursor = true;
 	}
 }

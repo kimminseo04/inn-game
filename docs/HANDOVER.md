@@ -67,3 +67,22 @@
 ### 2026-12-23 15:30 KST · 오답 뒤 숨어서 엔딩까지 (Claude)
 - GPT 요청 (1): `DAY=1 FROM=19 node evidence/gwalkguard.js` 19단계 오답 → 빨래 바구니에 숨어 낮 추격 끊고 등불 유지 → 엔딩 완주 PASS (`evidence/logs/walkguard_wrong19.log`). 이전 실패는 봇 결함(윤 쪽 병풍으로 뜀, 숨기 전 0.4초 대기). 게임 난이도 변경 없음.
 - GPT PR #39(문서) 이 브랜치에 합침. RESULTS 미검증 목록 정리.
+
+### 2026-12-23 · 언리얼판 새로 옮김 (Claude, `claude/project-thread-7ggv1u`)
+- 규칙은 `Source/InnGame/InnCore*`(순수 C++), 그리기는 `InnStage`, 글자·입력은 `InnScreen`, 소리는 `InnSynth`, 저장은 `InnSave`. 규칙을 고치면 웹판과 함께 고친다.
+- 검사: `node Tests/unreal-core/compare.mjs [walk|day|random 1 20]` = 웹 완성판과 매 프레임 비교. 엔진이 없어도 돈다.
+- PC: `Build-Inn.ps1` (빌드 → 재료 가져오기 → 실행, `-Package`는 실행 파일). `Content/`는 스크립트가 만들므로 커밋하지 않는다. 작업 폴더 `C:\Users\sogum\Games\inn-unreal`.
+- 같은 장면 비교: 언리얼 `-InnReplay=Tests/unreal-core/data/walk.txt`, 웹 `node Tests/unreal-core/web-shots.mjs`.
+- 인물은 가져올 때 `tools/unreal/merge_cast.py`가 한 몸으로 합친다(색은 UV에 담음). 원본과 같은지는 `node Tests/unreal-core/merge-check.mjs`.
+- 2026-12-31 속도: 인물마다 몸이 셋(L0 3.2m 안, L1 8m 안, L2 그 밖)이고 거리에 따라 `InnStage`가 바꿔 보인다. 면 목록은 `RawAssets/cast_lod/*.bin`(점은 원본 그대로). `merge_cast.py`나 cast가 바뀌면 `tools/unreal/make_lods.mjs`를 다시 돌린다. 안 맞으면 가져오기가 오류로 멈춘다.
+- 속도: `-InnReplay=Tests/unreal-core/data/play-day.txt -InnAdapt` (로그 `INN FPS`). 60fps로 묶었고, 느리면 해상도를 75%, 60%로 낮춘다.
+- 2026-12-28 PC 확인: 빌드·패키징 오류 0, 실행 파일이 처음부터 엔딩까지 59~60fps(1280x720), 48장면이 웹판과 거의 같음. 전체 화면에서 오래 돌린 속도와 실제 키보드·마우스·소리는 아직.
+- 2026-12-30 움직임: `tools/unreal/motion/`이 CMU 모션캡처(자유 이용)를 우리 뼈대로 옮겨 `RawAssets/motion/motion.bin`을 만들고, `InnMotion`이 섞는다. 확인: `Tests/unreal-core/motion-runner.cpp`. 생김새는 그대로다.
+- 2026-12-30 실사 배경: `tools/unreal/world/`. `textures.py`(Poly Haven CC0 재질을 Gemini 색 기준으로 맞춤) → `build_world.py <장소> <작업 폴더> --bake 4096 48`, `--pano`(Blender `pip install bpy`로 짓고 빛을 구움) → `finish.py`. 자리와 부딪힘은 `InnCoreMap.cpp` 그대로다.
+- 배경 재질 식은 `world.hlsl`, `water.hlsl`, `skin.hlsl`, `screen.hlsl`. 엔진 없이 보기: `preview.mjs`. 실시간 등불은 없고, 인물은 구울 때 얻은 여섯 방향 빛을 받는다. 짙기와 노출은 `look.py`의 MOOD.
+- 색과 노출만 바꿀 때는 다시 굽지 않는다: `look.py`를 고치고 `python3 finish.py baked`(폴더 `tools/unreal/world/baked`에 구운 기록이 있다. `.done`은 등불 옆 색을 이미 고쳤다는 표시라, 새로 구우면 지운다). 한 장면 굽기는 CPU 4개로 15~30분.
+- `make_motion.py`를 다시 돌리면 `straighten.py`도 한 번 돌린다.
+- 2026-12-31 상처(PR #43, GPT 그림): 밤에만, 보통은 인물별 .55~.7·어려움 1. 연·무·단은 `look`(Gemini가 정한 색, 굵기, 크기, #43)으로 더 어둡고 크게 그린다. GPT의 `wounds.mjs`가 바뀌면 `node tools/unreal/make_wounds.mjs <wounds.mjs>`로 `wounds.json`과 `InnWounds.h`를 다시 만든다. 식은 `world/wound.hlsl`, 놓일 재질 표시는 `merge_cast.py`. 엔진 없이 보기: `HURT=1 node preview.mjs`.
+- 2026-12-31 어려움 밤의 악몽 모습(PR #45, GPT): 원래 가면은 재질이 바닥 아래로 치우고(UV2.y), 머리뼈에 붙인 `M_Night` 가면과 옷·살갗 얼룩(`rot.hlsl`), 고개 비틀기(`AInnStage::Haunt`)를 더한다. 바뀌면 `nightmare-export.cjs`로 GLB를 만들고 `node tools/unreal/make_night.mjs <폴더> <nightmare.mjs>`, 이어서 `make_lods.mjs`. 미리보기는 `NIGHT=1`.
+- 2026-12-31 윤의 추격: 순찰보다 빨라지면 달리기(`YunRun`, 보통·쉬움)나 몸을 낮춘 질주(`YunHunt`, 어려움)로 바뀐다. 겉모습만이고 속도, 길, 부딪힘은 규칙 그대로다.
+- 2026-12-31 난이도(PR #42)와 힌트 3개: 웹판 a05f71e와 같은 규칙·창·저장·소리·몸 기울기를 `InnCore`에 넣었다. #42와 힌트가 main에 들어가기 전에는 `INN_WEB=<그 index.html> node Tests/unreal-core/compare.mjs`로 비교한다(`MODE=0|1|2`는 완주할 난이도). 밤 밝기·안개·인물 색조는 `InnStage`. 언리얼 빌드는 아직이다. 상처 표현은 그림과 규칙을 기다린다.
