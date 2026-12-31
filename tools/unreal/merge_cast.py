@@ -2,7 +2,7 @@
 # 색과 재질 값은 점마다 UV 네 벌에 적고 M_Skin이 읽는다: (빨강, 초록) (파랑, 금속) (거칠기, .25) (반사, .25)
 # 상처가 놓일 재질(wounds.json)은 거칠기 칸의 y를 .25 대신 .4로 적어 표시한다.
 # 확인: Tests/unreal-core/merge-check.mjs. .25는 엔진이 V를 뒤집어 읽는지 알아보는 표시다. 스스로 빛나는 재질만 칸을 따로 둔다.
-import json, os, struct
+import json, os, struct, zlib
 from array import array
 
 
@@ -63,7 +63,30 @@ def soften(verts, start, index, names):
         struct.pack_into("<4B4f", verts, i * 76 + 24, *(j for _, j in best), *(w / total for w, _ in best))
 
 
-def merge(source, target, soft=True):
+def lighter(key, level, groups):
+    """make_lods.mjs가 고른 면만 남긴다. 점은 원본 그대로이고 쓰지 않는 점만 뺀다"""
+    data = zlib.decompress(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../RawAssets/cast_lod", key + ".bin"), "rb").read())
+    size = struct.unpack_from("<I", data)[0]
+    head, at = json.loads(data[4:4 + size]), 4 + size
+    if len(head["crc"]) != len(groups):
+        raise RuntimeError(key + ": 가벼운 몸이 원본과 다름. make_lods.mjs를 다시 돌려야 함")
+    for (glow, (verts, _)), crc, counts in zip(sorted(groups.items()), head["crc"], head["counts"]):
+        if zlib.crc32(verts) != crc:
+            raise RuntimeError(key + ": 가벼운 몸이 원본과 다름. make_lods.mjs를 다시 돌려야 함")
+        for i, count in enumerate(counts):
+            if i == level:
+                last, new, out, index = 0, {}, bytearray(), array("I")
+                for step in struct.unpack_from("<%di" % count, data, at):
+                    last += step
+                    if last not in new:
+                        new[last] = len(new)
+                        out += verts[last * 76:last * 76 + 76]
+                    index.append(new[last])
+                groups[glow] = (out, index)
+            at += count * 4
+
+
+def merge(source, target, soft=True, level=None):
     """합친 GLB를 쓰고 {재질칸 이름: 빛 색}을 돌려준다"""
     data = open(source, "rb").read()
     n = struct.unpack("<I", data[12:16])[0]
@@ -123,6 +146,10 @@ def merge(source, target, soft=True):
             if soft and node["name"].endswith("_Wardrobe"):
                 soften(verts, first, part, names)
 
+    if level is not None:
+        lighter(key, level, groups)
+        if level:
+            g["animations"] = []
     if wound and not marked:
         raise RuntimeError(source + ": 상처가 놓일 재질을 못 찾음")
     keep, materials, prims, slots = {}, [], [], {}
@@ -186,6 +213,8 @@ def merge(source, target, soft=True):
     g.update(nodes=left, meshes=[dict(name=bodies[0]["name"], primitives=prims)], materials=materials, accessors=accs, bufferViews=views, buffers=[dict(byteLength=len(out))])
     g.pop("extensionsUsed", None)
     g.pop("extensionsRequired", None)
+    if not g["animations"]:
+        del g["animations"]
     text = json.dumps(g, ensure_ascii=False, separators=(",", ":")).encode()
     text += b" " * (-len(text) % 4)
     with open(target, "wb") as f:
@@ -195,4 +224,4 @@ def merge(source, target, soft=True):
 
 if __name__ == "__main__":
     import sys
-    print(merge(sys.argv[1], sys.argv[2], "--exact" not in sys.argv))
+    print(merge(sys.argv[1], sys.argv[2], "--exact" not in sys.argv, int(sys.argv[sys.argv.index("--level") + 1]) if "--level" in sys.argv else None))

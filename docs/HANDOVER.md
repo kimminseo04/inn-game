@@ -74,6 +74,7 @@
 - PC: `Build-Inn.ps1` (빌드 → 재료 가져오기 → 실행, `-Package`는 실행 파일). `Content/`는 스크립트가 만들므로 커밋하지 않는다. 작업 폴더 `C:\Users\sogum\Games\inn-unreal`.
 - 같은 장면 비교: 언리얼 `-InnReplay=Tests/unreal-core/data/walk.txt`, 웹 `node Tests/unreal-core/web-shots.mjs`.
 - 인물은 가져올 때 `tools/unreal/merge_cast.py`가 한 몸으로 합친다(색은 UV에 담음). 원본과 같은지는 `node Tests/unreal-core/merge-check.mjs`.
+- 2026-12-31 속도: 인물마다 몸이 셋(L0 3.2m 안, L1 8m 안, L2 그 밖)이고 거리에 따라 `InnStage`가 바꿔 보인다. 면 목록은 `RawAssets/cast_lod/*.bin`(점은 원본 그대로). `merge_cast.py`나 cast가 바뀌면 `tools/unreal/make_lods.mjs`를 다시 돌린다. 안 맞으면 가져오기가 오류로 멈춘다.
 - 속도: `-InnReplay=Tests/unreal-core/data/play-day.txt -InnAdapt` (로그 `INN FPS`). 60fps로 묶었고, 느리면 해상도를 75%, 60%로 낮춘다.
 - 2026-12-28 PC 확인: 빌드·패키징 오류 0, 실행 파일이 처음부터 엔딩까지 59~60fps(1280x720), 48장면이 웹판과 거의 같음. 전체 화면에서 오래 돌린 속도와 실제 키보드·마우스·소리는 아직.
 - 2026-12-30 움직임: `tools/unreal/motion/`이 CMU 모션캡처(자유 이용)를 우리 뼈대로 옮겨 `RawAssets/motion/motion.bin`을 만들고, `InnMotion`이 섞는다. 확인: `Tests/unreal-core/motion-runner.cpp`. 생김새는 그대로다.

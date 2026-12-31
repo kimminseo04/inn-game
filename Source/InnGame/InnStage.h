@@ -21,7 +21,8 @@ struct FInnActor
 {
 	GENERATED_BODY()
 	UPROPERTY() TObjectPtr<USceneComponent> Root;
-	UPROPERTY() TObjectPtr<UPoseableMeshComponent> Body;
+	UPROPERTY() TArray<TObjectPtr<UPoseableMeshComponent>> Bodies;   // 가까이, 조금 멀리, 멀리에서 쓰는 같은 몸. 뒤로 갈수록 면이 적다
+	UPROPERTY() TObjectPtr<UPoseableMeshComponent> Body;              // 지금 보이는 몸
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Label;
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Skins;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Plate;     // 이름표 재질

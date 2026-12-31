@@ -209,12 +209,17 @@ def cast(key, base):
     if LIB.does_directory_exist(folder):
         LIB.delete_directory(folder)
     os.makedirs(MERGED, exist_ok=True)
-    one = os.path.join(MERGED, key + ".glb")
-    table = merge_cast.merge(os.path.join(CAST, key + ".glb"), one)
+    for level in range(3):   # 가까이, 조금 멀리, 멀리. 거리에 따라 InnStage가 바꿔 보인다
+        body(key, base, "%s/L%d" % (folder, level), level)
+
+
+def body(key, base, folder, level):
+    one = os.path.join(MERGED, "%s%d.glb" % (key, level))
+    table = merge_cast.merge(os.path.join(CAST, key + ".glb"), one, level=level)
     assets = bring(one, folder)
     meshes = [p for p in assets if kind(p) == "SkeletalMesh"]
     clips = [p for p in assets if kind(p) == "AnimSequence"]
-    if len(meshes) != 1 or len(clips) != 1:
+    if len(meshes) != 1 or len(clips) != (0 if level else 1):
         raise RuntimeError("%s: 몸 %d개, 동작 %d개" % (key, len(meshes), len(clips)))
     made, used = {}, 0
     for path in meshes:
@@ -241,8 +246,7 @@ def cast(key, base):
     for p in assets:
         if kind(p).startswith("Material"):
             LIB.delete_asset(p)
-    clip = unreal.load_asset(clips[0])
-    unreal.log("INN cast %s 몸 %d 재질칸 %d/%d 동작 %.3f초" % (key, len(meshes), used, len(table), clip.get_play_length()))
+    unreal.log("INN cast %s L%d 몸 %d 재질칸 %d/%d" % (key, level, len(meshes), used, len(table)))
 
 
 def places():
