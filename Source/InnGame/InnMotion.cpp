@@ -97,6 +97,7 @@ Actor::Actor(const MotionData& InData, const std::string& InKey, double InHeight
 	auto Get = [this](const char* Name) -> const Clip* { if (!Name) return nullptr; const auto It = Data.Clips.find(Name); return It == Data.Clips.end() ? nullptr : &It->second; };
 	const Style S = StyleFor(Key);
 	Idle = Get(S.Idle); Walk = Get(S.Walk); Say = Get(S.Say); Greet = Get(S.Greet);
+	if (Key == "Yun") { Fast = Get("YunRun"); Hunt = Get("YunHunt"); }
 	Pelvis = Data.Find("Pelvis"); Chest = Data.Find("Chest"); Neck = Data.Find("Neck"); Head = Data.Find("Head");
 	const int Spine = Data.Find("Spine");
 	Pose.resize(Data.Bones.size());
@@ -132,7 +133,7 @@ void Actor::Step(const Doing& Now, double Dt)
 	if (bFresh)
 	{
 		bFresh = false;
-		Yaw = Facing = Now.Rot; Spin = Pace = WalkMix = TalkMix = LookMix = 0; LastX = Now.X; LastZ = Now.Z;
+		Yaw = Facing = Now.Rot; Spin = Pace = Run = WalkMix = TalkMix = LookMix = 0; LastX = Now.X; LastZ = Now.Z;
 		GreetTime = -1; GreetRest = 0; bWasLooking = false;
 		Time = 0; for (const char C : Key) Time += C * .37;   // 저마다 다른 순간에서 시작
 	}
@@ -142,7 +143,10 @@ void Actor::Step(const Doing& Now, double Dt)
 	const double Moved = std::hypot(Now.X - LastX, Now.Z - LastZ);
 	LastX = Now.X; LastZ = Now.Z;
 	if (Dt > 0 && Moved < 1) Pace = Toward(Pace, Moved / Dt, Dt, .12);
-	const double Stride = Walk->Speed * Walk->Frames / Walk->Fps * Height / .918;
+	const Clip* const Dash = Now.Low && Hunt ? Hunt : Fast;
+	Run = Toward(Run, Dash && Pace > 2.1 ? 1 : 0, Dt, .16);
+	auto StrideOf = [this](const Clip& C) { return C.Speed * C.Frames / C.Fps * Height / .918; };
+	const double Stride = StrideOf(*Walk) * (1 - Run) + (Dash ? StrideOf(*Dash) * Run : 0);   // 걷기와 달리기는 같은 발에서 시작하므로 한 박자로 섞인다
 	const bool bGo = Pace > .12;
 	if (Moved < 1) Phase += Moved / Stride;
 	else { Yaw = Facing = Now.Rot; Spin = 0; }   // 순간 이동
@@ -168,6 +172,14 @@ void Actor::Step(const Doing& Now, double Dt)
 	if (WalkMix > .001)
 	{
 		Sample(*Walk, Phase * Walk->Frames / Walk->Fps, Other, Side);
+		if (Dash && Run > .001)
+		{
+			std::vector<Quat> Quick = Other;
+			double At[3];
+			Sample(*Dash, Phase * Dash->Frames / Dash->Fps, Quick, At);
+			for (const int I : Data.Body) Other[I] = Mix(Other[I], Quick[I], Ease(Run));
+			for (int I = 0; I < 3; I++) Side[I] += (At[I] - Side[I]) * Ease(Run);
+		}
 		const double M = Ease(WalkMix);
 		for (const int I : Data.Body) Pose[I] = Mix(Pose[I], Other[I], M);
 		for (int I = 0; I < 3; I++) Hip[I] = Hip[I] * (1 - M) + Side[I] * M;

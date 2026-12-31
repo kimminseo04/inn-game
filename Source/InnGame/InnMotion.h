@@ -35,6 +35,7 @@ struct Doing
 	bool Look = false;                               // 주인공을 바라봄
 	bool Talk = false;                               // 말하는 중
 	double Serve = 0;                                // 찻잔을 내미는 정도 0~1
+	bool Low = false;                                // 달릴 때 몸을 낮춘다 (어려움)
 };
 
 class Actor
@@ -47,12 +48,13 @@ public:
 	std::vector<Quat> Pose;                          // Bones와 같은 순서, 부모 기준
 	double Hip[3] = {0, 1, 0};                       // 골반 자리, 골반 높이가 1
 	double Yaw = 0;                                  // 부드럽게 도는 몸 방향
+	double Run = 0;                                  // 달리는 정도 0~1. 두 발이 다 뜨는 순간이 있다
 
 private:
 	const MotionData& Data;
 	std::string Key;
 	double Height;
-	const Clip *Idle = nullptr, *Walk = nullptr, *Say = nullptr, *Greet = nullptr;
+	const Clip *Idle = nullptr, *Walk = nullptr, *Say = nullptr, *Greet = nullptr, *Fast = nullptr, *Hunt = nullptr;
 	int Pelvis, Chest, Neck, Head;
 	std::vector<char> Upper;
 	bool bFresh = true, bWasLooking = false;

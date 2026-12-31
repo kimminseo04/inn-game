@@ -448,6 +448,7 @@ void AInnStage::Move(const FString& Key, FInnActor& A, const inn::Target& T, dou
 	Now.Look = !Game->IsHidden() && (bGuard ? Game->Alarmed() : FMath::Square(Game->PX - T.X) + FMath::Square(Game->PZ - T.Z) < 3.6 * 3.6);
 	Now.Talk = Game->Talking(Name);
 	Now.Serve = Name == "Dan" ? FMath::Sin(Game->Serving() * UE_DOUBLE_PI) : 0;
+	Now.Low = Game->Mode == inn::Difficulty::Hard;
 	A.Motion->Step(Now, Dt);
 	const inn::Point Lean = Game->Lean(Name);
 	A.Root->SetRelativeLocationAndRotation(Pos(T.X, 0, T.Z), Turn(0, A.Motion->Yaw, 0) * Turn(Lean.X, 0, Lean.Z));
@@ -468,6 +469,7 @@ void AInnStage::Move(const FString& Key, FInnActor& A, const inn::Target& T, dou
 		const FReferenceSkeleton& Ref = Asset->GetRefSkeleton();
 		double Low = UE_DOUBLE_BIG_NUMBER;
 		for (const TPair<int32, FVector>& S : A.Soles) Low = FMath::Min(Low, BoneAt(Ref, A.Body->BoneSpaceTransforms, S.Key).TransformPosition(S.Value).Z);
+		if (Low > 0) Low = FMath::Max(0., Low - 14 * A.Motion->Run);   // 달릴 때 두 발이 다 뜨는 순간은 그대로 둔다
 		for (int32 I = 0; I < A.Bones.Num(); ++I) if (A.Bones[I] >= 0 && Motions.Bones[I].Name == "Pelvis") A.Body->BoneSpaceTransforms[A.Bones[I]].AddToTranslation(FVector(0, 0, -Low));
 	}
 	A.Body->RefreshBoneTransforms();

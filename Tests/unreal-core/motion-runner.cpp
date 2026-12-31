@@ -5,6 +5,7 @@
 #include <fstream>
 #include <iterator>
 using namespace inn;
+using Str = std::string;
 
 int main(int, char** V)
 {
@@ -60,6 +61,31 @@ int main(int, char** V)
 				for (size_t I = 0; I < Was.size(); I++) { const Quat &P = Was[I], &Q = B2.Pose[I]; Top = std::max(Top, 2 * std::acos(std::min(1., std::fabs(P.X * Q.X + P.Y * Q.Y + P.Z * Q.Z + P.W * Q.W))) * 60); }
 				Was = B2.Pose;
 			}
+		}
+		// 윤의 추격: 순찰 걸음에서 달리기로, 다시 순찰로. 달리는 팔다리는 걷기보다 빠르다
+		if (Str(C.Key) == "Yun") for (int Hard = 0; Hard < 2; Hard++)
+		{
+			Actor R(D, C.Key, C.Hip);
+			Doing M;
+			std::vector<Quat> Was;
+			double Fastest = 0;
+			std::ofstream P(std::string(V[2]) + (Hard ? "/YunHunt.json" : "/YunRun.json"));
+			P << "[";
+			for (int F = 0; F < 9 * 60; F++)
+			{
+				const double T = F / 60., Speed = T < 2 || T > 6 ? 1.45 : Hard ? 3.75 : 3.4;
+				M.Z += Speed / 60; M.EyeX = 0; M.EyeZ = M.Z + 3; M.Look = T > 2 && T < 6; M.Low = Hard;
+				R.Step(M, 1 / 60.);
+				for (size_t I = 0; I < Was.size(); I++) { const Quat &A1 = Was[I], &Q = R.Pose[I]; Fastest = std::max(Fastest, 2 * std::acos(std::min(1., std::fabs(A1.X * Q.X + A1.Y * Q.Y + A1.Z * Q.Z + A1.W * Q.W))) * 60); }
+				Was = R.Pose;
+				if (F % 3) continue;
+				P << (F ? ",\n" : "") << "{\"t\":" << T << ",\"hip\":[" << R.Hip[0] << "," << R.Hip[1] << "," << R.Hip[2] << "],\"q\":{";
+				for (size_t I = 0; I < R.Pose.size(); I++) P << (I ? "," : "") << "\"" << D.Bones[I].Name << "\":[" << R.Pose[I].X << "," << R.Pose[I].Y << "," << R.Pose[I].Z << "," << R.Pose[I].W << "]";
+				P << "}}";
+			}
+			P << "]";
+			printf("윤 추격%s 가장 빠른 관절 %.1f rad/s\n", Hard ? "(어려움)" : "", Fastest);
+			if (Fastest > 24 || R.Run > .1) Bad++;
 		}
 		printf("%s 가장 빠른 관절 %.1f rad/s\n", C.Key, Top);
 		if (Top > 16) Bad++;
