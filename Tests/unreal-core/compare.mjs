@@ -78,7 +78,7 @@ class Play {
     same(this.w.worlds.length ? worlds.length : 0, this.w.worlds.length, name + ' 맵을 다시 지은 횟수')
     this.w.worlds.forEach((w, i) => { same(worlds[i].parts, w.parts, `${name} 맵${i}.parts`); same(worlds[i].lights, w.lights.filter(l => l[4] !== 7 || l[3] !== 0xff7129), `${name} 맵${i}.lights`); same(worlds[i].signs, w.signs.filter(s => s[4] === 1).map(s => s.slice(0, 4)), `${name} 맵${i}.signs`) })
     same(got.length, this.want.length, name + ' 프레임 수')
-    this.want.forEach((w, i) => { const g = JSON.parse(got[i]); if (w.glow === null) delete g.glow, delete w.glow; if (!w.cup[0]) w.cup[2] = g.cup[2]; if (w.save) w.save = { ...w.save, difficulty: modes.indexOf(w.save.difficulty) }; for (const k of Object.keys(w)) same(g[k], w[k], `${name} 프레임${i}.${k}`) })
+    this.want.forEach((w, i) => { const g = JSON.parse(got[i]); if (w.glow === null) delete g.glow, delete w.glow; if (!w.cup[0]) w.cup[2] = g.cup[2]; if (w.save) w.save = { ...w.save, difficulty: modes.indexOf(w.save.difficulty), hintSeen: ['칠 호실|해표 042에 ', '칠 호실|둘째 종 뒤의 ', '골목패|어디로 갈까?'].map(k => w.save.hintSeen?.[k] ?? 0) }; for (const k of Object.keys(w)) same(g[k], w[k], `${name} 프레임${i}.${k}`) })
     return this.want.length
   }
 }
@@ -140,7 +140,7 @@ for (let seed = from; seed <= to; seed++) {
     else if (a < .53) { const x = Math.round(rnd() * 200 - 100), y = Math.round(rnd() * 60 - 30); p.w.g.down({}); p.send('d'); p.w.g.move({ movementX: x, movementY: y }); p.send(`M ${x} ${y}`); p.w.g.lift(); p.send('u') }
     else if (a < .532) { const v = Math.floor(rnd() * 600); p.w.g.day(v); p.send('S ' + v) }
     p.run(1 + Math.floor(rnd() * 6), pick([8, 16.7, 16.7, 33, 70]))
-    seen['장소' + p.s.level] = 1; if (p.s.night && !p.s.level) seen['밤 여관'] = 1; if (p.s.alarm) seen['추격'] = 1; if (p.s.title === '힌트') seen['힌트'] = 1; if (p.s.text.includes('힌트 1')) seen['문답 힌트'] = 1; if (p.s.hidden) seen['은신'] = 1; if (p.s.title === '현관') seen['붙잡힘'] = 1; if (p.s.title === '마지막 등불') seen['마지막 등불'] = 1; if (p.s.btn[0] === '이어하기') seen['이어하기'] = 1
+    seen['장소' + p.s.level] = 1; if (p.s.night && !p.s.level) seen['밤 여관'] = 1; if (p.s.alarm) seen['추격'] = 1; if (p.s.title === '힌트') seen['힌트'] = 1; if (p.s.text.includes('힌트 1')) seen['문답 힌트'] = 1; if (p.s.text.includes('힌트 2')) seen['문답 힌트 둘째'] = 1; if (p.s.hidden) seen['은신'] = 1; if (p.s.title === '현관') seen['붙잡힘'] = 1; if (p.s.title === '마지막 등불') seen['마지막 등불'] = 1; if (p.s.btn[0] === '이어하기') seen['이어하기'] = 1
   }
   frames += p.verify('무작위' + seed)
 }

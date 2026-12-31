@@ -15,6 +15,7 @@ bool FInnDisk::Load(inn::SaveData& Out)
 	Out.Exposed = S->Exposed;
 	Out.Diff = S->Diff;
 	Out.Hint = S->Hint;
+	for (int32 I = 0; I < 3; ++I) Out.HintSeen[I] = S->HintSeen.IsValidIndex(I) ? S->HintSeen[I] : 0;
 	return Out.Valid();
 }
 
@@ -22,7 +23,8 @@ void FInnDisk::Save(const inn::SaveData& D)
 {
 	// 창을 여닫을 때마다 불리므로 바뀐 것이 있을 때만 쓴다
 	if (bHasLast && D.Level == Last.Level && D.Night == Last.Night && D.Notes == Last.Notes && D.Tea == Last.Tea && D.Oil == Last.Oil
-		&& D.Unlocked == Last.Unlocked && D.Exposed == Last.Exposed && D.Diff == Last.Diff && D.Hint == Last.Hint) return;
+		&& D.Unlocked == Last.Unlocked && D.Exposed == Last.Exposed && D.Diff == Last.Diff && D.Hint == Last.Hint
+		&& D.HintSeen[0] == Last.HintSeen[0] && D.HintSeen[1] == Last.HintSeen[1] && D.HintSeen[2] == Last.HintSeen[2]) return;
 	UInnSave* S = NewObject<UInnSave>();
 	S->Level = D.Level;
 	S->bNight = D.Night;
@@ -37,6 +39,7 @@ void FInnDisk::Save(const inn::SaveData& D)
 	S->Exposed = D.Exposed;
 	S->Diff = D.Diff;
 	S->Hint = D.Hint;
+	S->HintSeen.Append(D.HintSeen, 3);
 	bHasLast = UGameplayStatics::SaveGameToSlot(S, Slot, 0);
 	Last = D;
 	if (!bHasLast) UE_LOG(LogTemp, Error, TEXT("INN 저장 실패"));

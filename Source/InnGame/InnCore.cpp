@@ -44,6 +44,8 @@ ActStyle StyleOf(const Str& Key)
 }
 }
 
+static int QuizRow(const Str& Id, const Str& Question) { return Id != "칠 호실" ? 2 : Question.rfind("해표", 0) == 0 ? 0 : 1; }
+
 const char* Game::Place(int Index) { return Places[Index]; }
 
 const Profile& Game::ProfileOf(Difficulty D)
@@ -82,6 +84,7 @@ void Game::Boot()
 	Mode = Difficulty::Normal;
 	Tilt = HintTime = 0;
 	HintsLeft = 3;
+	std::fill(HintSeen, HintSeen + 3, 0);
 	Disk.LoadEffects(Horror);
 	Reset();
 	Build();
@@ -198,6 +201,7 @@ SaveData Game::Snapshot() const
 	D.Level = Level; D.Night = Night; D.Notes = Notes;
 	D.Tea = Tea == 2 ? 1 : Tea;
 	D.Oil = Oil; D.Unlocked = Unlocked; D.Diff = static_cast<int>(Mode); D.Hint = HintsLeft;
+	std::copy(HintSeen, HintSeen + 3, D.HintSeen);
 	D.Exposed = !Level && Exposed > 0 ? std::ceil(Exposed) : 0;
 	return D;
 }
@@ -215,6 +219,7 @@ void Game::StartNew(Difficulty D)
 {
 	Mode = D;
 	HintsLeft = 3;
+	std::fill(HintSeen, HintSeen + 3, 0);
 	HintTime = 0;
 	Oil = SeenOil = Rules().Oil;
 	Booted = true;
@@ -237,6 +242,7 @@ void Game::Restore(const SaveData& D)
 {
 	Mode = static_cast<Difficulty>(D.Diff);
 	HintsLeft = std::max(0, std::min(3, D.Hint));
+	for (int I = 0; I < 3; I++) HintSeen[I] = D.HintSeen[I] > 0 && D.HintSeen[I] <= 2 ? D.HintSeen[I] : 0;
 	HintTime = 0;
 	Level = D.Level; Night = D.Night; Notes = D.Notes;
 	Tea = D.Tea; Oil = SeenOil = D.Oil; Unlocked = D.Unlocked;
@@ -264,7 +270,7 @@ Str Game::Take(const Str& Id, const Str& Msg) { SetNote(Id, Msg); return Msg; }
 
 void Game::Quiz(const Str& Id, const Str& Question, const std::vector<Str>& Options, int Correct, std::function<void()> Success)
 {
-	ShowQuiz(Id, Question, Options, Correct, Success, 0);
+	ShowQuiz(Id, Question, Options, Correct, Success, Mode == Difficulty::Easy ? 0 : HintSeen[QuizRow(Id, Question)]);
 }
 
 void Game::ShowQuiz(const Str& Id, const Str& Question, const std::vector<Str>& Options, int Correct, const std::function<void()>& Success, int Hint)
@@ -273,7 +279,7 @@ void Game::ShowQuiz(const Str& Id, const Str& Question, const std::vector<Str>& 
 		{"수첩의 해표 두 조각을 확인하자.", "단에게 들은 증언과 봉인병에 남은 기록에서 공통되는 단서를 찾아보자."},
 		{"두 찻잔, 봉인지, 증언을 차례로 비교해 보자.", "각 단서가 어떤 종이 울린 시점의 상태를 보여 주는지 생각해 보자."},
 		{"장부에 적힌 운송 기록을 다시 읽어 보자.", "장부의 인도처와 골목패에 쓰인 글자를 비교해 보자."}};
-	const int Row = Id != "칠 호실" ? 2 : Question.rfind("해표", 0) == 0 ? 0 : 1;
+	const int Row = QuizRow(Id, Question);
 	std::vector<Choice> List;
 	for (int I = 0; I < static_cast<int>(Options.size()); I++)
 		List.push_back({Options[I], [this, I, Correct, Success]
@@ -284,7 +290,7 @@ void Game::ShowQuiz(const Str& Id, const Str& Question, const std::vector<Str>& 
 		}});
 	const bool bFree = Mode == Difficulty::Easy;
 	if (Hint < 2 && (bFree || HintsLeft > 0))
-		List.push_back({Str(Hint ? "힌트 한 단계 더" : "수첩 힌트") + (bFree ? Str() : " · 남은 " + std::to_string(HintsLeft)), [=, this_ = this] { if (!bFree) { this_->HintsLeft--; this_->Save(); } this_->ShowQuiz(Id, Question, Options, Correct, Success, Hint + 1); }});
+		List.push_back({Str(Hint ? "힌트 한 단계 더" : "수첩 힌트") + (bFree ? Str() : " · 남은 " + std::to_string(HintsLeft)), [=, this_ = this] { if (!bFree) { this_->HintsLeft--; this_->HintSeen[Row] = Hint + 1; this_->Save(); } this_->ShowQuiz(Id, Question, Options, Correct, Success, Hint + 1); }});
 	List.push_back({"물러서기", [this] { Close(); }});
 	Panel(Id, Question + (Hint ? "\n\n힌트 " + std::to_string(Hint) + " · " + Hints[Row][Hint - 1] : Str()), std::move(List));
 }
@@ -993,7 +999,7 @@ void Game::KeyDown(const Str& Code)
 	if (ServeTime > 0 && !bPanel) return;
 	if (bPanel)
 	{
-		if (!Ending && (Code == "Escape" || Code == "Enter" || Code == "KeyE") && Buttons.size() == 1) Press(0);
+		if (!Ending && (Code == "Escape" || Code == "Enter" || Code == "KeyE") && (Buttons.size() == 1 || PanelTitle == "당번 수첩")) Press(0);
 		return;
 	}
 	Keys[Code] = true;

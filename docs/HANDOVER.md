@@ -81,4 +81,4 @@
 - 배경 재질 식은 `world.hlsl`, `water.hlsl`, `skin.hlsl`, `screen.hlsl`. 엔진 없이 보기: `preview.mjs`. 실시간 등불은 없고, 인물은 구울 때 얻은 여섯 방향 빛을 받는다. 짙기와 노출은 `look.py`의 MOOD.
 - 색과 노출만 바꿀 때는 다시 굽지 않는다: `look.py`를 고치고 `python3 finish.py baked`(폴더 `tools/unreal/world/baked`에 구운 기록이 있다. `.done`은 등불 옆 색을 이미 고쳤다는 표시라, 새로 구우면 지운다). 한 장면 굽기는 CPU 4개로 15~30분.
 - `make_motion.py`를 다시 돌리면 `straighten.py`도 한 번 돌린다.
-- 2026-12-31 난이도(PR #42)와 힌트 3개: 웹판 752a9b1과 같은 규칙·창·저장·소리·몸 기울기를 `InnCore`에 넣었다. #42와 힌트가 main에 들어가기 전에는 `INN_WEB=<그 index.html> node Tests/unreal-core/compare.mjs`로 비교한다(`MODE=0|1|2`는 완주할 난이도). 밤 밝기·안개·인물 색조는 `InnStage`. 언리얼 빌드는 아직이다. 상처 표현은 그림과 규칙을 기다린다.
+- 2026-12-31 난이도(PR #42)와 힌트 3개: 웹판 a05f71e와 같은 규칙·창·저장·소리·몸 기울기를 `InnCore`에 넣었다. #42와 힌트가 main에 들어가기 전에는 `INN_WEB=<그 index.html> node Tests/unreal-core/compare.mjs`로 비교한다(`MODE=0|1|2`는 완주할 난이도). 밤 밝기·안개·인물 색조는 `InnStage`. 언리얼 빌드는 아직이다. 상처 표현은 그림과 규칙을 기다린다.

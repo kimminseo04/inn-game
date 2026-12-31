@@ -63,6 +63,7 @@ struct SaveData
 	double Exposed = 0;
 	int Diff = 1;   // 0 쉬움, 1 보통, 2 어려움. 없던 옛 기록은 보통
 	int Hint = 3;   // 남은 힌트. 없던 옛 기록은 3
+	int HintSeen[3] = {0, 0, 0};   // 문답 셋(해표, 증언, 골목패)에서 이미 연 힌트 줄 수. 다시 열면 공짜로 보인다
 	bool Valid() const;
 };
 
@@ -192,6 +193,7 @@ private:
 	double Tilt = 0;
 
 	int HintsLeft = 3;       // 보통·어려움에서 한 판에 쓰는 힌트. 쉬움은 문답 힌트가 무제한
+	int HintSeen[3] = {0, 0, 0};
 	double HintTime = 0;     // 이 시간 동안 멀거나 벽 너머여도 다음 단서를 가리킨다
 	void UseHint();
 	Str EasyTarget() const;

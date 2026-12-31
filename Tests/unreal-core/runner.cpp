@@ -77,7 +77,7 @@ int main()
 		for (auto& T : G.Targets) if (T.Npc()) { const Point L = G.Lean(T.Key); S += (F ? "" : ",") + Q(T.Key) + ":" + A({L.X, L.Z}); F = false; }
 		S += "},\"tones\":["; F = true; for (auto& T : G.Tones) { S += (F ? "" : ",") + A({T.Freq, T.Volume, T.Seconds, T.Pan, T.EndFreq}); F = false; }
 		G.Tones.clear();
-		S += "],\"save\":" + (Disk.Has ? "{\"level\":" + N(Disk.D.Level) + ",\"night\":" + N(Disk.D.Night) + ",\"tea\":" + N(Disk.D.Tea) + ",\"oil\":" + N(Disk.D.Oil) + ",\"unlocked\":" + N(Disk.D.Unlocked) + ",\"hint\":" + N(Disk.D.Hint) + ",\"difficulty\":" + N(Disk.D.Diff) + ",\"exp\":" + N(Disk.D.Exposed) + ",\"notes\":" + Notes(Disk.D) + "}" : Str("null")) + "}";
+		S += "],\"save\":" + (Disk.Has ? "{\"level\":" + N(Disk.D.Level) + ",\"night\":" + N(Disk.D.Night) + ",\"tea\":" + N(Disk.D.Tea) + ",\"oil\":" + N(Disk.D.Oil) + ",\"unlocked\":" + N(Disk.D.Unlocked) + ",\"hint\":" + N(Disk.D.Hint) + ",\"hintSeen\":" + A({(double)Disk.D.HintSeen[0], (double)Disk.D.HintSeen[1], (double)Disk.D.HintSeen[2]}) + ",\"difficulty\":" + N(Disk.D.Diff) + ",\"exp\":" + N(Disk.D.Exposed) + ",\"notes\":" + Notes(Disk.D) + "}" : Str("null")) + "}";
 		std::cout << S << "\n";
 	}
 }

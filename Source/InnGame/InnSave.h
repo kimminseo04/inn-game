@@ -19,6 +19,7 @@ public:
 	UPROPERTY() double Exposed = 0;
 	UPROPERTY() int32 Diff = 1;   // 옛 저장에는 없으므로 보통으로 읽힌다
 	UPROPERTY() int32 Hint = 3;   // 옛 저장은 3개로 시작
+	UPROPERTY() TArray<int32> HintSeen;
 };
 
 UCLASS()
