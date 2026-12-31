@@ -1,0 +1,58 @@
+name: Web playable QA package
+on:
+  push:
+    branches:
+      - gpt/night-wound-art-20261231
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Regression tests
+        working-directory: reboot/play-web
+        run: |
+          node --check start.cjs
+          node --check horror/wounds.mjs
+          node difficulty-test.cjs
+          node saved-test.cjs
+          node evidence/exposure-unit.cjs
+          node difficulty-flow-test.mjs
+      - name: Package local playable web build
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import pathlib, zipfile, struct
+          src=pathlib.Path('reboot/play-web')
+          for name in ['Dan','Guest','Mu','Sori','Yeon','Yun']:
+              model=src/'cast'/f'{name}.glb'
+              with model.open('rb') as f:
+                  magic, version, size=struct.unpack('<4sII',f.read(12))
+              assert magic==b'glTF' and version==2 and size==model.stat().st_size, f'Invalid model: {model}'
+          files=[src/p for p in ('index.html','start.cjs','Start-Game.cmd','PLAY-WINDOWS.md')]
+          for directory in ['cast','vendor','horror']:
+              files.extend(p for p in (src/directory).rglob('*') if p.is_file())
+          assert (src/'vendor/three/build/three.module.js').is_file()
+          assert (src/'horror/wounds.mjs').is_file()
+          archive=pathlib.Path('Inn-Web-20261231-preview.zip')
+          with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+              for f in files:
+                  z.write(f,arcname='Inn-Web/'+f.relative_to(src).as_posix())
+          with zipfile.ZipFile(archive) as z:
+              assert z.testzip() is None
+          print(archive, archive.stat().st_size, 'bytes', len(files), 'files')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Inn-Web-20261231-preview
+          path: Inn-Web-20261231-preview.zip
+          retention-days: 30
+          if-no-files-found: error

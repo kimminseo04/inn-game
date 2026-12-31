@@ -1,0 +1,94 @@
+name: Nightmare playable web and portable assets
+on:
+  push:
+    branches:
+      - gpt/nightmare-forms-20261231
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Regression tests
+        working-directory: reboot/play-web
+        run: |
+          node --check start.cjs
+          node --check horror/wounds.mjs
+          node --check horror/nightmare.mjs
+          node difficulty-test.cjs
+          node saved-test.cjs
+          node evidence/exposure-unit.cjs
+          node difficulty-flow-test.mjs
+      - name: Actual headless WebGL and UE mask export
+        working-directory: reboot/play-web
+        shell: bash
+        run: |
+          export EDGE_PATH="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -x "$EDGE_PATH"
+          export NIGHTMARE_QA_SCREENSHOT="$RUNNER_TEMP/nightmare-review.png"
+          node nightmare-qa.cjs
+          node nightmare-export.cjs "$RUNNER_TEMP/nightmare-models"
+      - name: Package local playable web build
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import pathlib, zipfile, struct
+          src=pathlib.Path('reboot/play-web')
+          for name in ['Dan','Guest','Mu','Sori','Yeon','Yun']:
+              model=src/'cast'/f'{name}.glb'
+              with model.open('rb') as f:
+                  magic, version, size=struct.unpack('<4sII',f.read(12))
+              assert magic==b'glTF' and version==2 and size==model.stat().st_size, f'Invalid model: {model}'
+          files=[src/p for p in ('index.html','start.cjs','Start-Game.cmd','PLAY-WINDOWS.md')]
+          for directory in ['cast','vendor','horror']:
+              files.extend(p for p in (src/directory).rglob('*') if p.is_file())
+          assert (src/'vendor/three/build/three.module.js').is_file()
+          assert (src/'horror/wounds.mjs').is_file()
+          assert (src/'horror/nightmare.mjs').is_file()
+          archive=pathlib.Path('Inn-Web-20261231-nightmare.zip')
+          with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+              for f in files:
+                  z.write(f,arcname='Inn-Web/'+f.relative_to(src).as_posix())
+          with zipfile.ZipFile(archive) as z:
+              assert z.testzip() is None
+          print(archive, archive.stat().st_size, 'bytes', len(files), 'files')
+          PY
+      - name: Verify and package portable UE masks
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import pathlib, zipfile, struct, json, os
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'nightmare-models'
+          keys=['Yeon','Dan','Mu','Yun','Guest']
+          with zipfile.ZipFile('Inn-Nightmare-UE-Assets.zip','w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+              for key in keys:
+                  p=root/f'{key}_Nightmare.glb'; b=p.read_bytes(); magic,ver,size,n=struct.unpack_from('<4sIII',b,0)
+                  assert magic==b'glTF' and ver==2 and size==len(b)
+                  j=json.loads(b[20:20+n]); e=j['nodes'][0]['extras']
+                  assert e['parentBone']=='Head' and e['triangles']<=10000 and e['maxClusterMoveMeters']<=.005 and len(e['headToModel'])==16
+                  assert j['images'][0]['mimeType']=='image/png'
+                  z.write(p,p.name); print(key,e['triangles'],e['maxClusterMoveMeters'])
+              z.write('reboot/play-web/horror/NIGHTMARE.md','NIGHTMARE.md')
+              z.write(pathlib.Path(os.environ['RUNNER_TEMP'])/'nightmare-review.png','nightmare-review.png')
+          with zipfile.ZipFile('Inn-Nightmare-UE-Assets.zip') as z: assert z.testzip() is None
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Inn-Web-20261231-nightmare
+          path: Inn-Web-20261231-nightmare.zip
+          retention-days: 30
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Inn-Nightmare-UE-Assets
+          path: Inn-Nightmare-UE-Assets.zip
+          retention-days: 30
+          if-no-files-found: error
