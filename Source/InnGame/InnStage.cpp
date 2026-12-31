@@ -1,4 +1,5 @@
 ﻿#include "InnStage.h"
+#include "InnWounds.h"
 #include "InnScreen.h"
 #include "InnSynth.h"
 #include "AssetRegistry/AssetRegistryModule.h"
@@ -67,6 +68,15 @@ template <class T> TArray<T*> LoadAll(const FString& Folder)
 }
 
 // 뼈의 회전을 웹 좌표에서 가져온 모델의 좌표(x, z, y)로
+// 밤의 인물 색조 (웹판 paintActor와 같은 색과 세기). 원래 색에 곱한다
+FLinearColor Pall(const inn::Str& Key, bool bNight, inn::Difficulty Mode)
+{
+	if (Key == "Sori" || Mode == inn::Difficulty::Easy) return FLinearColor::White;
+	const bool bHard = Mode == inn::Difficulty::Hard;
+	const float K = bNight ? (bHard ? .82f : .42f) : (bHard ? .16f : 0.f);
+	const TCHAR* Code = Key == "Yeon" ? TEXT("9f888f") : Key == "Dan" ? TEXT("ad8194") : Key == "Mu" ? TEXT("a49378") : Key == "Yun" ? TEXT("927f7f") : TEXT("939799");
+	return FMath::Lerp(FLinearColor::White, FLinearColor::FromSRGBColor(FColor::FromHex(Code)), K);
+}
 FQuat BoneTurn(const inn::Quat& Q) { return FQuat(-Q.X, -Q.Z, -Q.Y, Q.W); }
 
 // 부모를 따라 올라가 구한, 모델 안에서의 뼈 자리
@@ -173,6 +183,12 @@ void AInnStage::MakeCast()
 			B->SetRelativeRotation(Base);
 			B->RegisterComponent();
 			for (int32 I = 0; I < B->GetNumMaterials(); ++I) A.Skins.Add(B->CreateDynamicMaterialInstance(I));
+			for (const FInnWound& W : InnWounds) if (FString(W.Key) == N.Key) for (UMaterialInstanceDynamic* M : A.Skins) if (M)
+			{
+				M->SetVectorParameterValue(TEXT("W0"), FLinearColor(W.Center[0], W.Center[1], W.Center[2], static_cast<float>(W.Kind)));
+				M->SetVectorParameterValue(TEXT("W1"), FLinearColor(W.Radius[0], W.Radius[1], W.Radius[2], 0));
+				for (int32 S = 0; S < 8; ++S) M->SetVectorParameterValue(*FString::Printf(TEXT("S%d"), S), FLinearColor(W.Seg[S][0], W.Seg[S][1], W.Seg[S][2], W.Seg[S][3]));
+			}
 			A.Body = B;
 
 			// 뼈를 이름으로 잇고, 두 뼈대의 처음 자세가 정말 같은지 확인한다
@@ -439,8 +455,10 @@ void AInnStage::Move(const FString& Key, FInnActor& A, const inn::Target& T, dou
 	Now.Look = !Game->IsHidden() && (bGuard ? Game->Alarmed() : FMath::Square(Game->PX - T.X) + FMath::Square(Game->PZ - T.Z) < 3.6 * 3.6);
 	Now.Talk = Game->Talking(Name);
 	Now.Serve = Name == "Dan" ? FMath::Sin(Game->Serving() * UE_DOUBLE_PI) : 0;
+	Now.Low = Game->Mode == inn::Difficulty::Hard;
 	A.Motion->Step(Now, Dt);
-	A.Root->SetRelativeLocationAndRotation(Pos(T.X, 0, T.Z), Turn(0, A.Motion->Yaw, 0));
+	const inn::Point Lean = Game->Lean(Name);
+	A.Root->SetRelativeLocationAndRotation(Pos(T.X, 0, T.Z), Turn(0, A.Motion->Yaw, 0) * Turn(Lean.X, 0, Lean.Z));
 	if (A.Body->BoneSpaceTransforms.Num() != A.Rest.Num()) return;
 	for (int32 I = 0; I < A.Bones.Num() && I < static_cast<int32>(A.Motion->Pose.size()); ++I)
 	{
@@ -458,6 +476,7 @@ void AInnStage::Move(const FString& Key, FInnActor& A, const inn::Target& T, dou
 		const FReferenceSkeleton& Ref = Asset->GetRefSkeleton();
 		double Low = UE_DOUBLE_BIG_NUMBER;
 		for (const TPair<int32, FVector>& S : A.Soles) Low = FMath::Min(Low, BoneAt(Ref, A.Body->BoneSpaceTransforms, S.Key).TransformPosition(S.Value).Z);
+		if (Low > 0) Low = FMath::Max(0., Low - 14 * A.Motion->Run);   // 달릴 때 두 발이 다 뜨는 순간은 그대로 둔다
 		for (int32 I = 0; I < A.Bones.Num(); ++I) if (A.Bones[I] >= 0 && Motions.Bones[I].Name == "Pelvis") A.Body->BoneSpaceTransforms[A.Bones[I]].AddToTranslation(FVector(0, 0, -Low));
 	}
 	A.Body->RefreshBoneTransforms();
@@ -465,13 +484,22 @@ void AInnStage::Move(const FString& Key, FInnActor& A, const inn::Target& T, dou
 
 void AInnStage::Paint(double Dt)
 {
-	const FQuat Eye = Turn(0, Game->Yaw, 0) * Turn(Game->Pitch, 0, 0);
+	const FQuat Eye = Turn(0, Game->Yaw, 0) * Turn(Game->Pitch, 0, 0) * Turn(0, 0, Game->Roll());
 	Camera->SetWorldLocationAndRotation(Pos(Game->PX, Game->PY, Game->PZ), Eye);
 	FVector2D View(1600, 900);
 	if (GEngine && GEngine->GameViewport) GEngine->GameViewport->GetViewportSize(View);
+	if (View.Y > 0) Game->ClueAspect = View.X / View.Y;
 	if (View.Y > 0) Camera->SetFieldOfView(static_cast<float>(FMath::RadiansToDegrees(2 * FMath::Atan(FMath::Tan(FMath::DegreesToRadians(34.)) * View.X / View.Y))));   // 웹판은 세로 68도
 	Screen->SetVectorParameterValue(TEXT("Px"), FLinearColor(static_cast<float>(View.X), static_cast<float>(View.Y), 0.f));
-	Screen->SetScalarParameterValue(TEXT("Alarm"), Game->Alarmed() ? 1 : 0);
+	Screen->SetScalarParameterValue(TEXT("Alarm"), Game->Alarmed() ? (Game->Mode == inn::Difficulty::Easy ? .5f : 1.f) : 0.f);
+	// 난이도에 따라 밤의 밝기와 안개만 달라진다 (웹판의 비율). 보통은 그대로다
+	const int32 Hard = Game->IsNight() ? static_cast<int32>(Game->Mode) : 1;
+	static const float Bright[3] = {1.2f, 1.f, .8f}, Mist[3] = {.82f, 1.f, 1.29f};
+	if (Place)
+	{
+		Screen->SetScalarParameterValue(TEXT("Exposure"), Place->Exposure * Bright[Hard]);
+		Screen->SetScalarParameterValue(TEXT("FogDensity"), Place->FogDensity * Mist[Hard]);
+	}
 	Screen->SetScalarParameterValue(TEXT("Hide"), Game->IsHidden() && !Game->Alarmed() ? 1 : 0);
 
 	for (auto& C : People)
@@ -487,6 +515,14 @@ void AInnStage::Paint(double Dt)
 		}
 		if (!T) continue;
 		Move(C.Key, C.Value, *T, Dt);
+	}
+	// 상처는 밤에만. 보통은 옅게, 어려움은 진하게
+	const float Hurt = !Game->IsNight() || Game->Mode == inn::Difficulty::Easy ? 0.f : Game->Mode == inn::Difficulty::Hard ? InnWoundHard : InnWoundNormal;
+	if (Hurt != SeenHurt)
+	{
+		SeenHurt = Hurt;
+		for (const FInnWound& W : InnWounds) if (const FInnActor* A = People.Find(FString(W.Key))) for (UMaterialInstanceDynamic* M : A->Skins)
+			if (M) M->SetVectorParameterValue(TEXT("W1"), FLinearColor(W.Radius[0], W.Radius[1], W.Radius[2], Hurt));
 	}
 	// 눈 자리와, 밤에 윤이 들고 다니는 등불빛
 	FLinearColor Yun(0, -99, 0, 0), YunLight(0, 0, 0, 0);
@@ -517,6 +553,8 @@ void AInnStage::Paint(double Dt)
 				const double Way[3] = {D.X / L, D.Y / L, D.Z / L};
 				for (int32 I = 0; I < 6; ++I) Side[I] += YunLight * static_cast<float>(FMath::Max(0., Way[I / 2] * (I % 2 ? -1 : 1)) * Near);
 			}
+			const FLinearColor Skin = Pall(T.Key, Game->IsNight(), Game->Mode);
+			for (FLinearColor& S : Side) S *= Skin;
 			for (UMaterialInstanceDynamic* M : C.Value.Skins) Shine(M, Side);
 		}
 		Place->Sample(Game->PX, 1.3, Game->PZ, Side);

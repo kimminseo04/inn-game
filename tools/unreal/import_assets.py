@@ -154,6 +154,18 @@ def lit(name, skin):
         uv = [g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=i) for i in range(4)]
         base = g.code("return float3(A.x,F.y>.5?1-A.y:A.y,B.x);", F3, A=uv[0], B=uv[1], F=uv[3])
         metal = g.code("return F.y>.5?1-B.y:B.y;", F1, B=uv[1], F=uv[3])
+        # 밤의 상처. 뼈대로 움직이기 전 자리를 점마다 구해 넘기므로 몸이 움직여도 살갗에 붙어 있다
+        rest = g.node(unreal.MaterialExpressionVertexInterpolator)
+        if not MEL.connect_material_expressions(g.node(unreal.MaterialExpressionPreSkinnedPosition), "", rest, ""):
+            raise RuntimeError("연결 실패 처음 자세")
+        text = open(os.path.join(ROOT, "tools", "unreal", "world", "wound.hlsl"), encoding="utf-8").read()
+        text = "\n".join(l for l in text.splitlines() if not l.startswith("//"))
+        head, pins = "float3 Q=float3(V_.x,V_.z,V_.y)*0.01; float Flag=abs(R_.y-.5)<.18?1:0;\n", dict(B=base, V_=rest, R_=uv[2])
+        for k, v in [("W0", (0, 0, 0, 0)), ("W1", (1, 1, 1, 0))] + [("S%d" % i, (9, 9, 9, 9)) for i in range(8)]:
+            e = g.vec(k, v)
+            pins[k + "_"], pins[k + "_a"] = e, (e, "A")
+            head += "float4 %s=float4(%s_.rgb,%s_a);\n" % (k, k, k)
+        base = g.code(head + "if(W1.w<=0) return B;\n" + text + "\nreturn hurt;", F3, **pins)
         rough, spec = g.code("return R.x;", F1, R=uv[2]), g.code("return S.x;", F1, S=uv[3])
     else:
         base, metal, rough, spec = g.vec("Color"), g.num("Metal", 0), g.num("Rough", .52), g.num("Spec", .5)

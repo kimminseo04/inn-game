@@ -66,6 +66,7 @@ private:
 	FInnWorld World;
 	const FInnPlace* Place = nullptr;
 	int32 SeenBuild = -1, Missing = 0;
+	float SeenHurt = 0;
 
 	// 해상도 자동 낮추기 (웹판 adapt와 같은 기준)
 	double AdaptTime = 0;

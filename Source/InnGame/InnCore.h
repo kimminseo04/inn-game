@@ -62,6 +62,8 @@ struct SaveData
 	bool Unlocked = false;
 	double Exposed = 0;
 	int Diff = 1;   // 0 쉬움, 1 보통, 2 어려움. 없던 옛 기록은 보통
+	int Hint = 3;   // 남은 힌트. 없던 옛 기록은 3
+	int HintSeen[3] = {0, 0, 0};   // 문답 셋(해표, 증언, 골목패)에서 이미 연 힌트 줄 수. 다시 열면 공짜로 보인다
 	bool Valid() const;
 };
 
@@ -69,6 +71,9 @@ enum class Difficulty { Easy, Normal, Hard };
 
 // 난이도별 규칙. 순서: 등불, 오답 노출(초), 감지 거리 배율, 추격 속도, 위치 기억(초). 순찰 속도 1.45는 공통.
 struct Profile { int Oil; double Exposure, Sense, Speed, LastSight; };
+
+// 공포 연출 켜고 끄기. 게임 기록과 따로 저장해서 새로 시작해도 남는다
+struct Effects { bool Sfx = true, Sudden = true, Shake = true; };
 
 struct Puff { double X, Y, Z, Opacity, Scale; };
 
@@ -79,6 +84,8 @@ struct Store
 	virtual bool Load(SaveData& Out) = 0;
 	virtual void Save(const SaveData& Data) = 0;
 	virtual void Clear() = 0;
+	virtual void LoadEffects(Effects&) {}
+	virtual void SaveEffects(const Effects&) {}
 };
 
 class Game
@@ -149,8 +156,15 @@ public:
 	static const Profile& ProfileOf(Difficulty D);
 	const Profile& Rules() const { return ProfileOf(Mode); }
 	Difficulty Mode = Difficulty::Normal;   // 기본 보통
-	void StartNew(Difficulty D);             // 선택한 난이도로 새 게임을 시작하고 기록을 지운다 (UI 단계에서 사용)
+	void StartNew(Difficulty D);             // 첫 화면에서 고른 난이도로 시작하고 기록을 지운다
 	bool SetDifficulty(Difficulty D);        // 낮추기만 허용. 성공하면 true
+
+	const Effects& Fx() const { return Horror; }
+	double Roll() const { return Tilt; }     // 화면 기울기 (추격 중 흔들림)
+	Point Lean(const Str& Key) const;        // 밤에 인물 몸 전체가 기우는 각도 (X 앞뒤, Z 옆)
+	Point ClueAt() const;                    // 쉬움의 가까운 단서나 힌트로 찾는 단서를 밝힐 자리. X·Z가 화면 비율(0~1), 없으면 X가 -1
+	double ClueAspect = 16. / 9;             // 화면 가로/세로. 엔진이 알려 준다
+	bool ClueNear() const;                   // 밝힐 단서를 지금 조준하고 있다
 
 	static double BodyRadius(const Str& Key);
 	static const char* Place(int Index);
@@ -175,6 +189,21 @@ private:
 	struct Net { std::vector<Point> P; std::map<int, bool> C; };
 	std::map<double, Net> Nets;
 
+	Effects Horror;
+	double Tilt = 0;
+
+	int HintsLeft = 3;       // 보통·어려움에서 한 판에 쓰는 힌트. 쉬움은 문답 힌트가 무제한
+	int HintSeen[3] = {0, 0, 0};
+	double HintTime = 0;     // 이 시간 동안 멀거나 벽 너머여도 다음 단서를 가리킨다
+	void UseHint();
+	Str EasyTarget() const;
+	int ClueIndex() const;
+	void TitlePanel();
+	void ChooseDifficulty();
+	void PauseMenu();
+	void DowngradeMenu();
+	void EffectMenu();
+	void ShowQuiz(const Str& Id, const Str& Question, const std::vector<Str>& Options, int Correct, const std::function<void()>& Success, int Hint);
 	void Reset();
 	void Boot();
 	void Sound(double Freq, double Seconds = .6);
