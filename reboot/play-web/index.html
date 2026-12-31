@@ -32,6 +32,8 @@ const DIFFICULTY=Object.freeze({
 })
 const MODES=['easy','normal','hard']
 let difficulty='normal'
+// 막힐 때 쓰는 힌트 3개 (Claude, 민서 요청 12/31): 한 판에 3번. 정답은 알려 주지 않고, 다음에 살펴볼 곳을 ◇로 45초 가리키거나 문답에서 GPT의 단계 힌트를 한 줄 연다. 쉬움은 원래처럼 무제한
+let hintsLeft=3,hintTime=0
 const rules=()=>DIFFICULTY[difficulty]
 function savedMode(d){return d.difficulty===undefined?'normal':MODES.includes(d.difficulty)?d.difficulty:null}
 function oilOnDowngrade(from,to,left){return Math.max(1,Math.min(DIFFICULTY[to].oil,left+DIFFICULTY[to].oil-DIFFICULTY[from].oil))}
@@ -54,10 +56,10 @@ function panel(title,msg,choices=[['계속',close]]){
 const SAVE='inn042-save-v1',store=(()=>{try{localStorage.setItem(SAVE+'-t','1');localStorage.removeItem(SAVE+'-t');return localStorage}catch{return null}})()
 let booted=false
 loadEffects()
-function save(){if(!store||!booted)return;try{if(ending||over){store.removeItem(SAVE);return}store.setItem(SAVE,JSON.stringify({level,night,notes:[...notes],tea:tea===2?1:tea,oil,unlocked,difficulty,exp:!level&&exposed>0?Math.ceil(exposed):0}))}catch{}}
+function save(){if(!store||!booted)return;try{if(ending||over){store.removeItem(SAVE);return}store.setItem(SAVE,JSON.stringify({level,night,notes:[...notes],tea:tea===2?1:tea,oil,unlocked,difficulty,hint:hintsLeft,exp:!level&&exposed>0?Math.ceil(exposed):0}))}catch{}}
 function saved(){try{let d=JSON.parse(store?.getItem(SAVE)||'null');return d&&Number.isInteger(d.level)&&d.level>=0&&d.level<places.length&&Array.isArray(d.notes)&&d.notes.every(n=>Array.isArray(n)&&n.length===2&&typeof n[0]==='string'&&typeof n[1]==='string')&&typeof d.night==='boolean'&&typeof d.unlocked==='boolean'&&Number.isInteger(d.tea)&&d.tea>=0&&d.tea<=3&&Number.isInteger(d.oil)&&d.oil>=0&&savedMode(d)!==null&&d.oil<=DIFFICULTY[savedMode(d)].oil?d:null}catch{return null}}
 function clearSave(){try{store?.removeItem(SAVE)}catch{}}
-function newGame(mode){difficulty=mode;oil=seenOil=rules().oil;booted=true;clearSave();applyHorror();save()}
+function newGame(mode){difficulty=mode;hintsLeft=3;hintTime=0;oil=seenOil=rules().oil;booted=true;clearSave();applyHorror();save()}
 function chooseDifficulty(back){
  panel('난이도 선택','쉬움: 여유로운 추리 · 등불 5개\n보통: 긴장감 있는 추리와 공포 · 등불 3개\n어려움: 강한 공포와 생존 · 등불 2개',
  [['쉬움',()=>newGame('easy')],['보통',()=>newGame('normal')],['어려움',()=>panel('공포 연출 안내','어려움에는 강한 심리적 공포, 기괴한 외형, 긴박한 추격과 유혈을 연상시키는 표현이 포함될 수 있습니다. 공포 효과음, 갑작스러운 연출, 화면 흔들림은 정지 메뉴에서 끌 수 있습니다.',[['어려움으로 시작',()=>newGame('hard')],['뒤로',()=>chooseDifficulty(back)]])],['뒤로',back]])
@@ -77,7 +79,7 @@ function effectMenu(){
  panel('공포 연출 설정','선택한 난이도에서 허용되는 연출만 표시합니다. 필수 대사와 추리 단서는 그대로 유지됩니다.',[...Object.keys(labels).map(k=>[labels[k]+' '+(effects[k]?'켜짐':'꺼짐'),()=>{effects[k]=!effects[k];saveEffects();effectMenu()}]),['뒤로',pauseMenu]])
 }
 function pauseMenu(){panel('잠시 멈춤','난이도 · '+rules().label,[['계속',close],['처음부터',()=>panel('새로 시작','현재 저장된 기록을 지우고 새 게임을 시작할까요?', [['새로 시작',()=>{clearSave();location.reload()}],['취소',pauseMenu]])],...(difficulty!=='easy'?[['난이도 낮추기',downgradeMenu]]:[]),['공포 연출 설정',effectMenu]])}
-function restore(d){difficulty=savedMode(d)||'normal';level=d.level;night=!!d.night;notes.clear();for(let [k,v] of d.notes)notes.set(k,v);tea=d.tea|0;oil=d.oil??rules().oil;unlocked=!!d.unlocked;seenOil=oil;serveTime=0;hidden=false;build();exposed=!level&&Number.isFinite(d.exp)?Math.max(0,Math.min(rules().exposure,d.exp)):0}   // exp는 옛 저장에 없으면 0
+function restore(d){difficulty=savedMode(d)||'normal';level=d.level;night=!!d.night;notes.clear();for(let [k,v] of d.notes)notes.set(k,v);tea=d.tea|0;oil=d.oil??rules().oil;unlocked=!!d.unlocked;hintsLeft=Number.isInteger(d.hint)?Math.max(0,Math.min(3,d.hint)):3;hintTime=0;seenOil=oil;serveTime=0;hidden=false;build();exposed=!level&&Number.isFinite(d.exp)?Math.max(0,Math.min(rules().exposure,d.exp)):0}   // exp는 옛 저장에 없으면 0
 const places=['천등여관','마지막 나루','목소리 장터','수몰 마을','종루','귀환 수문']
 const notes=new Map()
 let tea=0,serveTime=0,oil=3,ending=false,unlocked=false
@@ -91,7 +93,7 @@ function act(id){
    ['장부에 적힌 운송 기록을 다시 읽어 보자.','장부의 인도처와 골목패에 쓰인 글자를 비교해 보자.']
   const show=(n=0)=>panel(id,q+(n?'\n\n힌트 '+n+' · '+hints[n-1]:''),
    [...opts.map((o,i)=>[o,()=>{if(i===correct)success();else{oil=Math.max(0,oil-1);panel('…','대답이 없다. 등잔의 심지가 짧아졌다.')}}]),
-    ...(difficulty==='easy'&&n<hints.length?[[n?'힌트 한 단계 더':'수첩 힌트',()=>show(n+1)]]:[]),['물러서기',close]])
+    ...(n<hints.length&&(difficulty==='easy'||hintsLeft>0)?[[(n?'힌트 한 단계 더':'수첩 힌트')+(difficulty==='easy'?'':' · 남은 '+hintsLeft),()=>{if(difficulty!=='easy'){hintsLeft--;save()}show(n+1)}]]:[]),['물러서기',close]])
   show()
  }
  let msg='아무 일도 일어나지 않는다.'
@@ -303,10 +305,12 @@ function easyTarget(){
  if(level===4)return has('손장단')?'수문':'소리'
  return !has('소리')?'소리':!has('서쪽 손잡이')?'서쪽 손잡이':'귀환선'
 }
+function useHint(){hintsLeft--;hintTime=45;save();panel('힌트','◇ 표시가 다음에 살펴볼 곳을 45초 동안 가리킨다.\n\n살펴볼 것　'+easyTarget()+'\n\n남은 힌트 '+hintsLeft)}
 function updateClue(){
  const el=$('#clueGlow');el.hidden=true;$('#focus').style.color=''
- if(difficulty!=='easy'||hidden)return
- const t=targets.find(x=>x.id===easyTarget());if(!t||dist(t.x,t.z)>5.5||!visible(t.x,t.z,t.group ? .1 : .72))return
+ const hinted=hintTime>0   // 힌트를 쓰면 쉬움이 아니어도 45초 동안, 멀거나 벽 너머여도 가리킨다
+ if((difficulty!=='easy'&&!hinted)||hidden)return
+ const t=targets.find(x=>x.id===easyTarget());if(!t||(!hinted&&(dist(t.x,t.z)>5.5||!visible(t.x,t.z,t.group ? .1 : .72))))return
  if(near===t){$('#focus').style.color='#ffd994';return}
  cam.updateMatrixWorld(true)
  const p=new T.Vector3(t.x,t.group?1.85:1.2,t.z)
@@ -703,7 +707,7 @@ function update(dt){
  cam.rotation.set(pitch,yaw,night&&alarm&&effects.shake&&difficulty!=='easy'?Math.sin(clock*9)*(difficulty==='hard'?.012:.003):0,'YXZ')
  if(water)water.position.y+=Math.sin(clock*2)*.0004*dt*60
  if(gate&&notes.has('서쪽 손잡이'))gate.position.y=Math.min(4,gate.position.y+dt*2)
- exposure(dt)
+ exposure(dt);hintTime=Math.max(0,hintTime-dt)
  if(!level&&(night||exposed>0)){
  let g=guard
  if(patrol(g,dt,moving,crouch,run)){g.next=null;g.last=null;P.set(0,1.55,7);g.x=0;g.z=-5;grace=5;dir=-1;chase=alarm=0;exposed=0;oil=Math.max(0,oil-1);seenOil=oil;panel('현관',(night?'“밤에 나다니지 말랬지.”':'“수상한 일손이군. 여기서 기다려.”')+'\n수첩은 그대로다.')}
@@ -735,7 +739,7 @@ onkeydown=e=>{
  keys[e.code]=true
  if(e.code==='KeyE'&&near){let id=near.id;act(id);if(id==='연'&&!night&&notes.has('연과 단'))exchange=5}
  if(e.code==='KeyG'&&near?.group)panel(near.id,night?'가면이 천천히 돌아온다.':({연:'오늘도 무사히.',단:'꽃잎이 어깨에 붙었어요.',윤:'등은 제가 밝힐게요.',무:'식기 전에 들어.'})[near.id]||'살짝 고개를 끄덕인다.')
- if(e.code==='KeyJ')panel('당번 수첩','다음 할 일　'+objective()+'\n\n'+([...notes].map(([k,v])=>k+'　'+v).join('\n\n')||'아직 아무것도 적혀 있지 않다.'))
+ if(e.code==='KeyJ')panel('당번 수첩','다음 할 일　'+objective()+'\n\n'+([...notes].map(([k,v])=>k+'　'+v).join('\n\n')||'아직 아무것도 적혀 있지 않다.'),[['계속',close],...(difficulty!=='easy'&&!ending?[[hintsLeft?'힌트 쓰기 · 남은 '+hintsLeft:'힌트 없음',hintsLeft?useHint:close]]:[])])
  if(e.code==='Escape')pauseMenu()
 }
 onkeyup=e=>keys[e.code]=false
