@@ -1,0 +1,61 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Nightmare art verification</title>
+<style>body{margin:0;background:#171719;color:#ddd;font:14px system-ui}canvas{display:block}#status{white-space:pre-wrap}</style>
+<script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
+<div id="status">Loading...</div><script type="module">
+import * as T from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {applyWound,woundStrength} from './horror/wounds.mjs';
+import {activeNightmare,syncNightmare,poseNightmare,nightmareInfo,profiles,applyNightmareBody} from './horror/nightmare.mjs';
+const keys=Object.keys(profiles),r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+const size=230;r.setSize(size*5,size*4);r.setScissorTest(true);r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.14;document.body.prepend(r.domElement);
+const gl=r.getContext(),loader=new GLTFLoader(),result={},errors=[];
+const old=console.error;console.error=(...a)=>{errors.push(a.map(String).join(' '));old(...a)};
+const delta=(a,b)=>{let n=0;for(let i=0;i<a.length;i+=4)if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])>12)n++;return n};
+const light=(color,intensity,x,y,z)=>{const l=new T.DirectionalLight(color,intensity);l.position.set(x,y,z);return l};
+try{
+ for(let i=0;i<keys.length;i++){
+  const key=keys[i],g=await loader.loadAsync('cast/'+key+'.glb'),s=new T.Scene();s.background=new T.Color(0x222326);
+  s.add(g.scene,new T.HemisphereLight(0xddd4c8,0x3f4554,2),light(0xffe0c2,2.4,1,2,4),light(0xa9bfd5,1.2,-2,1,1));
+  let base;const orig=[];g.scene.traverse(o=>{if(o.isSkinnedMesh){o.material=o.material.clone();orig.push([o,o.geometry,o.geometry.attributes.position.array.slice()]);if(o.material.name===profiles[key].base&&o.name.includes(key+'_Mask'))base=o;}});
+  if(!base)throw Error('No base '+key);
+  base.geometry.computeBoundingBox();const center=base.geometry.boundingBox.getCenter(new T.Vector3());
+  const cam=new T.OrthographicCamera(-.17,.17,.17,-.17,.01,5);
+  const mixer=new T.AnimationMixer(g.scene);mixer.clipAction(g.animations[0]).play();mixer.setTime(.45);
+  const getCam=angle=>{cam.position.set(center.x+Math.sin(angle),center.y+.009,center.z+Math.cos(angle));cam.lookAt(center)};
+  const render=(mode,night,row,angle=0)=>{
+   mixer.setTime(.45);getCam(angle);
+   for(const [o] of orig){applyWound(o.material,key,o.name,woundStrength(key,night,mode));applyNightmareBody(o.material,key,o.name,activeNightmare(key,night,mode))}
+   syncNightmare(g.scene,key,activeNightmare(key,night,mode));
+   r.setViewport(i*size,row*size,size,size);r.setScissor(i*size,row*size,size,size);r.render(s,cam);
+   const b=new Uint8Array(size*size*4);gl.readPixels(i*size,row*size,size,size,gl.RGBA,gl.UNSIGNED_BYTE,b);return b;
+  };
+  const day=render('easy',false,3),normal=render('normal',true,3),hard=render('hard',true,2);const info=nightmareInfo(g.scene);
+  let head=g.scene.getObjectByName('Head'),shell=g.scene.getObjectByName('NightmareMaskShell'),form=g.scene.getObjectByName('NightmareForm');
+  const maxDistance=()=>{
+   g.scene.updateMatrixWorld(true);let a=new T.Vector3(),b=new T.Vector3(),max=0;
+   for(let j=0;j<base.geometry.attributes.position.count;j+=6){
+    base.getVertexPosition(j,a);a.applyMatrix4(base.matrixWorld);b.fromBufferAttribute(shell.geometry.attributes.position,j).applyMatrix4(shell.matrixWorld);max=Math.max(max,a.distanceTo(b));
+   }return max;
+  };
+  let max=maxDistance();mixer.setTime(5.92);const headBefore=head.quaternion.clone();
+  for(let t=0;t<30;t++)poseNightmare(g.scene,key,2+t/60,.39,key==='Yun');
+  max=Math.max(max,maxDistance());
+  const poseChanged=head.quaternion.angleTo(headBefore)>.015&&nightmareInfo(g.scene).active&&max<.040;
+  // Third row checks the 3-D contour from a slight angle and animated head.
+  getCam(.33);r.setViewport(i*size,size,size,size);r.setScissor(i*size,size,size,size);r.render(s,cam);
+  const body=mode=>{mixer.setTime(.45);for(const [o] of orig){applyWound(o.material,key,o.name,woundStrength(key,true,mode));applyNightmareBody(o.material,key,o.name,activeNightmare(key,true,mode))}syncNightmare(g.scene,key,activeNightmare(key,true,mode));cam.position.set(0,.76,3);cam.lookAt(0,.76,0);cam.left=cam.bottom=-.71;cam.right=cam.top=.71;cam.updateProjectionMatrix();r.setViewport(i*size,0,size,size);r.setScissor(i*size,0,size,size);r.render(s,cam);const b=new Uint8Array(size*size*4);gl.readPixels(i*size,0,size,size,gl.RGBA,gl.UNSIGNED_BYTE,b);return b};
+  const bodyNormal=body('normal'),bodyHard=body('hard'),bodyDelta=delta(bodyNormal,bodyHard);cam.left=cam.bottom=-.17;cam.right=cam.top=.17;cam.updateProjectionMatrix();
+  const restored=render('easy',false,3),restoreDelta=delta(day,restored);
+  // Render normal in first row again without changing the hard shot or side shot.
+  render('normal',true,3);
+  const unchanged=orig.every(([o,geo,arr])=>o.geometry===geo&&arr.every((v,j)=>v===geo.attributes.position.array[j]));
+  result[key]={bodyDelta,normalWoundPixels:delta(day,normal),hardVsNormalPixels:delta(normal,hard),restoreDelta,originalGeometryUnchanged:unchanged,parts:info.meshParts,triangles:info.triangles,maxBindDistanceMeters:max,poseChanged,restoredHidden:!form.visible};
+  syncNightmare(g.scene,key,false);
+ }
+ const g=await loader.loadAsync('cast/Sori.glb');
+ const excluded=!activeNightmare('Sori',true,'hard')&&!syncNightmare(g.scene,'Sori',true)&&!g.scene.getObjectByName('NightmareForm');
+ const pass=excluded&&!errors.length&&Object.values(result).every(x=>x.bodyDelta>500&&x.hardVsNormalPixels>1500&&x.restoreDelta===0&&x.originalGeometryUnchanged&&x.parts===2&&x.maxBindDistanceMeters<.04&&x.poseChanged&&x.restoredHidden);
+ window.report={pass,excluded,result,errors};
+}catch(e){window.report={pass:false,error:String(e),stack:e.stack,result,errors}}
+document.querySelector('#status').textContent=JSON.stringify(window.report);
+</script></html>
