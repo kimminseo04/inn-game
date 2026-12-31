@@ -86,6 +86,8 @@ void SInnScreen::Construct(const FArguments&, TSharedRef<inn::Game> InGame)
 	const FLinearColor Cream = Hex(TEXT("ffefd3"));
 	const FVector2D Drop(0, 2);
 	const FLinearColor Shade(0, 0, 0, .8f);
+	FSlateFontInfo Bold = Font(Sans, 40);   // 힌트 표시는 밝은 창 앞에서도 보여야 한다
+	Bold.OutlineSettings = FFontOutlineSettings(2, Hex(TEXT("2a1408ff")));
 	auto Open = [this] { return Game->PanelOpen() ? EVisibility::Visible : EVisibility::Collapsed; };
 
 	ChildSlot
@@ -104,9 +106,9 @@ void SInnScreen::Construct(const FArguments&, TSharedRef<inn::Game> InGame)
 			SNew(STextBlock).Font(Font(Sans, 13)).ColorAndOpacity(Cream).ShadowOffset(Drop).ShadowColorAndOpacity(Shade)
 			.Text(FText::FromString(TEXT("WASD 이동　 마우스 드래그 / 방향키 시점　 E 조사　 G 인사　 Ctrl 은신　 Shift 달리기　 J 수첩　 Esc 정지")))
 		]
-		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(TAttribute<FMargin>::CreateLambda([this] { return FMargin(static_cast<float>(Area().X * FMath::Max(0., Clue.X)) - 12.f, static_cast<float>(Area().Y * FMath::Max(0., Clue.Z)) - 16.f, 0, 0); }))
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(TAttribute<FMargin>::CreateLambda([this] { return FMargin(static_cast<float>(Area().X * FMath::Max(0., Clue.X)) - 20.f, static_cast<float>(Area().Y * FMath::Max(0., Clue.Z)) - 27.f, 0, 0); }))
 		[
-			SNew(STextBlock).Text(FText::FromString(TEXT("◇"))).Font(Font(Sans, 24)).ColorAndOpacity(Hex(TEXT("f7d9a4d9"))).ShadowOffset(FVector2D(0, 0)).ShadowColorAndOpacity(Hex(TEXT("ffbd6d80")))
+			SNew(STextBlock).Text(FText::FromString(TEXT("◇"))).Font(Bold).ColorAndOpacity(Hex(TEXT("ffe2a8ff"))).ShadowOffset(FVector2D(0, 0)).ShadowColorAndOpacity(Hex(TEXT("ffbd6d80")))
 			.Visibility_Lambda([this] { return Clue.X >= 0 ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 		]
 		+ SOverlay::Slot()
